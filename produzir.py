@@ -45,6 +45,20 @@ O que ele faz, em ordem:
   entregue: o candidato é descartado e a produção segue pro
   próximo assunto (no BUSCAR, barrar tudo = código 6).
 
+  No modo FONTE (env FONTE_URL com o link de um post do X — o bot
+  despacha quando o dono cola o link na conversa), o post é
+  resolvido por espelhos públicos do X (vxtwitter → fxtwitter →
+  og:tags do fixupx — a forma programática dos sites baixadores
+  de mídia do X): texto, nome da conta e as fotos/vídeo DO POST
+  viram o candidato único, com a Fonte fixada no nome da conta
+  (ex.: "Fonte: Central Reality"). Vale tudo igual: regra dura
+  de foto real (post sem foto utilizável é pulado), portão de
+  tamanho das fotos, clipe do post quando ele tem vídeo direto,
+  anti-duplicata (o mesmo post mandado 2x = código 6) e a trava
+  final. Se o post não puder ser lido, o dono é avisado no
+  Telegram pelo próprio produtor — ninguém fica esperando no
+  vazio.
+
 NUNCA posta no Instagram — só entrega vídeo + legenda no Telegram.
 NUNCA lê nem escreve nenhuma chave real: tudo vem de variável de ambiente.
 
@@ -54,12 +68,19 @@ Uso:
   TEMA=<tema> python3 produzir.py  # modo BUSCAR: produz UM post do tema
                                    # (o candidato é forçado pelo tema nos
                                    # feeds da casa; sem casamento, não produz)
+  FONTE_URL=<url> python3 produzir.py
+                                   # modo FONTE: produz UM post DAQUELE
+                                   # post do X (texto e fotos do post;
+                                   # a Fonte é o nome da conta que postou)
 
 Códigos de saída:
   0 = Reel entregue no Telegram | 3 = nenhum assunto fresco novo
   4 = falhou TTS ou render | 5 = vídeo pronto mas o Telegram falhou
   6 = BUSCAR (env TEMA): nenhum item fresco sobre o tema — nada
       produzido, nada entregue, nada gravado no posted.json
+  6 = FONTE (env FONTE_URL): o post do X não rendeu post válido
+      (não pôde ser lido, sem foto real, duplicata ou barrado na
+      trava) — nada produzido, nada entregue, nada gravado
 """
 import hashlib
 import html
@@ -1135,6 +1156,12 @@ def descobrir_video(item):
     Só vale ARQUIVO de vídeo direto (mp4/webm/mov/m4v) — player
     embedado de outro site não é vídeo da matéria. Devolve a URL
     ou None."""
+    direto = item.get("video_direto")
+    if direto:
+        # O item já traz o arquivo de vídeo direto (modo FONTE:
+        # o vídeo do próprio post do X, resolvido pelo espelho).
+        log(f"vídeo direto do item: {direto[:90]}")
+        return direto
     link = item.get("link")
     if not link:
         return None
@@ -1893,6 +1920,189 @@ def enviar_telegram(video, legenda, capa=None):
     return False
 
 
+# ------------------------------------------------- modo FONTE (post do X)
+# O dono cola o link de um post do X no bot (ex.: um post da
+# Central Reality) e o bot despacha o workflow com FONTE_URL.
+# O X não deixa ler o post direto daqui, então a resolução usa
+# ESPELHOS PÚBLICOS do X — é a forma programática dos "sites que
+# baixam vídeos e imagens do X" que o Rangel conhece (nota dele
+# de 2026-12-10 16:22): as APIs devolvem o JSON do post com o
+# texto, o nome da conta e os links DIRETOS das fotos/vídeo.
+# Ordem das vias: api.vxtwitter.com → api.fxtwitter.com →
+# og:tags do fixupx.com. Os sites baixadores clássicos
+# (ssstwitter, twitsave) foram avaliados como terceira via e NÃO
+# têm endpoint estável parseável: a página de resultado é montada
+# por JavaScript e o HTML cru não traz nenhum link direto de
+# mídia (conferido no twitsave em 2026-12-10) — por isso a
+# terceira via é o fixupx, que responde HTML com og:tags.
+RE_POST_X = re.compile(
+    r"(?:x\.com|twitter\.com)/([A-Za-z0-9_]+)/status/(\d+)", re.I)
+
+
+def _foto_orig(url):
+    """Foto do X no tamanho ORIGINAL: pbs.twimg.com com
+    name=orig — sem isso, o espelho devolve a versão média e o
+    portão de tamanho barra a foto boa."""
+    if "pbs.twimg.com" not in url:
+        return url
+    base, _, frag = url.partition("#")
+    if "?" in base:
+        base = (re.sub(r"name=[^&]*", "name=orig", base)
+                if "name=" in base else base + "&name=orig")
+    else:
+        base += "?name=orig"
+    return base + ("#" + frag if frag else "")
+
+
+def _partes_post_x(url):
+    """(usuário, id, url_canônica) de um link de post do X —
+    a canônica é sempre x.com/<user>/status/<id>, sem nenhum
+    parâmetro de tracking. None se não for link de post."""
+    m = RE_POST_X.search(url or "")
+    if not m:
+        return None
+    return (m.group(1), m.group(2),
+            f"https://x.com/{m.group(1)}/status/{m.group(2)}")
+
+
+def _resolver_vxtwitter(usuario, sid):
+    raw = baixar(f"https://api.vxtwitter.com/{usuario}/status/{sid}",
+                 timeout=25)
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+    except Exception:
+        return None
+    texto = (d.get("text") or "").strip()
+    nome = (d.get("user_name") or "").strip()
+    if not texto or not nome:
+        return None
+    fotos, video = [], None
+    for md in d.get("media_extended") or []:
+        u = (md.get("url") or "").strip()
+        tipo = (md.get("type") or "").lower()
+        if not u:
+            continue
+        if tipo == "image":
+            fotos.append(_foto_orig(u))
+        elif tipo in ("video", "gif") and video is None:
+            video = u
+    if not fotos and video is None:
+        for u in d.get("mediaURLs") or []:
+            caminho = u.split("?")[0].lower()
+            if caminho.endswith((".mp4", ".webm", ".mov", ".m4v")):
+                video = video or u
+            else:
+                fotos.append(_foto_orig(u))
+    return {"texto": texto, "nome": nome,
+            "arroba": d.get("user_screen_name") or usuario,
+            "fotos": list(dict.fromkeys(fotos)), "video": video}
+
+
+def _resolver_fxtwitter(usuario, sid):
+    raw = baixar(f"https://api.fxtwitter.com/{usuario}/status/{sid}",
+                 timeout=25)
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+    except Exception:
+        return None
+    tw = d.get("tweet") or {}
+    autor = tw.get("author") or {}
+    texto = (tw.get("text") or "").strip()
+    nome = (autor.get("name") or "").strip()
+    if not texto or not nome:
+        return None
+    media = tw.get("media") or {}
+    fotos = [_foto_orig(p["url"]) for p in media.get("photos") or []
+             if p.get("url")]
+    video = None
+    for v in media.get("videos") or []:
+        if v.get("url"):
+            video = v["url"]
+            break
+    return {"texto": texto, "nome": nome,
+            "arroba": autor.get("screen_name") or usuario,
+            "fotos": list(dict.fromkeys(fotos)), "video": video}
+
+
+def _resolver_fixupx(usuario, sid):
+    """Terceira via: as og:tags da página do fixupx. og:title traz
+    "Nome (@conta)", og:description traz o texto do post e
+    og:image/og:video trazem a mídia. Num post com várias fotos, o
+    og:image é o MOSAICO do post (a grade com as fotos dele) —
+    mídia do próprio post, entra como foto única (sem capa)."""
+    raw = baixar(f"https://fixupx.com/{usuario}/status/{sid}",
+                 timeout=25)
+    if not raw:
+        return None
+    pagina = raw.decode("utf-8", "ignore")
+
+    def og(prop):
+        m = re.search(
+            rf'<meta[^>]+property="og:{re.escape(prop)}"'
+            rf'[^>]+content="([^"]*)"', pagina, re.I)
+        return html.unescape(m.group(1)).strip() if m else ""
+
+    texto = og("description")
+    nome, arroba = "", usuario
+    m = re.match(r"^(.*?)\s*\(@([A-Za-z0-9_]+)\)", og("title"))
+    if m:
+        nome, arroba = m.group(1).strip(), m.group(2)
+    if not texto or not nome:
+        return None
+    fotos = []
+    img = og("image")
+    if img and "profile_images" not in img:
+        fotos.append(img)
+    video = og("video") or og("video:url") or None
+    return {"texto": texto, "nome": nome, "arroba": arroba,
+            "fotos": fotos, "video": video}
+
+
+def resolver_post_x(url):
+    """Resolve o post do X tentando as vias em ordem e registra
+    no log QUAL via resolveu. Devolve o dict do post {id, usuario,
+    link, texto, nome, arroba, fotos, video, via} ou None."""
+    partes = _partes_post_x(url)
+    if not partes:
+        log(f"FONTE: link não é de um post do X: {(url or '')[:80]}")
+        return None
+    usuario, sid, canonica = partes
+    for via, fn in (("vxtwitter", _resolver_vxtwitter),
+                    ("fxtwitter", _resolver_fxtwitter),
+                    ("fixupx (og:tags)", _resolver_fixupx)):
+        try:
+            post = fn(usuario, sid)
+        except Exception as e:
+            log(f"FONTE: a via {via} quebrou: {e}")
+            post = None
+        if post:
+            post.update({"id": sid, "usuario": usuario,
+                         "link": canonica, "via": via})
+            log(f"FONTE: post resolvido pela via {via}: "
+                f"@{post['arroba']} ({post['nome']}), "
+                f"{len(post['fotos'])} foto(s)"
+                + (", com vídeo direto" if post["video"] else ""))
+            return post
+        log(f"FONTE: a via {via} não resolveu o post {sid}")
+    return None
+
+
+def _avisar_fonte(url, texto):
+    """Aviso curto no Telegram sobre o post do X pedido — pra
+    ele não ficar esperando no vazio quando o post não sai.
+    (Sucesso não avisa: a entrega É o post.) Usa as mesmas
+    credenciais de envio da entrega normal."""
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not chat:
+        log("sem TELEGRAM_CHAT_ID — aviso da FONTE não enviado")
+        return
+    _telegram_json("sendMessage", {"chat_id": chat, "text": texto})
+
+
 # ------------------------------------------------------------- modo BUSCAR
 def _normalizar_busca(s):
     """Minúsculas e sem acento, pro casamento do tema não depender de
@@ -1983,6 +2193,13 @@ def main():
             titulo = cand["titulo"].strip().upper()
             narracao = texto_para_fala(nar)
             legenda = leg
+        if cand.get("fonte_fixa"):
+            # Modo FONTE: o crédito é o nome da conta do post do
+            # X, exatamente — a IA às vezes troca o veículo na
+            # linha da Fonte, e aqui a fonte é fixada por desenho.
+            legenda = re.sub(r"(?im)^[ \t]*Fonte:[ \t]*.*$",
+                             "Fonte: " + cand["fonte"], legenda,
+                             count=1)
         fotos = (fotos_prontas if fotos_prontas is not None
                  else fotos_do_candidato(cand))
         if fotos is None:
@@ -2082,6 +2299,105 @@ def main():
         log("legenda pronta:\n" + pronto["legenda"])
         log("DRY-RUN OK: vídeo + legenda gerados, nada enviado. "
             f"Veja {pronto['video']} e {WORK / 'legenda.txt'}")
+        return 0
+
+    fonte_url = os.environ.get("FONTE_URL", "").strip()
+    if fonte_url:
+        # Modo FONTE (bot): o dono colou o link de um post do X.
+        # O candidato é AQUELE post — resolvido pelos espelhos
+        # públicos: texto e fotos dele, a Fonte é o nome da conta.
+        post = resolver_post_x(fonte_url)
+        if post is None:
+            log("FONTE: não consegui ler esse post do X")
+            _avisar_fonte(
+                fonte_url,
+                f"⚠️ Não consegui ler esse post do X: {fonte_url}\n"
+                "Ele pode ter sido apagado, ser de conta protegida "
+                "ou os espelhos estarem fora do ar agora. Confere "
+                "o link e me manda de novo daqui a pouco.")
+            return 6
+        # O texto do X vem com hashtags cruas (#BBB27) — dentro da
+        # legenda elas estouram a régua de exatamente-5-hashtags da
+        # casa. A palavra fica, o '#' sai (a narração já tratava
+        # assim via texto_para_fala).
+        texto_item = re.sub(r"#(\w+)", r"\1", post["texto"])
+        titulo_item = texto_item[:110]
+        if len(texto_item) > 110:  # corta em fronteira de palavra
+            titulo_item = titulo_item.rsplit(" ", 1)[0]
+        item = {"titulo": titulo_item.rstrip(),
+                "link": post["link"],
+                "resumo": texto_item,
+                "data": "",
+                "imagens": post["fotos"],
+                "fonte": post["nome"],
+                "fonte_fixa": True,
+                "chave": "x:" + post["id"]}
+        if post["video"]:
+            item["video_direto"] = post["video"]
+        if ja_postado(item["chave"], eventos):
+            log("FONTE: esse post do X já foi produzido antes — "
+                "duplicata, nada a fazer")
+            _avisar_fonte(
+                fonte_url,
+                "ℹ️ Esse post do X já foi produzido antes — não "
+                "produzi de novo pra não repetir assunto.")
+            return 6
+        if not post["fotos"]:
+            log("sem foto real — pulado, IA proibida: o post do "
+                "X não tem foto utilizável")
+            _avisar_fonte(
+                fonte_url,
+                "ℹ️ Li o post do X, mas ele não tem foto "
+                "aproveitável — e foto inventada é proibida aqui. "
+                "Não produzi esse post.")
+            return 6
+        if eh_propaganda(item):
+            log("FONTE: o post do X caiu no filtro de publi — "
+                "pulado")
+            return 6
+        pacote_f = chamar_gemini([item])
+        tentativas_f = ([(item, pacote_f)] if pacote_f else []) \
+            + [(item, None)]
+        pronto_f = None
+        try:
+            for cand_f, pac_f in tentativas_f:
+                pronto_f = produzir_tentativa(cand_f, pac_f)
+                if pronto_f:
+                    break
+        except _TTSForaDoAr:
+            log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
+            return 4
+        if pronto_f is None:
+            log("FONTE: o post do X não rendeu post válido "
+                "(foto real no portão, frase completa e trava "
+                "final) — nada produzido")
+            _avisar_fonte(
+                fonte_url,
+                "ℹ️ Li o post do X, mas ele não rendeu um post "
+                "válido no padrão da fábrica (foto no tamanho "
+                "certo, texto completo e trava de qualidade). "
+                "Não produzi esse post.")
+            return 6
+        (WORK / "legenda.txt").write_text(pronto_f["legenda"],
+                                          encoding="utf-8")
+        log("legenda pronta:\n" + pronto_f["legenda"])
+        if not enviar_telegram(pronto_f["video"],
+                               pronto_f["legenda"],
+                               capa=pronto_f["capa"]):
+            log("Telegram falhou — vídeo e legenda estão no "
+                "artefato da execução")
+            return 5
+        eventos.append({"chave": pronto_f["chave"],
+                        "titulo": pronto_f["titulo"],
+                        "fonte": item["fonte"],
+                        "link": item["link"],
+                        "data": datetime.now(timezone.utc).isoformat()})
+        tmp = POSTED.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"eventos": eventos},
+                                  ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+        tmp.replace(POSTED)
+        log(f"evento gravado no posted.json: {pronto_f['chave']}")
         return 0
 
     tema = os.environ.get("TEMA", "").strip()

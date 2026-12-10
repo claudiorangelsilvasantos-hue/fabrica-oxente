@@ -8,9 +8,12 @@
 # Cada execução produz sem parar por ~55 min; o gatilho de 5 em 5 min
 # engata a próxima execução assim que a anterior termina.
 # Controle remoto: o bot do Telegram liga/desliga isto aqui pela API
-# do GitHub (OPEN = enable + dispatch, OFF = cancel + disable) e o
+# do GitHub (OPEN = enable + dispatch, OFF = cancel + disable), o
 # BUSCAR dispara um workflow_dispatch com inputs modo=buscar e o tema
-# — essa execução produz UM post do tema e termina, sem loop.
+# — essa execução produz UM post do tema e termina, sem loop — e o
+# link de um post do X colado no bot dispara modo=fonte com o link
+# no input tema: a execução produz UM post DAQUELE post do X (texto
+# e fotos dele, fonte = nome da conta) e termina, sem loop também.
 name: Fabrica Oxente Visse
 
 on:
@@ -23,12 +26,12 @@ on:
   workflow_dispatch:  # botão "Run workflow" pra testar na hora
     inputs:
       modo:
-        description: 'Vazio = produção contínua normal. buscar = produz UM post do tema e termina.'
+        description: 'Vazio = produção contínua normal. buscar = produz UM post do tema e termina. fonte = produz UM post do post do X linkado no tema e termina.'
         required: false
         default: ''
         type: string
       tema:
-        description: 'Tema do BUSCAR (só vale com modo=buscar)'
+        description: 'Tema do BUSCAR (modo=buscar) ou o link do post do X (modo=fonte)'
         required: false
         default: ''
         type: string
@@ -61,10 +64,11 @@ jobs:
       # posted.json e já começa o próximo — por ~55 min seguidos.
       # Se falhar 5 vezes seguidas, para esta execução (provável cota
       # do Gemini esgotada) e a próxima tenta de novo.
-      # NÃO roda quando o disparo é um BUSCAR (modo=buscar tem o passo
-      # próprio, logo abaixo). Agenda e dispatch comum caem aqui.
+      # NÃO roda quando o disparo é um BUSCAR ou uma FONTE
+      # (modo=buscar/modo=fonte têm o passo próprio, logo abaixo).
+      # Agenda e dispatch comum caem aqui.
       - name: Produzir post atrás de post e entregar no Telegram
-        if: ${{ github.event.inputs.modo != 'buscar' }}
+        if: ${{ github.event.inputs.modo != 'buscar' && github.event.inputs.modo != 'fonte' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
@@ -95,21 +99,26 @@ jobs:
             }
           done
 
-      # BUSCAR (controle remoto do bot): produz UM post do tema e
-      # termina — sem loop, sem esperar agenda. O produzir.py roda com
-      # a env TEMA: o candidato é forçado pelo tema nos feeds da casa.
-      # Código 6 = nenhum item fresco sobre o tema: nada entregue,
-      # nada gravado — a execução termina bem, só registrando no log.
+      # BUSCAR e FONTE (controle remoto do bot): produz UM post e
+      # termina — sem loop, sem esperar agenda. No BUSCAR, o
+      # produzir.py roda com a env TEMA: o candidato é forçado pelo
+      # tema nos feeds da casa. Na FONTE, roda com a env FONTE_URL:
+      # o candidato é o post do X do link (texto e fotos dele).
+      # Código 6 = nada válido pra entregar (tema sem item fresco /
+      # post do X que não rendeu post): nada entregue, nada gravado
+      # — a execução termina bem, só registrando no log.
       # Nos outros casos, o posted.json é commitado igual ao modo
-      # normal, pra anti-duplicata valer também pro BUSCAR.
-      - name: Buscar um tema e entregar no Telegram (BUSCAR)
-        if: ${{ github.event.inputs.modo == 'buscar' }}
+      # normal, pra anti-duplicata valer pros dois modos também.
+      - name: Buscar um tema ou um post do X e entregar no Telegram (BUSCAR/FONTE)
+        if: ${{ github.event.inputs.modo == 'buscar' || github.event.inputs.modo == 'fonte' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          TEMA: ${{ github.event.inputs.tema }}
+          MODO: ${{ github.event.inputs.modo }}
+          TEMA: ${{ github.event.inputs.modo == 'buscar' && github.event.inputs.tema || '' }}
+          FONTE_URL: ${{ github.event.inputs.modo == 'fonte' && github.event.inputs.tema || '' }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"
@@ -118,16 +127,21 @@ jobs:
           CODIGO=$?
           set -e
           if [ $CODIGO -eq 6 ]; then
-            echo "BUSCAR: nenhum item fresco sobre o tema '$TEMA' - nada entregue, nada gravado"
+            echo "modo $MODO: nada valido pra entregar ('${{ github.event.inputs.tema }}') - nada entregue, nada gravado"
             exit 0
           fi
           if [ $CODIGO -ne 0 ]; then
-            echo "BUSCAR falhou com o codigo $CODIGO"
+            echo "modo $MODO falhou com o codigo $CODIGO"
             exit $CODIGO
+          fi
+          if [ "$MODO" = "fonte" ]; then
+            MSG="Post do X entregue: ${{ github.event.inputs.tema }}"
+          else
+            MSG="Busca entregue: ${{ github.event.inputs.tema }}"
           fi
           git add posted.json
           git diff --cached --quiet || {
-            git commit -m "Busca entregue: $TEMA"
+            git commit -m "$MSG"
             git pull --rebase || true
             git push || true
           }
