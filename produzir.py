@@ -65,6 +65,27 @@ O que ele faz, em ordem:
   no Telegram pelo próprio produtor — ninguém fica esperando
   no vazio.
 
+  FUNÇÃO BBB24H (Rangel, 2026-12-10 17:46 — "A FUNÇÃO DA CENTRAL
+  DO BBB VAI COPIA TUDO DA PÁGINA E POSTA"): só pros posts da
+  Central Reality (handle centralreality), no modo FONTE e no
+  consumo da fila da vigia — o resto da fábrica NÃO muda. A mídia
+  é integral (fotos e vídeo do próprio post, como hoje; foto de
+  IA nunca; portão de tamanho continua valendo; sem foto
+  aproveitável, a completação com fotos reais da web vale aqui
+  também, porque o caminho é o mesmo do modo FONTE). O que muda
+  é a LEGENDA, em 3 modos (env LEGENDA_CENTRAL, ver o Uso acima):
+  "nova" (padrão sem vídeo) = compreender o POST e criar legenda
+  nova no padrão da casa — é o comportamento atual; "video"
+  (padrão com vídeo) = compreender o VÍDEO e criar a legenda
+  sobre o que acontece nele — frames do vídeo + texto do post
+  vão pra IA e, se a compreensão falhar, cai pra "nova" com log;
+  "copiar" (só por escolha explícita dele) = a legenda é o texto
+  ORIGINAL do post copiado e colado, sem reescrita de IA (só a
+  limpeza editorial), + Fonte: + pergunta final + 5 hashtags. A
+  trava final de qualidade vale pros 3 modos, inclusive o
+  "copiar" (estrutura, 5 hashtags, sem propaganda, sem parágrafo
+  duplicado).
+
   A VIGIA da Central Reality (vigia.py) enfileira os posts
   novos da página em fila_central.json; no loop normal, esta
   fila tem PRIORIDADE: a iteração produz o post mais antigo da
@@ -85,6 +106,19 @@ Uso:
                                    # modo FONTE: produz UM post DAQUELE
                                    # post do X (texto e fotos do post;
                                    # a Fonte é o nome da conta que postou)
+  LEGENDA_CENTRAL=nova|video|copiar FONTE_URL=<url> python3 produzir.py
+                                   # FUNÇÃO BBB24H (só posts da Central
+                                   # Reality, no FONTE e na fila da
+                                   # vigia): o jeito da legenda — nova
+                                   # = legenda nova da IA sobre o post
+                                   # (padrão sem vídeo), video = legenda
+                                   # sobre o que acontece no vídeo do
+                                   # post (padrão com vídeo), copiar =
+                                   # o texto original do post, sem
+                                   # reescrever. Sem a env, o padrão
+                                   # automático (vídeo → video, resto
+                                   # → nova); "copiar" só por escolha
+                                   # explícita.
 
 Códigos de saída:
   0 = Reel entregue no Telegram | 3 = nenhum assunto fresco novo
@@ -95,6 +129,7 @@ Códigos de saída:
       (não pôde ser lido, sem foto real, duplicata ou barrado na
       trava) — nada produzido, nada entregue, nada gravado
 """
+import base64
 import hashlib
 import html
 import json
@@ -2384,6 +2419,237 @@ def _avisar_fonte(url, texto):
     _telegram_json("sendMessage", {"chat_id": chat, "text": texto})
 
 
+# ------------------------------------------- FUNÇÃO BBB24H (Central Reality)
+# (Rangel, 2026-12-10 17:46 — "A FUNÇÃO DA CENTRAL DO BBB VAI COPIA
+# TUDO DA PÁGINA E POSTA"): SÓ pros posts da Central Reality (handle
+# centralreality), no modo FONTE e no consumo da fila da vigia — o
+# resto da fábrica NÃO muda. A mídia é integral (fotos e vídeo do
+# próprio post, como hoje; foto de IA nunca; portão de tamanho
+# continua valendo; sem foto aproveitável, a completação com fotos
+# REAIS da web — a exceção aprovada — vale aqui também, porque o
+# caminho é o mesmo do modo FONTE). O que muda é a LEGENDA, em 3
+# modos (env LEGENDA_CENTRAL):
+#   "nova"   (PADRÃO pra post sem vídeo): compreender o POST e criar
+#            legenda nova no padrão da casa — é o comportamento atual.
+#   "video"  (PADRÃO pra post com vídeo): compreender o VÍDEO e criar
+#            a legenda sobre o que acontece nele — frames do vídeo +
+#            texto do post vão pra IA; se a compreensão falhar, cai
+#            pra "nova", com log.
+#   "copiar" (SÓ por escolha explícita dele): a legenda é o texto
+#            ORIGINAL do post copiado e colado — sem reescrita de IA
+#            (só a limpeza editorial), + Fonte: + pergunta + 5
+#            hashtags. A trava final vale pros 3 modos.
+# Padrão automático (env vazia ou inválida): post com vídeo →
+# "video"; post só de texto/foto → "nova". "copiar" nunca é
+# automático.
+MODOS_LEGENDA_CENTRAL = ("nova", "video", "copiar")
+FRAMES_VIDEO_MAX = 8  # frames distribuídos que a IA "vê" do vídeo
+
+
+def modo_legenda_central(post):
+    """O modo de legenda da BBB24H pra ESTE post (ver o bloco acima).
+    Env LEGENDA_CENTRAL com um dos 3 modos vale; vazia ou inválida
+    usa o padrão automático (vídeo → "video", resto → "nova")."""
+    pedido = os.environ.get("LEGENDA_CENTRAL", "").strip().lower()
+    if pedido in MODOS_LEGENDA_CENTRAL:
+        return pedido
+    if pedido:
+        log(f"LEGENDA_CENTRAL inválido: {pedido!r} — usando o padrão "
+            "automático")
+    return "video" if post.get("video") else "nova"
+
+
+def montar_legenda_copiada(item):
+    """Legenda do modo "copiar" da BBB24H: o texto ORIGINAL do post
+    do X, copiado e colado — sem reescrita de IA. Só entram a
+    limpeza editorial de sempre (créditos de foto e propaganda da
+    fonte saem) e o enquadramento da casa (título com emojis,
+    PARA TUDO! OXENTE!, Fonte: da conta, pergunta final e
+    exatamente 5 hashtags). Links crus do post (t.co etc.) saem —
+    a legenda da casa nunca manda o leitor pro site da fonte.
+    Devolve None se a limpeza esvaziar o corpo — aí o candidato
+    é pulado, não remendado."""
+    titulo = item["titulo"].strip().upper()
+    emoji = EMOJI_PADRAO
+    for chave, e in EMOJIS_TITULO:
+        if chave in titulo.lower():
+            emoji = e
+            break
+    corpo = limpar_texto_editorial(item.get("resumo", "") or "")
+    corpo = re.sub(r"https?://\S+", "", corpo)
+    corpo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "",
+                   corpo).strip()
+    corpo = re.sub(r"[ \t]+", " ", corpo)
+    corpo = re.sub(r"\n{3,}", "\n\n", corpo).strip()
+    if len(corpo) < 60:
+        return None
+    pergunta = "O que você achou dessa? Comenta aqui embaixo! 👇🔥"
+    return (f"{emoji} {titulo} {emoji}\n\nPARA TUDO! OXENTE! 😱\n\n"
+            f"{corpo}\n\nFonte: {item['fonte']}\n\n{pergunta}\n\n"
+            + " ".join(montar_hashtags(item["titulo"], item["fonte"])))
+
+
+def extrair_frames_video(url_video, destino_dir,
+                         max_frames=FRAMES_VIDEO_MAX):
+    """Baixa o vídeo do post (mesmo teto de 60 MB de baixar_video)
+    e extrai até `max_frames` frames distribuídos por toda a
+    duração (JPEG 480px de largura), pra IA compreender o que
+    acontece no vídeo. Devolve (frames, arquivo_video): frames é
+    a lista de caminhos (vazia se qualquer passo falhar) e
+    arquivo_video é o vídeo baixado (ou None). Falhar aqui NUNCA
+    trava a produção: o modo "video" cai pra "nova" com log, e o
+    vídeo baixado é reaproveitado como clipe da produção (item
+    "_video_arquivo") pra não baixar duas vezes."""
+    destino = Path(destino_dir)
+    destino.mkdir(parents=True, exist_ok=True)
+    arquivo = destino / "video_post.mp4"
+    caminho, meta = baixar_video(url_video, arquivo)
+    if caminho is None or not meta or meta["dur"] <= 0:
+        return [], None
+    pasta_frames = destino / "frames_video"
+    for velho in pasta_frames.glob("frame*.jpg"):
+        velho.unlink(missing_ok=True)
+    pasta_frames.mkdir(parents=True, exist_ok=True)
+    intervalo = max(meta["dur"] / max_frames, 0.5)
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(caminho),
+         "-vf", f"fps=1/{intervalo:.2f},scale=480:-1",
+         "-q:v", "4", str(pasta_frames / "frame%02d.jpg")],
+        capture_output=True, text=True)
+    if r.returncode != 0:
+        log(f"frames do vídeo: ffmpeg falhou — {r.stderr[:120]}")
+        return [], caminho
+    frames = sorted(pasta_frames.glob("frame*.jpg"))[:max_frames]
+    log(f"frames do vídeo: {len(frames)} frame(s) extraídos "
+        f"de {meta['dur']:.1f}s")
+    return frames, caminho
+
+
+def _prompt_video(item):
+    """O prompt da compreensão do VÍDEO (modo "video" da BBB24H):
+    o MESMO contrato JSON da casa (titulo/narracao/legenda/pergunta/
+    hashtags), mas a narração e a legenda descrevem O QUE ACONTECE
+    NO VÍDEO — os frames chegam em ordem, e o texto do post é só
+    o contexto do que o vídeo mostra."""
+    texto_post = limpar_texto_editorial(item.get("resumo", "") or "")
+    return (
+        "Você é o roteirista da página de fofocas e notícias "
+        "'Oxente Visse'.\n"
+        "Abaixo estão FRAMES de um vídeo (em ordem, do começo ao "
+        "fim) e o texto do post que publicou esse vídeo. ASSISTA ao "
+        "vídeo pelos frames e DESCREVA O QUE ACONTECE NELE: quem "
+        "aparece, o que fazem, o que muda de cena em cena.\n\n"
+        f"Texto do post: {texto_post[:500]}\n\n"
+        "Responda SÓ com este JSON, sem nenhum texto fora dele:\n"
+        '{"indice": 1,\n'
+        ' "titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
+        ' "narracao": "<texto da narração, 90 a 130 palavras, SOBRE '
+        'O QUE ACONTECE NO VÍDEO. Comece com o tema UMA SÓ VEZ '
+        "(nunca escreva 'o tema é'), depois escreva exatamente "
+        'PARA TUDO! OXENTE! e então o que acontece no vídeo, sem '
+        'repetir o tema. Escreva números por extenso.>",\n'
+        ' "legenda": "<legenda completa do post, em português, com '
+        'emojis: primeira linha o título com emojis, linha em '
+        'branco, a frase PARA TUDO! OXENTE!, linha em branco, a '
+        'história COMPLETA do que acontece no vídeo em 3 ou 4 '
+        'parágrafos curtos (o leitor entende tudo sem sair do '
+        'post), linha em branco, a linha Fonte: com o nome '
+        f"'{item['fonte']}'. A legenda TERMINA na linha Fonte: — "
+        'NÃO escreva a pergunta aqui dentro; a pergunta vai SÓ no '
+        "campo pergunta, separado. NÃO escreva hashtags aqui e "
+        'NUNCA mande o leitor pro site da fonte.>",\n'
+        ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
+        ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
+        "Regras das hashtags: exatamente 5, a primeira é #OxenteVisse, "
+        "as outras 4 tiradas do assunto (nomes, lugar, tema).")
+
+
+def chamar_gemini_video(item, frames):
+    """Compreensão do VÍDEO (modo "video" da BBB24H): manda os
+    frames + o prompt ao Gemini (mesma cadeia de modelos do texto)
+    e devolve o pacote da casa ou None. Cota esgotada (429) marca
+    o Gemini como esgotado e devolve None — quem chama cai pra
+    "nova" (que usa o Groq como plano B). Qualquer outra falha
+    tenta o próximo modelo da cadeia, como no texto."""
+    global _GEMINI_ESGOTADO
+    chave = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not chave:
+        log("sem GEMINI_API_KEY: compreensão do vídeo impossível")
+        return None
+    if _GEMINI_ESGOTADO:
+        log("Gemini esgotado — compreensão do vídeo pulada")
+        return None
+    partes = [{"text": _prompt_video(item)}]
+    for f in frames:
+        try:
+            dados_b64 = base64.b64encode(
+                Path(f).read_bytes()).decode("ascii")
+        except Exception:
+            continue
+        partes.append({"inlineData": {"mimeType": "image/jpeg",
+                                      "data": dados_b64}})
+    if len(partes) < 2:
+        log("compreensão do vídeo: nenhum frame legível")
+        return None
+    corpo = {"contents": [{"parts": partes}]}
+    for modelo in MODELOS_GEMINI:
+        req = urllib.request.Request(
+            GEMINI_URL_BASE + modelo + ":generateContent",
+            data=json.dumps(corpo).encode(), method="POST",
+            headers={"Content-Type": "application/json",
+                     "x-goog-api-key": chave})
+        try:
+            with urllib.request.urlopen(req, timeout=90) as r:
+                resp = json.loads(r.read())
+            texto = resp["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            if _erro_de_cota(e):
+                _GEMINI_ESGOTADO = True
+                log("cota diária do Gemini esgotada na compreensão "
+                    "do vídeo — caindo pra 'nova' (Groq é o plano B)")
+                return None
+            log(f"Gemini/{modelo} (vídeo) falhou: {e} — tentando o "
+                "próximo modelo")
+            continue
+        pacote = _interpretar_pacote(texto, "Gemini (vídeo)")
+        if pacote:
+            log("legenda e narração geradas a partir do VÍDEO "
+                "(BBB24H)")
+        return pacote
+    log("Gemini falhou em todos os modelos na compreensão do vídeo")
+    return None
+
+
+def pacote_central(item, post):
+    """O pacote de IA (ou None) de UM post do X segundo o modo de
+    legenda da BBB24H — e grava o modo efetivo no item
+    ("modo_legenda"), que produzir_tentativa lê. "copiar" não chama
+    IA nenhuma; "video" compreende o vídeo e, se falhar, cai pra
+    "nova" (o comportamento atual); "nova" é o comportamento atual.
+    Devolve (pacote_ia_ou_None, modo_efetivo). Vale pro link manual
+    (FONTE_URL) e pra fila da vigia — o caminho é um só."""
+    modo = modo_legenda_central(post)
+    item["modo_legenda"] = modo
+    if modo == "copiar":
+        log("BBB24H: modo 'copiar' — a legenda é o texto original "
+            "do post, sem IA")
+        return None, modo
+    if modo == "video":
+        frames, arquivo_video = extrair_frames_video(
+            post.get("video"), WORK)
+        if arquivo_video is not None:
+            item["_video_arquivo"] = str(arquivo_video)
+        if frames:
+            pacote = chamar_gemini_video(item, frames)
+            if pacote:
+                return pacote, modo
+        log("BBB24H: compreensão do vídeo não rendeu — caindo "
+            "pra 'nova'")
+        modo = "nova"
+        item["modo_legenda"] = modo
+    return chamar_gemini([item]), modo
+
+
 # ------------------------------------------------------------- modo BUSCAR
 def _normalizar_busca(s):
     """Minúsculas e sem acento, pro casamento do tema não depender de
@@ -2538,6 +2804,17 @@ def main():
             narracao = texto_para_fala(
                 limpar_texto_editorial(pacote_ia["narracao"]))
             legenda = montar_legenda_ia(pacote_ia)
+        elif cand.get("modo_legenda") == "copiar":
+            # BBB24H, modo "copiar": a legenda é o texto ORIGINAL
+            # do post (montar_legenda_copiada); a narração sai do
+            # texto original, sem reescrita — o caminho local.
+            leg = montar_legenda_copiada(cand)
+            nar = montar_narracao_local(cand)
+            if not (leg and nar):
+                return None
+            titulo = cand["titulo"].strip().upper()
+            narracao = texto_para_fala(nar)
+            legenda = leg
         else:
             leg = montar_legenda_local(cand)
             nar = montar_narracao_local(cand)
@@ -2574,10 +2851,22 @@ def main():
         # (No --dry-run não há rede: o clipe nem é procurado.)
         clipe_t, clipe_meta_t = None, None
         if not seco:
-            url_video = descobrir_video(cand)
-            if url_video:
-                clipe_t, clipe_meta_t = baixar_video(
-                    url_video, WORK / "clipe.mp4")
+            # BBB24H, modo "video": o vídeo já foi baixado pra
+            # extrair os frames — reaproveita, sem baixar de novo.
+            cache_video = cand.get("_video_arquivo")
+            if cache_video and Path(cache_video).exists():
+                clipe_t = Path(cache_video)
+                clipe_meta_t = _meta_video(clipe_t)
+                if clipe_meta_t:
+                    log("clipe do post reaproveitado da compreensão "
+                        "do vídeo")
+                else:
+                    clipe_t = None
+            if clipe_t is None:
+                url_video = descobrir_video(cand)
+                if url_video:
+                    clipe_t, clipe_meta_t = baixar_video(
+                        url_video, WORK / "clipe.mp4")
         # Capa "cartão expandido": sem 2 fotos distintas,
         # gerar_capa devolve None e o vídeo sai como antes —
         # nunca trava. O motivo da pulada fica registrado pra
@@ -2676,7 +2965,7 @@ def main():
             # (a exceção aprovada) antes de desistir do item.
             if post is not None:
                 item_x = _item_do_post_x(post)
-                pacote_x = chamar_gemini([item_x])
+                pacote_x, _modo_x = pacote_central(item_x, post)
                 tentativas_x = ([(item_x, pacote_x)] if pacote_x
                                 else []) + [(item_x, None)]
                 for cand_x, pac_x in tentativas_x:
@@ -2786,7 +3075,7 @@ def main():
             log("FONTE: o post do X caiu no filtro de publi — "
                 "pulado")
             return 6
-        pacote_f = chamar_gemini([item])
+        pacote_f, _modo_f = pacote_central(item, post)
         tentativas_f = ([(item, pacote_f)] if pacote_f else []) \
             + [(item, None)]
         pronto_f = None

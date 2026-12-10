@@ -14,6 +14,12 @@
 # link de um post do X colado no bot dispara modo=fonte com o link
 # no input tema: a execução produz UM post DAQUELE post do X (texto
 # e fotos dele, fonte = nome da conta) e termina, sem loop também.
+# No modo=fonte, o input legenda_central escolhe o jeito da legenda
+# da FUNÇÃO BBB24H (só posts da Central Reality): nova = legenda nova
+# da IA sobre o post, video = legenda sobre o que acontece no vídeo
+# do post, copiar = o texto original do post. Vazio = automático
+# (vídeo → video, resto → nova). A vigia não usa este input: ela
+# enfileira e a fábrica consome no padrão automático.
 name: Fabrica Oxente Visse
 
 on:
@@ -32,6 +38,11 @@ on:
         type: string
       tema:
         description: 'Tema do BUSCAR (modo=buscar) ou o link do post do X (modo=fonte)'
+        required: false
+        default: ''
+        type: string
+      legenda_central:
+        description: 'Só no modo=fonte (BBB24H): nova = legenda nova da IA sobre o post; video = legenda sobre o que acontece no vídeo do post; copiar = texto original do post. Vazio = automático (vídeo vira video, resto vira nova).'
         required: false
         default: ''
         type: string
@@ -107,7 +118,10 @@ jobs:
       # termina — sem loop, sem esperar agenda. No BUSCAR, o
       # produzir.py roda com a env TEMA: o candidato é forçado pelo
       # tema nos feeds da casa. Na FONTE, roda com a env FONTE_URL:
-      # o candidato é o post do X do link (texto e fotos dele).
+      # o candidato é o post do X do link (texto e fotos dele) e com
+      # a env LEGENDA_CENTRAL: o jeito da legenda da BBB24H
+      # (nova/video/copiar — vazio = automático; a vigia consome a
+      # fila no loop normal, sem este input, sempre no automático).
       # Código 6 = nada válido pra entregar (tema sem item fresco /
       # post do X que não rendeu post): nada entregue, nada gravado
       # — a execução termina bem, só registrando no log.
@@ -123,6 +137,7 @@ jobs:
           MODO: ${{ github.event.inputs.modo }}
           TEMA: ${{ github.event.inputs.modo == 'buscar' && github.event.inputs.tema || '' }}
           FONTE_URL: ${{ github.event.inputs.modo == 'fonte' && github.event.inputs.tema || '' }}
+          LEGENDA_CENTRAL: ${{ github.event.inputs.modo == 'fonte' && github.event.inputs.legenda_central || '' }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"
