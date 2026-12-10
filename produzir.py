@@ -59,6 +59,13 @@ O que ele faz, em ordem:
   Telegram pelo próprio produtor — ninguém fica esperando no
   vazio.
 
+  A VIGIA da Central Reality (vigia.py) enfileira os posts
+  novos da página em fila_central.json; no loop normal, esta
+  fila tem PRIORIDADE: a iteração produz o post mais antigo da
+  fila pelo mesmo caminho do modo FONTE, com a entrega de
+  urgência (mensagem de urgência → capa → vídeo → legenda), e
+  o item só sai da fila depois da entrega confirmada.
+
 NUNCA posta no Instagram — só entrega vídeo + legenda no Telegram.
 NUNCA lê nem escreve nenhuma chave real: tudo vem de variável de ambiente.
 
@@ -1870,10 +1877,18 @@ def _enviar_foto(foto):
         return False
 
 
-def enviar_telegram(video, legenda, capa=None):
+def enviar_telegram(video, legenda, capa=None, titulo=None,
+                    origem=None):
     """Ordem da entrega, cada um na sua mensagem: 1º a CAPA (se
     houver), 2º o vídeo SOZINHO, 3º a legenda SOZINHA. Se a capa
-    falhar no envio, vídeo e legenda seguem normalmente."""
+    falhar no envio, vídeo e legenda seguem normalmente.
+
+    Entrega da VIGIA (origem="vigia-central" — adendo do Rangel
+    de 2026-12-10 16:29): post vindo da Central Reality é tempo
+    real, então a sequência ganha a MENSAGEM DE URGÊNCIA na
+    frente — 4 mensagens: urgência, capa (o pôster), vídeo e
+    legenda. As outras origens (normal, BUSCAR e o link manual)
+    seguem com as 3 mensagens de sempre."""
     import io
     import mimetypes
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -1881,6 +1896,15 @@ def enviar_telegram(video, legenda, capa=None):
     if not token or not chat:
         log("sem TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — não enviado")
         return False
+    if origem == "vigia-central":
+        aviso = ("🚨 URGENTE — CENTRAL REALITY AGORA\n\n"
+                 + (titulo or "") + "\n\npost completo a seguir")
+        if _telegram_json("sendMessage",
+                          {"chat_id": chat, "text": aviso}):
+            log("mensagem de urgência entregue no Telegram")
+        else:
+            log("mensagem de urgência NÃO foi — capa, vídeo e "
+                "legenda seguem normalmente")
     if capa:
         if _enviar_foto(capa):
             log("capa entregue no Telegram")
@@ -2091,6 +2115,32 @@ def resolver_post_x(url):
     return None
 
 
+def _item_do_post_x(post):
+    """Monta o candidato da fábrica a partir do post do X já
+    resolvido: o texto do post é a matéria-prima (título/resumo),
+    as fotos são as do próprio post e a Fonte é o nome da conta,
+    fixada. Hashtags cruas do X (#BBB27) perdem o '#' — dentro
+    da legenda elas estouram a régua de exatamente-5-hashtags
+    da casa (a palavra fica; a narração já tratava assim via
+    texto_para_fala). Vale pro link manual (FONTE_URL) e pra
+    fila da vigia — o caminho é um só."""
+    texto_item = re.sub(r"#(\w+)", r"\1", post["texto"])
+    titulo_item = texto_item[:110]
+    if len(texto_item) > 110:  # corta em fronteira de palavra
+        titulo_item = titulo_item.rsplit(" ", 1)[0]
+    item = {"titulo": titulo_item.rstrip(),
+            "link": post["link"],
+            "resumo": texto_item,
+            "data": "",
+            "imagens": post["fotos"],
+            "fonte": post["nome"],
+            "fonte_fixa": True,
+            "chave": "x:" + post["id"]}
+    if post["video"]:
+        item["video_direto"] = post["video"]
+    return item
+
+
 def _avisar_fonte(url, texto):
     """Aviso curto no Telegram sobre o post do X pedido — pra
     ele não ficar esperando no vazio quando o post não sai.
@@ -2125,6 +2175,35 @@ def _tema_casa(item, palavras):
     texto = _normalizar_busca(item.get("titulo", "") + " "
                               + item.get("resumo", ""))
     return all(p in texto for p in palavras)
+
+
+# ------------------------------------------------- fila da vigia (Central)
+# A vigia (vigia.py/vigia.yml) vigia a @centralreality e enfileira
+# os posts novos dela em fila_central.json, no repo. Quem CONSOME
+# a fila é este produtor, no loop normal (ver tentar_fila_central
+# dentro do main): serializado no produtor único, sem corrida de
+# commits — a vigia só enfileira, quem produz e desenfileira é
+# a fábrica. O item só sai da fila depois da entrega confirmada.
+FILA_CENTRAL = RAIZ / "fila_central.json"
+FILA_MAX_TENTATIVAS = 3  # falhou 3 vezes, a entrada é descartada
+
+
+def carregar_fila_central():
+    try:
+        dados = json.loads(FILA_CENTRAL.read_text(encoding="utf-8"))
+        fila = dados.get("fila", [])
+        return [e for e in fila
+                if isinstance(e, dict) and e.get("id")]
+    except Exception:
+        return []
+
+
+def salvar_fila_central(fila):
+    """Escrita atômica, igual à do posted.json."""
+    tmp = FILA_CENTRAL.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"fila": fila}, ensure_ascii=False,
+                              indent=2), encoding="utf-8")
+    tmp.replace(FILA_CENTRAL)
 
 
 # -------------------------------------------------------------------- main
@@ -2281,6 +2360,95 @@ def main():
                 "video": video, "capa": capa,
                 "chave": cand["chave"]}
 
+    def tentar_fila_central():
+        """Fila da VIGIA da Central Reality: tendo post dela
+        esperando, ele tem PRIORIDADE sobre os feeds e é
+        produzido pelo mesmo caminho do link manual (modo fonte
+        em processo), com a entrega de urgência (origem
+        "vigia-central": urgência → capa → vídeo → legenda).
+        O item só sai da fila depois da entrega confirmada;
+        tentativa que falha soma 1 no contador da entrada e, na
+        3ª, a entrada é descartada com log — a fila nunca trava
+        num post impossível, e os demais itens são tentados na
+        mesma iteração. Devolve o código de saída quando a fila
+        rendeu a produção desta iteração; None quando é pros
+        feeds seguirem (fila vazia ou nada aproveitável agora)."""
+        fila = carregar_fila_central()
+        if not fila:
+            return None
+        log(f"FILA DA CENTRAL: {len(fila)} post(s) esperando — "
+            "prioridade sobre os feeds")
+        mudou = False
+        for entrada in list(fila):
+            chave_x = "x:" + str(entrada["id"])
+            if ja_postado(chave_x, eventos):
+                fila.remove(entrada)
+                mudou = True
+                log("fila da Central: o post " + str(entrada["id"])
+                    + " já tinha sido entregue — fora da fila")
+                continue
+            post = resolver_post_x(entrada.get("url", ""))
+            pronto_x = None
+            item_x = None
+            if post is not None and post["fotos"]:
+                item_x = _item_do_post_x(post)
+                pacote_x = chamar_gemini([item_x])
+                tentativas_x = ([(item_x, pacote_x)] if pacote_x
+                                else []) + [(item_x, None)]
+                for cand_x, pac_x in tentativas_x:
+                    pronto_x = produzir_tentativa(cand_x, pac_x)
+                    if pronto_x:
+                        break
+            if pronto_x is not None:
+                (WORK / "legenda.txt").write_text(
+                    pronto_x["legenda"], encoding="utf-8")
+                log("legenda pronta:\n" + pronto_x["legenda"])
+                if not enviar_telegram(
+                        pronto_x["video"], pronto_x["legenda"],
+                        capa=pronto_x["capa"],
+                        titulo=pronto_x["titulo"],
+                        origem="vigia-central"):
+                    log("Telegram falhou — o post da Central "
+                        "CONTINUA na fila pra próxima iteração")
+                    if mudou:
+                        salvar_fila_central(fila)
+                    return 5
+                eventos.append({
+                    "chave": pronto_x["chave"],
+                    "titulo": pronto_x["titulo"],
+                    "fonte": item_x["fonte"],
+                    "link": item_x["link"],
+                    "data": datetime.now(timezone.utc).isoformat()})
+                tmp = POSTED.with_suffix(".json.tmp")
+                tmp.write_text(json.dumps({"eventos": eventos},
+                                          ensure_ascii=False,
+                                          indent=2),
+                               encoding="utf-8")
+                tmp.replace(POSTED)
+                log("evento gravado no posted.json: "
+                    + pronto_x["chave"])
+                fila.remove(entrada)
+                salvar_fila_central(fila)
+                log("fila da Central: post entregue e fora da fila")
+                return 0
+            entrada["tentativas"] = int(
+                entrada.get("tentativas", 0)) + 1
+            mudou = True
+            if entrada["tentativas"] >= FILA_MAX_TENTATIVAS:
+                fila.remove(entrada)
+                log("fila da Central: post " + str(entrada["id"])
+                    + " descartado após "
+                    + str(FILA_MAX_TENTATIVAS)
+                    + " tentativas sem render post válido")
+            else:
+                log("fila da Central: post " + str(entrada["id"])
+                    + " não rendeu agora (tentativa "
+                    + str(entrada["tentativas"])
+                    + ") — fica na fila; tentando o próximo")
+        if mudou:
+            salvar_fila_central(fila)
+        return None
+
     if seco:
         log("DRY-RUN: assunto de AMOSTRA, sem rede e sem chaves")
         item = dict(AMOSTRA)
@@ -2316,24 +2484,7 @@ def main():
                 "ou os espelhos estarem fora do ar agora. Confere "
                 "o link e me manda de novo daqui a pouco.")
             return 6
-        # O texto do X vem com hashtags cruas (#BBB27) — dentro da
-        # legenda elas estouram a régua de exatamente-5-hashtags da
-        # casa. A palavra fica, o '#' sai (a narração já tratava
-        # assim via texto_para_fala).
-        texto_item = re.sub(r"#(\w+)", r"\1", post["texto"])
-        titulo_item = texto_item[:110]
-        if len(texto_item) > 110:  # corta em fronteira de palavra
-            titulo_item = titulo_item.rsplit(" ", 1)[0]
-        item = {"titulo": titulo_item.rstrip(),
-                "link": post["link"],
-                "resumo": texto_item,
-                "data": "",
-                "imagens": post["fotos"],
-                "fonte": post["nome"],
-                "fonte_fixa": True,
-                "chave": "x:" + post["id"]}
-        if post["video"]:
-            item["video_direto"] = post["video"]
+        item = _item_do_post_x(post)
         if ja_postado(item["chave"], eventos):
             log("FONTE: esse post do X já foi produzido antes — "
                 "duplicata, nada a fazer")
@@ -2401,6 +2552,18 @@ def main():
         return 0
 
     tema = os.environ.get("TEMA", "").strip()
+    if not tema:
+        # Loop normal: a fila da vigia da Central Reality vem
+        # PRIMEIRO — tendo post dela esperando, esta iteração é
+        # dele (ver tentar_fila_central). Fila vazia ou nada
+        # aproveitável agora = os feeds seguem como sempre.
+        try:
+            desfecho_fila = tentar_fila_central()
+        except _TTSForaDoAr:
+            log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
+            return 4
+        if desfecho_fila is not None:
+            return desfecho_fila
     candidatos = [c for c in coletar_candidatos()
                   if not eh_propaganda(c)]
     log(f"{len(candidatos)} candidatos após o filtro de publi")

@@ -62,6 +62,10 @@ jobs:
 
       # Loop contínuo: produz um Reel, entrega no Telegram, grava o
       # posted.json e já começa o próximo — por ~55 min seguidos.
+      # O commit de cada iteração leva também o fila_central.json:
+      # é aqui que a fábrica CONSOME a fila da vigia da Central
+      # Reality (o produzir.py desenfileira depois da entrega; a
+      # vigia, no workflow dela, só enfileira).
       # Se falhar 5 vezes seguidas, para esta execução (provável cota
       # do Gemini esgotada) e a próxima tenta de novo.
       # NÃO roda quando o disparo é um BUSCAR ou uma FONTE
@@ -91,7 +95,7 @@ jobs:
               fi
               sleep 60
             fi
-            git add posted.json
+            git add posted.json fila_central.json
             git diff --cached --quiet || {
               git commit -m "Reel entregue: $(date -u +%Y-%m-%dT%H:%M)"
               git pull --rebase || true
