@@ -807,10 +807,14 @@ def limpar_texto_tela(texto):
     pro conjunto que a DejaVu Sans desenha sem virar caixinha (□):
 
     - todo whitespace Unicode vira espaço comum — NBSP, espaço fino,
-      U+2028 e o NEL (U+0085), que a IA às vezes usa como quebra de frase:
-      foi ele, colado no fim de cada frase do título e ignorado pelo
-      textwrap (que só conhece whitespace ASCII), que virou □ no fim de
-      quase toda linha do Reel de Roraima (a fonte não tem U+0085);
+      U+2028 e o NEL (U+0085), que a IA às vezes usa como quebra de
+      frase e que o textwrap ignora (ele só conhece whitespace ASCII);
+      a fonte não tem U+0085, então ele viraria □ se chegasse à tela.
+      (O □ no fim de TODA linha dos Reels de 2026-12-10 tinha outra
+      causa, provada depois: o drawtext do ffmpeg 8.0.1 do runner
+      desenha o próprio \\n como □ — a correção é o drawtext por
+      linha de preparar_texto, não esta limpeza, que segue valendo
+      pros caracteres que a fonte não desenha.);
     - caracteres de controle e de formato (Cc/Cf: ZWSP, BOM, word joiner,
       soft hyphen...) são REMOVIDOS;
     - letras Latin-1/Latin Extended, dígitos, acentos combinantes e a
@@ -836,19 +840,62 @@ def limpar_texto_tela(texto):
 
 
 def preparar_texto(texto, caminho):
-    """Quebra o texto (até 15 caracteres por linha) e devolve
-    (fontsize, y_texto, y_linha) — geometria do padrão da casa:
-    base do bloco a 500px da borda de baixo, linha branca 130px acima."""
+    """Quebra o texto (até 15 caracteres por linha) e prepara o bloco
+    pra desenhar LINHA POR LINHA — devolve um dict com a geometria do
+    padrão da casa (base do bloco a 500px da borda de baixo, linha
+    branca 130px acima) e um arquivo de texto POR LINHA.
+
+    Por que um drawtext por linha, e não um drawtext só com o texto
+    multilinha? CAUSA RAIZ do □ provada em 2026-12-10: no ffmpeg
+    8.0.1 do runner do GitHub (Ubuntu 26.04, harfbuzz 12.3.2 +
+    freetype 2.14.2), o drawtext desenha o próprio caractere de
+    quebra de linha (\\n) como .notdef (□) no fim de cada linha —
+    com o texto 100% limpo, vindo de textfile= ou de text= (provado
+    com renders lado a lado; nas builds antigas o mesmo arquivo sai
+    limpo). A limpeza de caracteres (limpar_texto_tela) continua
+    valendo pros caracteres que a fonte não tem (emoji etc.), mas
+    contra o \\n desenhado não há limpeza possível: a saída é nunca
+    deixar um \\n chegar ao drawtext. Cada linha vai sozinha, sem
+    nenhum \\n no arquivo, e a caixa preta vira um drawbox à parte,
+    medido com a PIL na mesma fonte (geometria conferida pixel a
+    pixel contra o render do drawtext multilinha: caixa, passo de
+    linha e centragem idênticos)."""
     import textwrap
     texto = limpar_texto_tela(texto)
     linhas = textwrap.wrap(texto, width=15, break_long_words=False,
                            break_on_hyphens=False) or ["OXENTE VISSE"]
-    caminho.write_text("\n".join(linhas) + "\n", encoding="utf-8")
     maior = max(len(l) for l in linhas)
     fs = 72 if maior <= 11 else 66 if maior <= 14 else 60 if maior <= 16 else 54
     altura = int(len(linhas) * fs * 1.15) + 56
     y_texto = 1920 - altura - 500
-    return fs, y_texto, y_texto - 130
+    # Passo de linha do drawtext na DejaVu (altura de linha da fonte:
+    # 2384/2048 em ≈ 1,164 — medido no render: 70px exatos a fs=60).
+    passo = round(fs * 1.164)
+    try:
+        from PIL import ImageFont
+        fonte = ImageFont.truetype(FONT, fs)
+        maior_px = max(fonte.getlength(l) for l in linhas)
+    except Exception:
+        maior_px = maior * fs * 0.60  # estimativa: nunca trava a produção
+    arquivos = []
+    for j, linha in enumerate(linhas):
+        arq = caminho.with_name(f"{caminho.name}.{j}")
+        arq.write_text(linha, encoding="utf-8")  # sem \n: ver docstring
+        arquivos.append(arq)
+    x_texto = (1080 - maior_px) / 2
+    return {
+        "fs": fs,
+        "y_texto": y_texto,
+        "y_linha": y_texto - 130,
+        "arquivos": arquivos,
+        "passo": passo,
+        "x_texto": x_texto,
+        # Caixa preta do bloco (antes era o box=1 do drawtext):
+        "caixa_x": x_texto - 28,
+        "caixa_y": y_texto - 28,
+        "caixa_w": maior_px + 56,
+        "caixa_h": (len(linhas) - 1) * passo + round(fs * 0.77) + 56,
+    }
 
 
 def dividir_roteiro(narracao, total):
@@ -907,7 +954,8 @@ def renderizar(fotos, audio, titulo, narracao, saida):
     for i, foto in enumerate(fotos):
         frames = max(1, round(dur_cena * FPS))
         tf = WORK / f"_txt_{i + 1}.txt"
-        fs, y_texto, y_linha = preparar_texto(textos[i], tf)
+        prep = preparar_texto(textos[i], tf)
+        fs, y_texto, y_linha = prep["fs"], prep["y_texto"], prep["y_linha"]
         fx, fy = [(0.50, 0.38), (0.35, 0.30), (0.65, 0.45)][i % 3]
         try:
             from PIL import Image as _Img
@@ -953,11 +1001,20 @@ def renderizar(fotos, audio, titulo, narracao, saida):
             # pronto dele). NÃO "corrigir" pra centrada sem falar
             # com o dono: a igualdade com a referência é o combinado.
             f"drawbox=x=0:y={y_linha}:w=560:h=6:color=white:t=fill,"
-            f"drawtext=fontfile={FONT}:textfile={tf}"
-            f":fontsize={fs}:fontcolor=white:borderw=3:bordercolor=black"
-            f":box=1:boxcolor=black@0.55:boxborderw=28"
-            f":x=(w-text_w)/2:y={y_texto}"
-            f"[v{i}]")
+            # Caixa preta do bloco como drawbox próprio e UM drawtext
+            # POR LINHA (arquivo de uma linha só, sem \n) — no ffmpeg
+            # 8.0.1 do runner o drawtext multilinha desenha o \n como
+            # □ no fim de cada linha. Ver preparar_texto().
+            f"drawbox=x={prep['caixa_x']:.1f}:y={prep['caixa_y']}"
+            f":w={prep['caixa_w']:.1f}:h={prep['caixa_h']}"
+            f":color=black@0.55:t=fill,"
+            + ",".join(
+                f"drawtext=fontfile={FONT}:textfile={arq}"
+                f":fontsize={fs}:fontcolor=white:borderw=3:bordercolor=black"
+                f":x={prep['x_texto']:.1f}"
+                f":y={y_texto + j * prep['passo']}"
+                for j, arq in enumerate(prep["arquivos"]))
+            + f"[v{i}]")
     partes.append(
         f"[{n + 1}:v]scale=1080:1920:"
         "force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
