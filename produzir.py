@@ -28,10 +28,15 @@ NUNCA lê nem escreve nenhuma chave real: tudo vem de variável de ambiente.
 Uso:
   python3 produzir.py              # produção normal (precisa das 3 envs p/ enviar)
   python3 produzir.py --dry-run    # teste sem rede e sem chaves (assunto de amostra)
+  TEMA=<tema> python3 produzir.py  # modo BUSCAR: produz UM post do tema
+                                   # (o candidato é forçado pelo tema nos
+                                   # feeds da casa; sem casamento, não produz)
 
 Códigos de saída:
   0 = Reel entregue no Telegram | 3 = nenhum assunto fresco novo
   4 = falhou TTS ou render | 5 = vídeo pronto mas o Telegram falhou
+  6 = BUSCAR (env TEMA): nenhum item fresco sobre o tema — nada
+      produzido, nada entregue, nada gravado no posted.json
 """
 import hashlib
 import html
@@ -401,15 +406,25 @@ MODELOS_GEMINI = ["gemini-3.5-flash-lite", "gemini-3.5-flash",
 GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
 
 
-def _prompt_reel(candidatos):
-    """O MESMO prompt pros dois provedores — o contrato não muda."""
+def _prompt_reel(candidatos, tema=None):
+    """O MESMO prompt pros dois provedores — o contrato não muda.
+    Com `tema` (modo BUSCAR), entra um bloco de ASSUNTO OBRIGATÓRIO e
+    a lista já vem filtrada pelo tema; sem tema, o texto é exatamente
+    o de sempre."""
     lista = "\n".join(
         f"{i + 1}. [{c['fonte']}] {c['titulo']} — {c['resumo'][:180]}"
         for i, c in enumerate(candidatos[:12]))
-    return (
+    abertura = (
         "Você é o roteirista da página de fofocas e notícias 'Oxente Visse'.\n"
         "Escolha UMA notícia da lista abaixo: a mais quente, mais comentada,\n"
-        "mais fresca. Não escolha publi, promoção nem sorteio.\n\n" + lista +
+        "mais fresca. Não escolha publi, promoção nem sorteio.\n")
+    if tema:
+        abertura += (
+            "\nASSUNTO OBRIGATÓRIO: o dono pediu um post sobre "
+            f"\"{tema}\". Todos os itens da lista são sobre esse "
+            "assunto — escolha o mais quente deles, sem sair do tema.\n")
+    return (
+        abertura + "\n" + lista +
         "\n\nResponda SÓ com este JSON, sem nenhum texto fora dele:\n"
         '{"indice": <número da notícia escolhida>,\n'
         ' "titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
@@ -469,21 +484,22 @@ def _interpretar_pacote(texto, origem):
     return dados
 
 
-def chamar_gemini(candidatos):
+def chamar_gemini(candidatos, tema=None):
     """Pede à IA pra escolher o assunto e escrever o Reel.
     Percorre a CADEIA de modelos (MODELOS_GEMINI): 404 ou outra falha
     de um modelo tenta o próximo; se a cota diária esgotar, troca
     sozinho pro Groq (plano B) e continua produzindo nesta mesma
     execução. Só devolve None (modo RSS) se a cadeia inteira falhar.
-    Devolve dict com titulo/narracao/legenda/pergunta/hashtags ou None."""
+    Devolve dict com titulo/narracao/legenda/pergunta/hashtags ou None.
+    `tema` (modo BUSCAR) só acrescenta o assunto obrigatório ao prompt."""
     global _GEMINI_ESGOTADO
     chave = os.environ.get("GEMINI_API_KEY", "").strip()
     if not chave:
         log("sem GEMINI_API_KEY: modo RSS direto")
         return None
     if _GEMINI_ESGOTADO:
-        return chamar_groq(candidatos)
-    corpo = {"contents": [{"parts": [{"text": _prompt_reel(candidatos)}]}]}
+        return chamar_groq(candidatos, tema)
+    corpo = {"contents": [{"parts": [{"text": _prompt_reel(candidatos, tema)}]}]}
     for modelo in MODELOS_GEMINI:
         req = urllib.request.Request(
             GEMINI_URL_BASE + modelo + ":generateContent",
@@ -499,7 +515,7 @@ def chamar_gemini(candidatos):
                 _GEMINI_ESGOTADO = True
                 log("cota diária do Gemini esgotada — trocando pro Groq "
                     "(plano B) pelo resto desta execução")
-                return chamar_groq(candidatos)
+                return chamar_groq(candidatos, tema)
             log(f"Gemini/{modelo} falhou: {e} — tentando o próximo modelo")
             continue
         return _interpretar_pacote(texto, "Gemini")
@@ -507,7 +523,7 @@ def chamar_gemini(candidatos):
     return None
 
 
-def chamar_groq(candidatos):
+def chamar_groq(candidatos, tema=None):
     """Plano B automático: mesmo prompt, mesmo JSON esperado, mesmo
     validador — via Groq (API compatível com OpenAI, só stdlib/urllib).
     Sem GROQ_API_KEY, devolve None e a fábrica segue no modo RSS,
@@ -518,7 +534,7 @@ def chamar_groq(candidatos):
         return None
     corpo = {"model": GROQ_MODELO_GERACAO,
              "messages": [{"role": "user",
-                           "content": _prompt_reel(candidatos)}]}
+                           "content": _prompt_reel(candidatos, tema)}]}
     req = urllib.request.Request(
         "https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(corpo).encode(), method="POST",
@@ -1030,6 +1046,30 @@ def enviar_telegram(video, legenda):
     return False
 
 
+# ------------------------------------------------------------- modo BUSCAR
+def _normalizar_busca(s):
+    """Minúsculas e sem acento, pro casamento do tema não depender de
+    caixa nem de acentuação ('Fazenda' casa com 'fazenda')."""
+    s = unicodedata.normalize("NFKD", s or "")
+    s = s.encode("ascii", "ignore").decode().lower()
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _palavras_tema(tema):
+    """Palavras-chave do tema: normalizadas, sem as curtinhas (<3
+    letras: 'a', 'do', 'de'...). Se sobrar nenhuma (tema só de
+    palavra curta), o tema inteiro vira a palavra-chave."""
+    palavras = [p for p in _normalizar_busca(tema).split() if len(p) >= 3]
+    return palavras or [_normalizar_busca(tema)]
+
+
+def _tema_casa(item, palavras):
+    """True se TODAS as palavras-chave aparecem no título+resumo."""
+    texto = _normalizar_busca(item.get("titulo", "") + " "
+                              + item.get("resumo", ""))
+    return all(p in texto for p in palavras)
+
+
 # -------------------------------------------------------------------- main
 AMOSTRA = {
     "titulo": "Cantora anuncia show surpresa em Aracaju",
@@ -1063,19 +1103,38 @@ def main():
         fotos = imagens_amostra(WORK)
         chave = "amostra:teste"
     else:
+        tema = os.environ.get("TEMA", "").strip()
         candidatos = [c for c in coletar_candidatos()
                       if not eh_propaganda(c)]
         log(f"{len(candidatos)} candidatos após o filtro de publi")
+        if tema:
+            # Modo BUSCAR: o candidato é FORÇADO pelo tema — só entra
+            # item dos feeds da casa que case com TODAS as palavras do
+            # tema (título+resumo, sem acento/caixa). Sem casamento,
+            # NÃO produz (nada de "item mais próximo"): sai com o
+            # código 6, sem entregar e sem gravar no posted.json.
+            palavras = _palavras_tema(tema)
+            casados = [c for c in candidatos if _tema_casa(c, palavras)]
+            log(f"BUSCAR '{tema}': {len(casados)} item(ns) casando "
+                "nos feeds da casa")
+            if not casados:
+                log(f"BUSCAR: nenhum item fresco sobre o tema '{tema}'")
+                return 6
+            candidatos = casados
         frescos = []
         for c in candidatos:
             c["chave"] = chave_evento(c["titulo"], c["fonte"])
             if not ja_postado(c["chave"], eventos):
                 frescos.append(c)
         if not frescos:
+            if tema:
+                log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
+                    "tudo já foi postado — nada novo pra produzir")
+                return 6
             log("nenhum assunto fresco e novo — nada pra produzir agora")
             return 3
         log(f"{len(frescos)} assuntos novos")
-        pacote = chamar_gemini(frescos)
+        pacote = chamar_gemini(frescos, tema or None)
         if pacote:
             idx = pacote["indice"] - 1
             item = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]

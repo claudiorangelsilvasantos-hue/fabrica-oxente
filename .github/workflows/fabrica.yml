@@ -7,6 +7,10 @@
 # Ritmo (pedido do Rangel em 2026-12-10): nada de 30 em 30 min.
 # Cada execução produz sem parar por ~55 min; o gatilho de 5 em 5 min
 # engata a próxima execução assim que a anterior termina.
+# Controle remoto: o bot do Telegram liga/desliga isto aqui pela API
+# do GitHub (OPEN = enable + dispatch, OFF = cancel + disable) e o
+# BUSCAR dispara um workflow_dispatch com inputs modo=buscar e o tema
+# — essa execução produz UM post do tema e termina, sem loop.
 name: Fabrica Oxente Visse
 
 on:
@@ -17,6 +21,17 @@ on:
     - cron: '*/5 11-23 * * *'
     - cron: '*/5 0-1 * * *'
   workflow_dispatch:  # botão "Run workflow" pra testar na hora
+    inputs:
+      modo:
+        description: 'Vazio = produção contínua normal. buscar = produz UM post do tema e termina.'
+        required: false
+        default: ''
+        type: string
+      tema:
+        description: 'Tema do BUSCAR (só vale com modo=buscar)'
+        required: false
+        default: ''
+        type: string
 
 # Sem duas execuções ao mesmo tempo (o posted.json agradece).
 concurrency:
@@ -46,7 +61,10 @@ jobs:
       # posted.json e já começa o próximo — por ~55 min seguidos.
       # Se falhar 5 vezes seguidas, para esta execução (provável cota
       # do Gemini esgotada) e a próxima tenta de novo.
+      # NÃO roda quando o disparo é um BUSCAR (modo=buscar tem o passo
+      # próprio, logo abaixo). Agenda e dispatch comum caem aqui.
       - name: Produzir post atrás de post e entregar no Telegram
+        if: ${{ github.event.inputs.modo != 'buscar' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
@@ -76,6 +94,43 @@ jobs:
               git push || true
             }
           done
+
+      # BUSCAR (controle remoto do bot): produz UM post do tema e
+      # termina — sem loop, sem esperar agenda. O produzir.py roda com
+      # a env TEMA: o candidato é forçado pelo tema nos feeds da casa.
+      # Código 6 = nenhum item fresco sobre o tema: nada entregue,
+      # nada gravado — a execução termina bem, só registrando no log.
+      # Nos outros casos, o posted.json é commitado igual ao modo
+      # normal, pra anti-duplicata valer também pro BUSCAR.
+      - name: Buscar um tema e entregar no Telegram (BUSCAR)
+        if: ${{ github.event.inputs.modo == 'buscar' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEMA: ${{ github.event.inputs.tema }}
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          set +e
+          python3 produzir.py
+          CODIGO=$?
+          set -e
+          if [ $CODIGO -eq 6 ]; then
+            echo "BUSCAR: nenhum item fresco sobre o tema '$TEMA' - nada entregue, nada gravado"
+            exit 0
+          fi
+          if [ $CODIGO -ne 0 ]; then
+            echo "BUSCAR falhou com o codigo $CODIGO"
+            exit $CODIGO
+          fi
+          git add posted.json
+          git diff --cached --quiet || {
+            git commit -m "Busca entregue: $TEMA"
+            git pull --rebase || true
+            git push || true
+          }
 
       # O vídeo e a legenda da última produção ficam guardados aqui
       # por 7 dias pra baixar na mão, se precisar.
