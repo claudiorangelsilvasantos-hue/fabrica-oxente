@@ -18,8 +18,15 @@
 # da FUNÇÃO BBB24H (só posts da Central Reality): nova = legenda nova
 # da IA sobre o post, video = legenda sobre o que acontece no vídeo
 # do post, copiar = o texto original do post. Vazio = automático
-# (vídeo → video, resto → nova). A vigia não usa este input: ela
-# enfileira e a fábrica consome no padrão automático.
+# (vídeo → video, resto → nova). A VIGIA não passa por aqui: ela
+# produz a fila dela sozinha, no workflow dela (vigia.yml), com a
+# env BBB24H_URL — a fábrica não consome mais a fila.
+# ESTRATÉGIA (2026-12-10): no modo normal, o produzir.py ordena os
+# candidatos pela nota de potencial viral (triagem e teto de notícia
+# dura lá dentro) e este loop dorme a pausa do ritmo entre um post
+# entregue e o próximo — 0 nas janelas de pico de Brasília
+# (11:30–13:30 e 18:00–22:30), 10–20 min sorteados fora delas,
+# perguntando ao `produzir.py --pausa-ritmo`.
 name: Fabrica Oxente Visse
 
 on:
@@ -73,10 +80,10 @@ jobs:
 
       # Loop contínuo: produz um Reel, entrega no Telegram, grava o
       # posted.json e já começa o próximo — por ~55 min seguidos.
-      # O commit de cada iteração leva também o fila_central.json:
-      # é aqui que a fábrica CONSOME a fila da vigia da Central
-      # Reality (o produzir.py desenfileira depois da entrega; a
-      # vigia, no workflow dela, só enfileira).
+      # A fila da BBB24H NÃO é consumida aqui: a vigia produz a
+      # fila dela no workflow dela (vigia.yml), independente da
+      # fábrica — por isso o commit de cada iteração leva só o
+      # posted.json.
       # Se falhar 5 vezes seguidas, para esta execução (provável cota
       # do Gemini esgotada) e a próxima tenta de novo.
       # NÃO roda quando o disparo é um BUSCAR ou uma FONTE
@@ -95,8 +102,10 @@ jobs:
           DEADLINE=$(( $(date +%s) + 3300 ))
           FALHAS=0
           while [ $(date +%s) -lt $DEADLINE ]; do
+            SUCESSO=0
             if python3 produzir.py; then
               FALHAS=0
+              SUCESSO=1
             else
               FALHAS=$((FALHAS+1))
               echo "falha seguida numero $FALHAS"
@@ -106,12 +115,28 @@ jobs:
               fi
               sleep 60
             fi
-            git add posted.json fila_central.json
+            git add posted.json
             git diff --cached --quiet || {
               git commit -m "Reel entregue: $(date -u +%Y-%m-%dT%H:%M)"
               git pull --rebase || true
               git push || true
             }
+            # O RITMO da estratégia: depois de um post ENTREGUE,
+            # fora das janelas de pico o loop dorme a pausa que o
+            # `produzir.py --pausa-ritmo` devolver (10–20 min
+            # sorteados; 0 no pico) — sem passar do fim desta
+            # execução, pra próxima engatar no horário.
+            if [ $SUCESSO -eq 1 ]; then
+              PAUSA=$(python3 produzir.py --pausa-ritmo || echo 0)
+              RESTAM=$(( DEADLINE - $(date +%s) ))
+              if [ "$PAUSA" -gt 0 ] && [ "$RESTAM" -gt 0 ]; then
+                if [ "$PAUSA" -gt "$RESTAM" ]; then
+                  PAUSA=$RESTAM
+                fi
+                echo "ritmo da estrategia: pausa de ${PAUSA}s antes do proximo post"
+                sleep $PAUSA
+              fi
+            fi
           done
 
       # BUSCAR e FONTE (controle remoto do bot): produz UM post e
@@ -120,8 +145,9 @@ jobs:
       # tema nos feeds da casa. Na FONTE, roda com a env FONTE_URL:
       # o candidato é o post do X do link (texto e fotos dele) e com
       # a env LEGENDA_CENTRAL: o jeito da legenda da BBB24H
-      # (nova/video/copiar — vazio = automático; a vigia consome a
-      # fila no loop normal, sem este input, sempre no automático).
+      # (nova/video/copiar — vazio = automático). A vigia não usa
+      # este passo: ela produz no workflow dela, com a env
+      # BBB24H_URL, na forma final da BBB24H.
       # Código 6 = nada válido pra entregar (tema sem item fresco /
       # post do X que não rendeu post): nada entregue, nada gravado
       # — a execução termina bem, só registrando no log.

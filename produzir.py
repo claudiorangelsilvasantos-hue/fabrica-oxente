@@ -65,33 +65,56 @@ O que ele faz, em ordem:
   no Telegram pelo próprio produtor — ninguém fica esperando
   no vazio.
 
-  FUNÇÃO BBB24H (Rangel, 2026-12-10 17:46 — "A FUNÇÃO DA CENTRAL
-  DO BBB VAI COPIA TUDO DA PÁGINA E POSTA"): só pros posts da
-  Central Reality (handle centralreality), no modo FONTE e no
-  consumo da fila da vigia — o resto da fábrica NÃO muda. A mídia
-  é integral (fotos e vídeo do próprio post, como hoje; foto de
-  IA nunca; portão de tamanho continua valendo; sem foto
-  aproveitável, a completação com fotos reais da web vale aqui
-  também, porque o caminho é o mesmo do modo FONTE). O que muda
-  é a LEGENDA, em 3 modos (env LEGENDA_CENTRAL, ver o Uso acima):
-  "nova" (padrão sem vídeo) = compreender o POST e criar legenda
-  nova no padrão da casa — é o comportamento atual; "video"
-  (padrão com vídeo) = compreender o VÍDEO e criar a legenda
-  sobre o que acontece nele — frames do vídeo + texto do post
-  vão pra IA e, se a compreensão falhar, cai pra "nova" com log;
-  "copiar" (só por escolha explícita dele) = a legenda é o texto
-  ORIGINAL do post copiado e colado, sem reescrita de IA (só a
-  limpeza editorial), + Fonte: + pergunta final + 5 hashtags. A
-  trava final de qualidade vale pros 3 modos, inclusive o
-  "copiar" (estrutura, 5 hashtags, sem propaganda, sem parágrafo
-  duplicado).
+  FUNÇÃO BBB24H (Rangel, 2026-12-10 17:46–18:46 — "A FUNÇÃO
+  DA CENTRAL DO BBB VAI COPIA TUDO DA PÁGINA E POSTA"; a
+  arquitetura final: "vai ficar no bot: o GitHub + Cloudflare").
+  As páginas vigiadas são @centralreality, @choquei, @bbb,
+  @RealitySocial e @HugoGloss, e delas só entra post com tema
+  de BBB (o filtro é da vigia). Quem produz é a VIGIA,
+  chamando este produtor com a env BBB24H_URL — independente
+  da fábrica estar ligada. A forma final da produção
+  (produzir_bbb24h): copia tudo da página; post com VÍDEO →
+  o vídeo vai INTACTO, com o ÁUDIO ORIGINAL, dentro do
+  template da casa (fit 1080x1920 sobre o fundo desfocado
+  dele mesmo + logo + encerramento; sem narração, sem mudo,
+  sem texto sobre o vídeo) — criamos SÓ a legenda; post só
+  de FOTOS → o CARROSSEL da casa (cartão + fotos cheias
+  1080x1350). A legenda tem 3 modos (env LEGENDA_CENTRAL):
+  "video" (padrão com vídeo) = compreender o VÍDEO —
+  transcrição do áudio no Whisper da Groq + frames pro
+  Gemini — e criar a legenda sobre o que acontece nele;
+  "nova" (padrão sem vídeo) = compreender o POST e criar
+  legenda nova; "copiar" (só por escolha explícita, ou a
+  rede de segurança quando a compreensão falha) = o texto
+  ORIGINAL do post copiado e colado. O modo EFETIVO fica
+  registrado no evento. A Fonte é o nome da página de
+  origem. A entrega é a da BBB24H (enviar_bbb24h): o alerta
+  exato "🚨🚨🚨🚨POST NOW🚨🚨🚨🚨🚨" → a mídia → a legenda,
+  tudo em mensagens separadas, sem capa. A trava final vale
+  também aqui, com as adaptações de formato documentadas
+  nela (o vídeo intacto não tem narração a conferir; o
+  carrossel confere os itens 1080x1350).
+  Os 3 modos de legenda também vivem no caminho do link na
+  FÁBRICA (modo FONTE com LEGENDA_CENTRAL, Reel narrado —
+  pacote_central): é o caminho de quando o link é despachado
+  pra fábrica; o da vigia é o da forma final, acima.
 
-  A VIGIA da Central Reality (vigia.py) enfileira os posts
-  novos da página em fila_central.json; no loop normal, esta
-  fila tem PRIORIDADE: a iteração produz o post mais antigo da
-  fila pelo mesmo caminho do modo FONTE, com a entrega de
-  urgência (mensagem de urgência → capa → vídeo → legenda), e
-  o item só sai da fila depois da entrega confirmada.
+  A VIGIA (vigia.py) lê as páginas pela Cloudflare (o Worker
+  é a primeira rota — o X não responde à leitura direta dos
+  computadores do GitHub), enfileira os posts novos de BBB
+  em fila_central.json e PRODUZ a fila ela mesma: o item só
+  sai da fila depois da entrega confirmada, com a régua de
+  3 tentativas.
+
+  ESTRATÉGIA DA FÁBRICA (modo normal, aprovada em 2026-12-10
+  18:12): nota de potencial viral decidindo a ordem das
+  tentativas, triagem barata antes da geração, teto de
+  notícia dura no ciclo de 20 (entretenimento ≥14; a linha
+  Sergipe dentro do teto), preferencias.json alimentando a
+  nota, boost pros temas recentes da BBB24H e o ritmo de
+  pico (11:30–13:30 e 18:00–22:30 de Brasília; fora dele,
+  --pausa-ritmo devolve a pausa sorteada pro loop do
+  workflow). Ver a seção "estratégia (feeds)" no código.
 
 NUNCA posta no Instagram — só entrega vídeo + legenda no Telegram.
 NUNCA lê nem escreve nenhuma chave real: tudo vem de variável de ambiente.
@@ -119,6 +142,20 @@ Uso:
                                    # automático (vídeo → video, resto
                                    # → nova); "copiar" só por escolha
                                    # explícita.
+  BBB24H_URL=<url> python3 produzir.py
+                                   # FUNÇÃO BBB24H na forma final:
+                                   # UM post de uma das páginas
+                                   # vigiadas, produzido e entregue
+                                   # pela vigia (vídeo intacto com o
+                                   # áudio original no template, ou
+                                   # carrossel; entrega POST NOW).
+                                   # É a vigia quem chama assim.
+  python3 produzir.py --pausa-ritmo
+                                   # imprime a pausa (segundos) do
+                                   # ritmo da estratégia e sai: 0 nas
+                                   # janelas de pico de Brasília,
+                                   # 600–1200 fora delas. Quem dorme
+                                   # é o loop do fabrica.yml.
 
 Códigos de saída:
   0 = Reel entregue no Telegram | 3 = nenhum assunto fresco novo
@@ -128,12 +165,16 @@ Códigos de saída:
   6 = FONTE (env FONTE_URL): o post do X não rendeu post válido
       (não pôde ser lido, sem foto real, duplicata ou barrado na
       trava) — nada produzido, nada entregue, nada gravado
+  2 = BBB24H (env BBB24H_URL): o post já tinha sido entregue
+      (a vigia tira da fila sem contar tentativa); 0, 4, 5 e 6
+      valem como nos outros modos
 """
 import base64
 import hashlib
 import html
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -142,7 +183,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # ---------------------------------------------------------------- constantes
@@ -968,8 +1009,32 @@ def trava_final_post(registro):
     buscada na web sobre o assunto do post do X, no mesmo
     portão de tamanho) e amostra (True só no --dry-run, que
     não é post de verdade: origem de foto e capa não se
-    aplicam)."""
+    aplicam).
+
+    FORMATO (registro["formato"], padrão "reel"): a trava é a
+    mesma, mas a MÍDIA muda com o formato — as checagens de
+    legenda (1)-(8) valem pra todos; as de mídia se adaptam:
+      "reel"          o Reel narrado de sempre: vídeo 1080x1920
+                      com duração = narração + 4s, fotos da
+                      matéria e capa (itens 9-11 como sempre);
+      "video-intacto" BBB24H de post com vídeo: o vídeo da
+                      página encaixado no template, com o áudio
+                      ORIGINAL — NÃO há narração, então a trava
+                      NÃO exige duração de narração nem texto
+                      de tela; exige vídeo 1080x1920 com a
+                      duração original + 4s do encerramento
+                      (registro["duracao_esperada"]) e, se a
+                      página tinha áudio (registro
+                      ["audio_original"]), o stream de áudio
+                      presente no arquivo final. Fotos e capa
+                      não se aplicam;
+      "carrossel"     BBB24H de post só de fotos: a mídia são
+                      os itens do carrossel (registro
+                      ["imagens_saida"]) — cada um existe e é
+                      1080x1350. Vídeo/fotos-de-cena/capa de
+                      Reel não se aplicam."""
     motivos = []
+    formato = registro.get("formato") or "reel"
     legenda = (registro.get("legenda") or "").strip()
     blocos = [b.strip() for b in re.split(r"\n\s*\n", legenda)
               if b.strip()]
@@ -1053,13 +1118,46 @@ def trava_final_post(registro):
            in ("Cc", "Cf", "Cs", "Co") for ch in legenda):
         motivos.append("legenda: caractere de controle/formato "
                        "no texto")
-    if (_fora_da_tela(registro.get("titulo"))
+    # No vídeo intacto da BBB24H NADA é desenhado sobre o vídeo
+    # (sem título queimado, sem narração): a régua de tela dos
+    # textos desenhados não se aplica a esse formato.
+    if formato != "video-intacto" and (
+            _fora_da_tela(registro.get("titulo"))
             or _fora_da_tela(registro.get("narracao"))):
         motivos.append("vídeo: título/narração com caractere fora "
                        "do conjunto seguro de tela (viraria □)")
 
-    # (9) o vídeo existe, é 1080x1920 e dura narração + 4s do
-    # encerramento (tolerância de 1s)
+    if formato == "carrossel":
+        # (9c) BBB24H de post só de fotos: a mídia são os itens
+        # do carrossel — cada um existe e é 1080x1350 (o modelo
+        # da casa). As checagens de vídeo, de foto-de-cena e de
+        # capa de Reel (9)-(11) não se aplicam a este formato.
+        from PIL import Image
+        itens = registro.get("imagens_saida") or []
+        if len(itens) < 2:
+            motivos.append("carrossel: menos de 2 itens de saída")
+        for f in itens:
+            if not Path(f).exists():
+                motivos.append("carrossel: item de saída "
+                               "inexistente")
+                break
+            try:
+                with Image.open(f) as im:
+                    tam = im.size
+            except Exception:
+                motivos.append("carrossel: item de saída ilegível")
+                break
+            if tam != (1080, 1350):
+                motivos.append(f"carrossel: item fora de "
+                               f"1080x1350 ({tam[0]}x{tam[1]})")
+                break
+        return motivos
+
+    # (9) o vídeo existe, é 1080x1920 e tem a duração esperada
+    # (tolerância de 1s): no Reel narrado, narração + 4s do
+    # encerramento; no vídeo intacto da BBB24H, a duração
+    # ORIGINAL do vídeo da página + 4s do encerramento (o
+    # registro traz duracao_esperada pronta).
     video = registro.get("video")
     meta = _meta_video(video) if video and Path(video).exists() \
         else None
@@ -1071,10 +1169,29 @@ def trava_final_post(registro):
             motivos.append(f"vídeo: resolução "
                            f"{meta['largura']}x{meta['altura']} "
                            "fora de 1080x1920")
-        esperado = float(registro.get("duracao_audio") or 0) + 4.0
+        if formato == "video-intacto":
+            esperado = float(registro.get("duracao_esperada")
+                             or 0)
+            rotulo = "a duração original do vídeo + 4s do " \
+                     "encerramento"
+        else:
+            esperado = float(registro.get("duracao_audio")
+                             or 0) + 4.0
+            rotulo = "a narração + 4s do encerramento"
         if abs(meta["dur"] - esperado) > 1.0:
-            motivos.append("vídeo: duração incoerente com a "
-                           "narração + 4s do encerramento")
+            motivos.append("vídeo: duração incoerente com "
+                           + rotulo)
+        if formato == "video-intacto" \
+                and registro.get("audio_original") \
+                and not _tem_audio(video):
+            motivos.append("vídeo: o áudio ORIGINAL da página "
+                           "se perdeu no encaixe")
+
+    if formato == "video-intacto":
+        # Sem fotos de cena e sem capa neste formato: os itens
+        # (10) e (11) não se aplicam — a mídia é o vídeo da
+        # própria página, já conferido no item (9).
+        return motivos
 
     if not registro.get("amostra"):
         # (10) toda foto usada passou no portão de tamanho e tem
@@ -1122,6 +1239,79 @@ def trava_final_post(registro):
     return motivos
 
 # ------------------------------------------------------------------ imagens
+# --------------------------------------------------- portão de marca
+# DEFEITO visto pelo Rangel em 2026-12-10 19:06: a fábrica usou
+# a LOGO DO G1 como "foto" de uma matéria da PEC/Câmara — a cena
+# saiu uma tela vermelha chapada com a marca "g1" gigante. A
+# imagem genérica/de marca do portal tinha passado no portão de
+# tamanho. Regra da casa: logo/marca da fonte NUNCA é foto.
+# O portão de fotos ganha 3 rejeições, valendo pros feeds
+# (baixar_imagens) e pra completação web (buscar_fotos_web):
+#   (1) URL/NOME de marca ou placeholder (lista abaixo);
+#   (2) REUSO: a mesma URL aparecendo como "foto" de matérias
+#       DIFERENTES do mesmo lote é o placeholder do portal —
+#       foto de verdade é da matéria (registrar_lote, chamada
+#       pelo main com os candidatos coletados);
+#   (3) VISUAL: o cartão de marca — cor chapada dominante com
+#       variedade de cor baixíssima (imagem_parece_marca).
+# Se TODAS as fotos de uma matéria caem aqui, ela é pulada
+# como "sem foto real" — a regra dura de sempre: nunca a logo.
+_PADROES_URL_MARCA = re.compile(
+    r"(logo|logotipo|marca|placeholder|sem[-_]?foto|"
+    r"no[-_]?image|favicon|brand|sprite|default[-_]?image|"
+    r"imagem[-_]?padrao|generica|avatar|1x1|pixel\.|blank\.)",
+    re.I)
+
+_URLS_PLACEHOLDER_LOTE = set()
+
+
+def url_parece_marca(url):
+    """(1) A URL/nome do arquivo denuncia imagem de marca ou
+    placeholder do portal?"""
+    return bool(_PADROES_URL_MARCA.search(url or ""))
+
+
+def registrar_lote(candidatos):
+    """(2) Marca como placeholder toda URL de imagem que
+    aparece em MAIS DE UMA matéria do lote de candidatos."""
+    dono = {}
+    for c in candidatos:
+        titulo = c.get("titulo") or ""
+        for u in c.get("imagens") or []:
+            if u in dono and dono[u] != titulo:
+                _URLS_PLACEHOLDER_LOTE.add(u)
+            dono.setdefault(u, titulo)
+    if _URLS_PLACEHOLDER_LOTE:
+        log(f"portão de marca: {len(_URLS_PLACEHOLDER_LOTE)} "
+            "URL(s) repetida(s) em matérias diferentes — "
+            "placeholder do portal, fora das fotos")
+
+
+def imagem_parece_marca(img):
+    """(3) O cartão de marca: cor chapada dominante + variedade
+    de cor baixíssima. Amostragem barata (48x48, cor quantizada
+    a 3 bits por canal — a quantização grossa junta os tons do
+    antialiasing da marca, que é o que separa o cartão de uma
+    foto) e limiares CONSERVADORES, os três JUNTOS: a cor
+    dominante cobre ≥ 85% dos pixels, as 3 cores mais comuns
+    somam ≥ 97% e a amostra tem no máximo 24 cores distintas.
+    Foto real — mesmo de céu ou de parede — varia mais que
+    isso (gradiente, textura, sombra); o fundo chapado com a
+    marca no meio, não. Medido nas fixtures: o cartão-síntese
+    do defeito dá dom 0,94 / top3 0,98 / 8 cores; um céu em
+    gradiente dá dom 0,27; uma foto variada, dom 0,01."""
+    amostra = img.convert("RGB").resize((48, 48))
+    contagem = {}
+    for r, g, b in amostra.getdata():
+        chave = (r >> 5, g >> 5, b >> 5)
+        contagem[chave] = contagem.get(chave, 0) + 1
+    total = 48 * 48
+    comuns = sorted(contagem.values(), reverse=True)
+    dom = comuns[0] / total
+    top3 = sum(comuns[:3]) / total
+    return dom >= 0.85 and top3 >= 0.97 and len(contagem) <= 24
+
+
 def baixar_imagens(item, destino, qtd=3):
     """Baixa as fotos da matéria. Devolve a lista de arquivos jpg."""
     from PIL import Image
@@ -1142,6 +1332,16 @@ def baixar_imagens(item, destino, qtd=3):
     for u in urls:
         if len(arquivos) >= qtd:
             break
+        # Portão de marca (o defeito da logo do G1, 2026-12-10):
+        # URL de marca/placeholder e URL repetida de outra
+        # matéria do lote nem são baixadas.
+        if url_parece_marca(u):
+            log(f"foto de marca/placeholder pela URL — fora: {u[:70]}")
+            continue
+        if u in _URLS_PLACEHOLDER_LOTE:
+            log("foto repetida em matérias diferentes "
+                f"(placeholder do portal) — fora: {u[:70]}")
+            continue
         raw = baixar(u, timeout=20)
         if not raw or len(raw) < 8000:
             continue
@@ -1156,6 +1356,10 @@ def baixar_imagens(item, destino, qtd=3):
         # parâmetros de encode já são os mesmos da referência.
         if max(img.size) < 1000 or min(img.size) < 560:
             log(f"foto pequena demais ({img.width}x{img.height}) — pulada")
+            continue
+        if imagem_parece_marca(img):
+            log("foto com cara de cartão de marca (cor chapada "
+                f"dominante) — fora: {u[:70]}")
             continue
         alvo = destino / f"foto{len(arquivos) + 1}.jpg"
         img.save(alvo, "JPEG", quality=92)
@@ -1314,6 +1518,10 @@ def buscar_fotos_web(consulta, quantas, destino=None, existentes=()):
     for u in candidatas:
         if len(ok) >= quantas:
             break
+        # O portão de marca vale aqui também (a completação web
+        # não pode trazer a logo do portal como "foto real").
+        if url_parece_marca(u):
+            continue
         raw = _baixar_limitado(u, WEB_MAX_BYTES, timeout=20)
         if not raw or len(raw) < 8000:
             continue
@@ -1322,6 +1530,10 @@ def buscar_fotos_web(consulta, quantas, destino=None, existentes=()):
         except Exception:
             continue
         if max(img.size) < 1000 or min(img.size) < 560:
+            continue
+        if imagem_parece_marca(img):
+            log("foto web com cara de cartão de marca — fora: "
+                + u[:70])
             continue
         h = hashlib.md5(raw).hexdigest()
         if h in vistos:
@@ -1511,6 +1723,20 @@ def _meta_video(arquivo):
                 "dur": float(d["format"]["duration"])}
     except Exception:
         return None
+
+
+def _tem_audio(arquivo):
+    """True se o arquivo tem stream de áudio (ffprobe). É a
+    régua da trava pro vídeo intacto da BBB24H: se o vídeo da
+    página tinha áudio, o arquivo final TEM que ter também —
+    o áudio original é intocável naquele formato."""
+    if not arquivo or not Path(arquivo).exists():
+        return False
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a:0",
+         "-show_entries", "stream=codec_type", "-of", "csv=p=0",
+         str(arquivo)], capture_output=True, text=True)
+    return r.returncode == 0 and "audio" in (r.stdout or "")
 
 
 def baixar_video(url, destino):
@@ -1925,6 +2151,122 @@ def gerar_capa(titulo, fotos, saida):
         return None
 
 
+# ---------------------------------------------------------------- carrossel
+def gerar_carrossel(titulo, fotos, prefixo):
+    """O CARROSSEL da BBB24H (post só de fotos), no modelo da
+    casa — o mesmo desenho do carrossel da ponte, confirmado
+    pelo Rangel em 2026-12-09 (1080x1350, 4:5):
+      item 1 (o cartão): fundo branco, cabeçalho 100% Oxente
+      Visse (logo redonda + "Oxente Visse" + @oxentevisse.br
+      em cinza), a manchete em negrito em até 2 linhas e as
+      fotos lado a lado ocupando a largura toda, com a logo
+      redonda CARIMBADA no meio da junção das fotos;
+      item 2 (as fotos cheias): as mesmas fotos lado a lado,
+      em tamanho cheio, sem texto — só a logo discreta no
+      canto inferior direito.
+    As fotos entram pelas células da capa (_celula_capa: cover
+    com foco nos rostos; fit sobre o fundo desfocado quando o
+    cover comeria a foto). FOTO ÚNICA (o post só tinha uma foto
+    aproveitável, mesmo depois da completação web): o cartão
+    leva a foto em LARGURA CHEIA e o item 2 é a foto sozinha
+    em tela cheia — é o tratamento documentado da foto única,
+    sem inventar segunda foto.
+    Devolve (item1, item2) ou None (sem foto distinta ou erro
+    de composição) — nunca trava a produção."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        distintas = _fotos_distintas(fotos)
+        if not distintas:
+            log("carrossel pulado: nenhuma foto distinta "
+                "utilizável")
+            return None
+        prefixo = Path(prefixo)
+        item1 = prefixo.with_name(prefixo.name + "-1.png")
+        item2 = prefixo.with_name(prefixo.name + "-2.png")
+
+        def celula(arq, cw, ch):
+            return _celula_capa(Image.open(arq).convert("RGB"),
+                                cw, ch)
+
+        # ---------- item 1: o cartão ----------
+        tela = Image.new("RGB", (1080, 1350), (255, 255, 255))
+        d = ImageDraw.Draw(tela)
+        logo92 = _logo_redonda(92)
+        tela.paste(logo92, (48, 38), logo92)
+        f_nome = ImageFont.truetype(FONT, 47)
+        try:
+            f_user = ImageFont.truetype(FONT_REG, 34)
+        except Exception:
+            f_user = f_nome
+        d.text((164, 40), "Oxente Visse", font=f_nome,
+               fill=(17, 17, 17))
+        d.text((164, 97), "@oxentevisse.br", font=f_user,
+               fill=(110, 110, 110))
+        # Manchete: até 2 linhas, reduzindo a fonte; se nem na
+        # menor couber, a 2ª linha é truncada com reticências
+        # (o mesmo comportamento do carrossel da ponte).
+        texto = limpar_texto_tela(titulo)
+        f_man, linhas = None, []
+        for fs in (58, 54, 50, 46, 42, 38):
+            f_man = ImageFont.truetype(FONT, fs)
+            linhas = _quebrar_largura(d, texto, f_man, 984)
+            if len(linhas) <= 2:
+                break
+        if len(linhas) > 2:
+            primeira, resto = linhas[0], " ".join(linhas[1:])
+            while resto and d.textlength(resto + "…",
+                                         font=f_man) > 984:
+                resto = resto[:-1].rstrip()
+            linhas = [primeira, (resto + "…") if resto else ""]
+        y = 160
+        passo = int(f_man.size * 1.16)
+        for ln in linhas:
+            d.text((48, y), ln, font=f_man, fill=(17, 17, 17))
+            y += passo
+        topo = y + 30
+        alt = 1350 - topo
+        if alt < 300:
+            log("carrossel pulado: manchete longa demais, sem "
+                "área pras fotos")
+            return None
+        if len(distintas) >= 2:
+            tela.paste(celula(distintas[0], 537, alt), (0, topo))
+            tela.paste(celula(distintas[1], 537, alt),
+                       (543, topo))
+        else:
+            tela.paste(celula(distintas[0], 1080, alt), (0, topo))
+        # Carimbo: a logo redonda no meio da junção (ou no
+        # centro, com foto única), na altura do meio das fotos.
+        cy = topo + alt // 2
+        d.ellipse([540 - 96, cy - 96, 540 + 96, cy + 96],
+                  fill=(255, 255, 255))
+        logo180 = _logo_redonda(180)
+        tela.paste(logo180, (540 - 90, cy - 90), logo180)
+        tela.save(item1, "PNG")
+
+        # ---------- item 2: as fotos cheias ----------
+        tela2 = Image.new("RGB", (1080, 1350), (255, 255, 255))
+        if len(distintas) >= 2:
+            tela2.paste(celula(distintas[0], 537, 1350), (0, 0))
+            tela2.paste(celula(distintas[1], 537, 1350),
+                        (543, 0))
+        else:
+            tela2.paste(celula(distintas[0], 1080, 1350), (0, 0))
+        d2 = ImageDraw.Draw(tela2)
+        d2.ellipse([1080 - 28 - 104, 1350 - 28 - 104,
+                    1080 - 28, 1350 - 28], fill=(255, 255, 255))
+        logo96 = _logo_redonda(96)
+        tela2.paste(logo96, (1080 - 28 - 100, 1350 - 28 - 100),
+                    logo96)
+        tela2.save(item2, "PNG")
+        log(f"carrossel pronto: {item1.name} + {item2.name} "
+            f"({len(distintas)} foto(s) distinta(s))")
+        return item1, item2
+    except Exception as e:
+        log(f"carrossel falhou ({e}) — post não rendeu")
+        return None
+
+
 # ------------------------------------------------------------------ render
 def _corte_largura_cover(largura, altura):
     """Fração da LARGURA que o cover (preencher 1080x1920 cortando)
@@ -2098,6 +2440,89 @@ def renderizar(fotos, audio, titulo, narracao, saida, capa=None,
     return True
 
 
+def renderizar_video_pagina(arquivo, meta, saida):
+    """O vídeo INTACTO da página dentro do template da casa —
+    é a forma final da BBB24H pros posts com vídeo (Rangel,
+    2026-12-10 18:44: "os vídeos que vem não mudar, permanece
+    o áudio deles das páginas" + "colocar o vídeo no nosso
+    template" + "criamos só a legenda").
+
+    O que o template faz, e SÓ isso: encaixa o vídeo INTEIRO
+    (fit) no quadro 1080x1920 sobre o fundo desfocado dele
+    mesmo (nada é cortado), carimba a logo da casa no canto
+    superior direito (a identidade, como em toda cena) e
+    fecha com os 4s do encerramento SIGA/COMENTE/COMPARTILHE.
+    O que ele NÃO faz: sem narração, sem deixar mudo (o ÁUDIO
+    É O ORIGINAL do vídeo da página, do começo ao fim dele),
+    sem texto queimado sobre o vídeo, sem remontar o conteúdo.
+    Se o vídeo da página não tiver áudio, o trecho dele vai
+    com silêncio (não há áudio a preservar) e o fato é
+    registrado no log. Devolve True/False."""
+    dur = float(meta["dur"])
+    tem_audio = _tem_audio(arquivo)
+    if not tem_audio:
+        log("vídeo da página sem stream de áudio — o trecho "
+            "dele vai em silêncio (não há áudio a preservar)")
+    logo = logo_transparente()
+    # Índices das entradas do ffmpeg: 0 = o vídeo da página,
+    # 1 = o encerramento, 2 = o silêncio (do encerramento, ou
+    # o do trecho do vídeo quando ele não tem áudio — aí o
+    # silêncio do encerramento é a entrada 3), e a logo por
+    # último (3 com áudio, 4 sem áudio).
+    idx_logo = 3 if tem_audio else 4
+    partes = [
+        "[0:v]split=2[bgs][fgs];"
+        "[bgs]scale=1080:1920:force_original_aspect_ratio="
+        "increase,crop=1080:1920,gblur=sigma=50,setsar=1,"
+        f"fps={FPS},format=yuv420p[bg];"
+        "[fgs]scale=1080:1920:force_original_aspect_ratio="
+        "decrease,setsar=1,"
+        f"fps={FPS},format=yuv420p[fg];"
+        "[bg][fg]overlay=(W-w)/2:(H-h)/2[vv0];"
+        f"[{idx_logo}:v]scale=200:200[lg];"
+        "[vv0][lg]overlay=x=W-w-40:y=40:shortest=1[vv];"
+        "[1:v]scale=1080:1920:force_original_aspect_ratio="
+        "increase,crop=1080:1920,setsar=1,"
+        f"fps={FPS},format=yuv420p[vf]",
+    ]
+    if tem_audio:
+        partes.append("[0:a]aresample=48000,asetpts=N/SR/TB[a0]")
+        idx_silencio = 2
+    else:
+        partes.append("[2:a]aresample=48000,asetpts=N/SR/TB[a0]")
+        idx_silencio = 3
+    partes.append(
+        f"[{idx_silencio}:a]aresample=48000,asetpts=N/SR/TB[a1]")
+    partes.append("[vv][a0][vf][a1]concat=n=2:v=1:a=1[v][a]")
+    filtro = ";".join(partes)
+
+    cmd = ["ffmpeg", "-y", "-i", str(arquivo)]
+    cmd += ["-loop", "1", "-t", "4", "-i", str(FINAL)]
+    if tem_audio:
+        cmd += ["-f", "lavfi", "-t", "4",
+                "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+    else:
+        cmd += ["-f", "lavfi", "-t", f"{dur:.3f}",
+                "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+        cmd += ["-f", "lavfi", "-t", "4",
+                "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+    cmd += ["-loop", "1", "-t", f"{dur + 4:.3f}", "-i", str(logo)]
+    cmd += ["-filter_complex", filtro, "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+            str(saida)]
+    r = subprocess.run(cmd, capture_output=True, text=True,
+                       timeout=600)
+    if r.returncode != 0:
+        log("ffmpeg falhou no vídeo intacto:\n"
+            + (r.stderr or "")[-1500:])
+        return False
+    log(f"vídeo intacto da página pronto: {saida} "
+        f"({dur + 4:.1f}s, áudio original "
+        f"{'preservado' if tem_audio else 'inexistente'})")
+    return True
+
+
 # --------------------------------------------------------------- Telegram
 def _telegram_json(metodo, payload):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -2143,6 +2568,41 @@ def _enviar_foto(foto):
         return False
 
 
+def _enviar_video(video):
+    """Manda UM vídeo SOZINHO (sendVideo, com streaming) — é o
+    passo de vídeo de todas as entregas. True se o Telegram
+    aceitou."""
+    import io
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat:
+        return False
+    limite = "---------------------------" + hashlib.md5(
+        os.urandom(16)).hexdigest()
+    corpo = io.BytesIO()
+    for nome, valor in [("chat_id", chat),
+                        ("supports_streaming", "true")]:
+        corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                    f'name="{nome}"\r\n\r\n{valor}\r\n'.encode())
+    dados = Path(video).read_bytes()
+    corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                f'name="video"; filename="reel.mp4"\r\n'
+                f"Content-Type: video/mp4\r\n\r\n".encode())
+    corpo.write(dados)
+    corpo.write(f"\r\n--{limite}--\r\n".encode())
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendVideo",
+        data=corpo.getvalue(), method="POST",
+        headers={"Content-Type":
+                     f"multipart/form-data; boundary={limite}"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return json.loads(r.read()).get("ok", False)
+    except Exception as e:
+        log(f"Telegram sendVideo falhou: {e}")
+        return False
+
+
 def enviar_telegram(video, legenda, capa=None, titulo=None,
                     origem=None):
     """Ordem da entrega, cada um na sua mensagem: 1º a CAPA (se
@@ -2154,9 +2614,9 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
     real, então a sequência ganha a MENSAGEM DE URGÊNCIA na
     frente — 4 mensagens: urgência, capa (o pôster), vídeo e
     legenda. As outras origens (normal, BUSCAR e o link manual)
-    seguem com as 3 mensagens de sempre."""
-    import io
-    import mimetypes
+    seguem com as 3 mensagens de sempre. (A BBB24H tem a
+    entrega PRÓPRIA dela — enviar_bbb24h, POST NOW — que é
+    quem entrega os posts das páginas vigiadas agora.)"""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat = os.environ.get("TELEGRAM_CHAT_ID", "")
     if not token or not chat:
@@ -2177,29 +2637,7 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
         else:
             log("capa NÃO foi enviada — vídeo e legenda seguem "
                 "normalmente")
-    limite = "---------------------------" + hashlib.md5(
-        os.urandom(16)).hexdigest()
-    corpo = io.BytesIO()
-    for nome, valor in [("chat_id", chat), ("supports_streaming", "true")]:
-        corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
-                    f'name="{nome}"\r\n\r\n{valor}\r\n'.encode())
-    dados = video.read_bytes()
-    corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
-                f'name="video"; filename="reel.mp4"\r\n'
-                f"Content-Type: video/mp4\r\n\r\n".encode())
-    corpo.write(dados)
-    corpo.write(f"\r\n--{limite}--\r\n".encode())
-    req = urllib.request.Request(
-        f"https://api.telegram.org/bot{token}/sendVideo",
-        data=corpo.getvalue(), method="POST",
-        headers={"Content-Type": f"multipart/form-data; boundary={limite}"})
-    try:
-        with urllib.request.urlopen(req, timeout=300) as r:
-            ok_video = json.loads(r.read()).get("ok", False)
-    except Exception as e:
-        log(f"Telegram sendVideo falhou: {e}")
-        return False
-    if not ok_video:
+    if not _enviar_video(video):
         log("Telegram recusou o vídeo")
         return False
     log("vídeo entregue no Telegram")
@@ -2207,6 +2645,55 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
         log("legenda entregue no Telegram")
         return True
     log("vídeo foi, mas a legenda falhou — reenvie a legenda do artefato")
+    return False
+
+
+ALERTA_BBB24H = "🚨🚨🚨🚨POST NOW🚨🚨🚨🚨🚨"
+
+
+def enviar_bbb24h(midia, legenda, formato):
+    """A ENTREGA da BBB24H (Rangel, 2026-12-10 17:51), TUDO em
+    mensagens separadas, nesta ordem exata:
+      1. o alerta, com o texto EXATO de ALERTA_BBB24H;
+      2. a MÍDIA: o vídeo intacto da página (formato
+         "video-intacto", `midia` é o caminho do vídeo) ou os
+         2 itens do carrossel (formato "carrossel", `midia` é
+         a lista [cartão, fotos cheias]), cada um na sua
+         mensagem;
+      3. a legenda + hashtags, sozinha.
+    Sem capa separada: a capa é peça do Reel narrado, e este
+    formato não tem Reel narrado. Devolve True só com mídia E
+    legenda entregues — é essa confirmação que tira o item da
+    fila da vigia (o alerta é aviso: se ele falhar, o resto
+    segue e o fato fica no log)."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat:
+        log("sem TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — não enviado")
+        return False
+    if _telegram_json("sendMessage",
+                      {"chat_id": chat, "text": ALERTA_BBB24H}):
+        log("BBB24H: alerta POST NOW entregue")
+    else:
+        log("BBB24H: o alerta POST NOW falhou — mídia e legenda "
+            "seguem normalmente")
+    if formato == "carrossel":
+        for f in midia:
+            if not _enviar_foto(f):
+                log("BBB24H: um item do carrossel falhou no "
+                    "envio — entrega incompleta")
+                return False
+        log("BBB24H: carrossel entregue no Telegram")
+    else:
+        if not _enviar_video(midia):
+            log("BBB24H: o vídeo falhou no envio")
+            return False
+        log("BBB24H: vídeo entregue no Telegram")
+    if _telegram_json("sendMessage",
+                      {"chat_id": chat, "text": legenda}):
+        log("BBB24H: legenda entregue no Telegram")
+        return True
+    log("BBB24H: a mídia foi, mas a legenda falhou")
     return False
 
 
@@ -2421,13 +2908,12 @@ def _avisar_fonte(url, texto):
 
 # ------------------------------------------- FUNÇÃO BBB24H (Central Reality)
 # (Rangel, 2026-12-10 17:46 — "A FUNÇÃO DA CENTRAL DO BBB VAI COPIA
-# TUDO DA PÁGINA E POSTA"): SÓ pros posts da Central Reality (handle
-# centralreality), no modo FONTE e no consumo da fila da vigia — o
-# resto da fábrica NÃO muda. A mídia é integral (fotos e vídeo do
-# próprio post, como hoje; foto de IA nunca; portão de tamanho
-# continua valendo; sem foto aproveitável, a completação com fotos
-# REAIS da web — a exceção aprovada — vale aqui também, porque o
-# caminho é o mesmo do modo FONTE). O que muda é a LEGENDA, em 3
+# TUDO DA PÁGINA E POSTA".) Estes ajudantes de LEGENDA servem aos
+# dois caminhos da função: o link despachado pra FÁBRICA (modo
+# FONTE, Reel narrado — pacote_central, abaixo) e a FORMA FINAL
+# da BBB24H produzida pela VIGIA (env BBB24H_URL — a mídia muda
+# lá: vídeo intacto com o áudio original no template, ou
+# carrossel; ver produzir_bbb24h). Nos dois, a legenda tem 3
 # modos (env LEGENDA_CENTRAL):
 #   "nova"   (PADRÃO pra post sem vídeo): compreender o POST e criar
 #            legenda nova no padrão da casa — é o comportamento atual.
@@ -2489,6 +2975,32 @@ def montar_legenda_copiada(item):
             + " ".join(montar_hashtags(item["titulo"], item["fonte"])))
 
 
+def _frames_do_arquivo(caminho, meta, destino_dir,
+                        max_frames=FRAMES_VIDEO_MAX):
+    """Extrai até `max_frames` frames distribuídos de um vídeo
+    JÁ BAIXADO (JPEG 480px de largura), pra IA compreender o
+    que acontece nele. Devolve a lista de caminhos (vazia se o
+    ffmpeg falhar) — falhar aqui nunca trava a produção."""
+    destino = Path(destino_dir)
+    pasta_frames = destino / "frames_video"
+    for velho in pasta_frames.glob("frame*.jpg"):
+        velho.unlink(missing_ok=True)
+    pasta_frames.mkdir(parents=True, exist_ok=True)
+    intervalo = max(meta["dur"] / max_frames, 0.5)
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(caminho),
+         "-vf", f"fps=1/{intervalo:.2f},scale=480:-1",
+         "-q:v", "4", str(pasta_frames / "frame%02d.jpg")],
+        capture_output=True, text=True)
+    if r.returncode != 0:
+        log(f"frames do vídeo: ffmpeg falhou — {r.stderr[:120]}")
+        return []
+    frames = sorted(pasta_frames.glob("frame*.jpg"))[:max_frames]
+    log(f"frames do vídeo: {len(frames)} frame(s) extraídos "
+        f"de {meta['dur']:.1f}s")
+    return frames
+
+
 def extrair_frames_video(url_video, destino_dir,
                          max_frames=FRAMES_VIDEO_MAX):
     """Baixa o vídeo do post (mesmo teto de 60 MB de baixar_video)
@@ -2506,32 +3018,90 @@ def extrair_frames_video(url_video, destino_dir,
     caminho, meta = baixar_video(url_video, arquivo)
     if caminho is None or not meta or meta["dur"] <= 0:
         return [], None
-    pasta_frames = destino / "frames_video"
-    for velho in pasta_frames.glob("frame*.jpg"):
-        velho.unlink(missing_ok=True)
-    pasta_frames.mkdir(parents=True, exist_ok=True)
-    intervalo = max(meta["dur"] / max_frames, 0.5)
+    return _frames_do_arquivo(caminho, meta, destino,
+                              max_frames), caminho
+
+
+def transcrever_audio_groq(video_arquivo, destino_dir=None):
+    """Transcreve o ÁUDIO de um vídeo com o Whisper da Groq —
+    é a metade "ouvir" da compreensão do vídeo da BBB24H: a
+    legenda nasce do que é FALADO no vídeo + do que se VÊ nos
+    frames. O áudio é extraído em mono 16 kHz/64 kbps (cabe no
+    limite de 25 MB do Whisper pra vídeos bem longos). Devolve
+    o texto da transcrição ou None (sem GROQ_API_KEY, sem
+    áudio, extração ou chamada falhando) — falhar aqui NUNCA
+    trava: a compreensão segue só com os frames."""
+    chave = os.environ.get("GROQ_API_KEY", "").strip()
+    if not chave:
+        log("transcrição do vídeo: sem GROQ_API_KEY — a "
+            "compreensão vai só pelos frames")
+        return None
+    destino = Path(destino_dir or WORK)
+    destino.mkdir(parents=True, exist_ok=True)
+    audio = destino / "audio_video.mp3"
     r = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(caminho),
-         "-vf", f"fps=1/{intervalo:.2f},scale=480:-1",
-         "-q:v", "4", str(pasta_frames / "frame%02d.jpg")],
-        capture_output=True, text=True)
-    if r.returncode != 0:
-        log(f"frames do vídeo: ffmpeg falhou — {r.stderr[:120]}")
-        return [], caminho
-    frames = sorted(pasta_frames.glob("frame*.jpg"))[:max_frames]
-    log(f"frames do vídeo: {len(frames)} frame(s) extraídos "
-        f"de {meta['dur']:.1f}s")
-    return frames, caminho
+        ["ffmpeg", "-y", "-v", "error", "-i", str(video_arquivo),
+         "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k",
+         str(audio)], capture_output=True, text=True)
+    if r.returncode != 0 or not audio.exists() \
+            or audio.stat().st_size < 1000:
+        log("transcrição do vídeo: extração do áudio falhou "
+            "ou o vídeo não tem áudio aproveitável")
+        return None
+    if audio.stat().st_size > 24 * 1024 * 1024:
+        log("transcrição do vídeo: áudio passa do limite do "
+            "Whisper — compreensão só pelos frames")
+        return None
+    import io
+    limite = "---------------------------" + hashlib.md5(
+        os.urandom(16)).hexdigest()
+    corpo = io.BytesIO()
+    for nome, valor in [("model", "whisper-large-v3-turbo"),
+                        ("language", "pt"),
+                        ("response_format", "json")]:
+        corpo.write(f"--{limite}\r\nContent-Disposition: "
+                    f'form-data; name="{nome}"\r\n\r\n'
+                    f"{valor}\r\n".encode())
+    corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                f'name="file"; filename="audio.mp3"\r\n'
+                f"Content-Type: audio/mpeg\r\n\r\n".encode())
+    corpo.write(audio.read_bytes())
+    corpo.write(f"\r\n--{limite}--\r\n".encode())
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/audio/transcriptions",
+        data=corpo.getvalue(), method="POST",
+        headers={"Authorization": f"Bearer {chave}",
+                 "Content-Type":
+                     f"multipart/form-data; boundary={limite}"})
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            texto = (json.loads(resp.read()).get("text")
+                     or "").strip()
+    except Exception as e:
+        log(f"transcrição do vídeo (Groq) falhou: {e}")
+        return None
+    if texto:
+        log(f"transcrição do vídeo: {len(texto)} caracteres do "
+            "áudio original")
+        return texto
+    log("transcrição do vídeo: o Whisper devolveu texto vazio")
+    return None
 
 
-def _prompt_video(item):
+def _prompt_video(item, transcricao=None):
     """O prompt da compreensão do VÍDEO (modo "video" da BBB24H):
     o MESMO contrato JSON da casa (titulo/narracao/legenda/pergunta/
     hashtags), mas a narração e a legenda descrevem O QUE ACONTECE
-    NO VÍDEO — os frames chegam em ordem, e o texto do post é só
-    o contexto do que o vídeo mostra."""
+    NO VÍDEO — os frames chegam em ordem, o texto do post é o
+    contexto, e a TRANSCRIÇÃO do áudio original (Whisper da Groq,
+    quando existe) diz o que é FALADO no vídeo."""
     texto_post = limpar_texto_editorial(item.get("resumo", "") or "")
+    bloco_audio = ""
+    if transcricao:
+        bloco_audio = (
+            "\n\nTranscrição do ÁUDIO ORIGINAL do vídeo (o que "
+            "é falado nele — use como fonte principal do que "
+            f"acontece): {transcricao[:1500]}")
     return (
         "Você é o roteirista da página de fofocas e notícias "
         "'Oxente Visse'.\n"
@@ -2539,7 +3109,7 @@ def _prompt_video(item):
         "fim) e o texto do post que publicou esse vídeo. ASSISTA ao "
         "vídeo pelos frames e DESCREVA O QUE ACONTECE NELE: quem "
         "aparece, o que fazem, o que muda de cena em cena.\n\n"
-        f"Texto do post: {texto_post[:500]}\n\n"
+        f"Texto do post: {texto_post[:500]}{bloco_audio}\n\n"
         "Responda SÓ com este JSON, sem nenhum texto fora dele:\n"
         '{"indice": 1,\n'
         ' "titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
@@ -2564,9 +3134,10 @@ def _prompt_video(item):
         "as outras 4 tiradas do assunto (nomes, lugar, tema).")
 
 
-def chamar_gemini_video(item, frames):
+def chamar_gemini_video(item, frames, transcricao=None):
     """Compreensão do VÍDEO (modo "video" da BBB24H): manda os
-    frames + o prompt ao Gemini (mesma cadeia de modelos do texto)
+    frames + o prompt (com a transcrição do áudio, se houver) ao
+    Gemini (mesma cadeia de modelos do texto)
     e devolve o pacote da casa ou None. Cota esgotada (429) marca
     o Gemini como esgotado e devolve None — quem chama cai pra
     "nova" (que usa o Groq como plano B). Qualquer outra falha
@@ -2579,7 +3150,7 @@ def chamar_gemini_video(item, frames):
     if _GEMINI_ESGOTADO:
         log("Gemini esgotado — compreensão do vídeo pulada")
         return None
-    partes = [{"text": _prompt_video(item)}]
+    partes = [{"text": _prompt_video(item, transcricao)}]
     for f in frames:
         try:
             dados_b64 = base64.b64encode(
@@ -2650,6 +3221,222 @@ def pacote_central(item, post):
     return chamar_gemini([item]), modo
 
 
+# --------------------------------- BBB24H: a forma final (produção)
+# (Rangel, 2026-12-10 17:46–18:46 — a arquitetura final: "vai
+# ficar no bot: o GitHub + Cloudflare".) Os 3 modos de legenda
+# acima nasceram pro caminho do link na FÁBRICA (Reel narrado).
+# A forma FINAL da função BBB24H — quem produz é a VIGIA
+# (vigia.py), chamando este produtor com a env BBB24H_URL —
+# muda a MÍDIA, mantendo os modos de legenda:
+#   post com VÍDEO → o vídeo vai INTACTO, com o ÁUDIO ORIGINAL,
+#     dentro do template da casa (renderizar_video_pagina) —
+#     criamos SÓ a legenda (compreendendo o vídeo: transcrição
+#     do áudio no Whisper da Groq + frames pro Gemini);
+#   post só de FOTOS → CARROSSEL no modelo da casa
+#     (gerar_carrossel) — a legenda compreende o post ("nova")
+#     ou copia o original ("copiar");
+#   a ENTREGA é a da BBB24H (enviar_bbb24h): o alerta exato
+#     POST NOW → a mídia → a legenda, tudo separado, sem capa.
+# A Fonte da legenda é o nome da PÁGINA de origem (o mapa
+# abaixo — o espelho devolve o nome de exibição da conta, que
+# varia em caixa/formato; o crédito da casa é este nome fixo).
+NOMES_FONTE_BBB24H = {
+    "centralreality": "Central Reality",
+    "choquei": "Choquei",
+    "bbb": "Big Brother Brasil",
+    "realitysocial": "Reality Social",
+    "hugogloss": "Hugo Gloss",
+}
+
+
+def montar_legenda_bbb24h(item, post, modo, video_arquivo=None,
+                           meta_video=None):
+    """Monta a legenda de UM post na forma final da BBB24H,
+    devolvendo (legenda, titulo, modo_efetivo) ou None. A
+    escada de queda é a regra do dono: COMPREENDER é o padrão
+    (o vídeo — transcrição + frames — ou o post); o COPIA-E-
+    COLA é a rede de segurança quando a compreensão falha.
+    O modo EFETIVO é o que de fato gerou a legenda — é ele
+    que vai registrado no evento do posted.json:
+      "video"  = a legenda nasceu da compreensão do VÍDEO
+                 (frames+transcrição no Gemini, ou a
+                 transcrição sozinha na compreensão de texto);
+      "nova"   = legenda nova compreendendo o POST (pacote da
+                 IA ou o caminho local da casa);
+      "copiar" = o texto original do post, copiado e colado."""
+    titulo = item["titulo"].strip().upper()
+    pacote = None
+    efetivo = modo
+    if modo == "copiar":
+        leg = montar_legenda_copiada(item)
+        if leg:
+            return leg, titulo, "copiar"
+        log("BBB24H: o modo copiar não rendeu (texto original "
+            "curto demais) — tentando compreender o post")
+        efetivo = "nova"
+    if efetivo == "video":
+        frames, transcricao = [], None
+        if video_arquivo is not None:
+            transcricao = transcrever_audio_groq(video_arquivo)
+            if meta_video:
+                frames = _frames_do_arquivo(
+                    video_arquivo, meta_video, WORK)
+        if frames:
+            pacote = chamar_gemini_video(item, frames,
+                                         transcricao)
+        if pacote:
+            efetivo = "video"
+        else:
+            if transcricao:
+                # Sem a visão, mas COM o que foi falado: a
+                # compreensão de texto ganha a transcrição
+                # inteira como contexto do post.
+                item_t = dict(item)
+                item_t["resumo"] = (
+                    (item.get("resumo") or "")
+                    + "\n\nTranscrição do áudio do vídeo: "
+                    + transcricao)
+                pacote = chamar_gemini([item_t])
+                if pacote:
+                    efetivo = "video"
+            if not pacote:
+                log("BBB24H: a compreensão do vídeo não "
+                    "rendeu — caindo pra 'nova'")
+                efetivo = "nova"
+    if not pacote and efetivo == "nova":
+        pacote = chamar_gemini([item])
+    if pacote:
+        legenda = montar_legenda_ia(pacote)
+        titulo = (pacote.get("titulo")
+                  or titulo).strip().upper()
+    else:
+        leg_local = montar_legenda_local(item)
+        if leg_local:
+            legenda = leg_local
+            if efetivo == "video":
+                efetivo = "nova"
+        else:
+            leg = montar_legenda_copiada(item)
+            if not leg:
+                log("BBB24H: nenhuma legenda rendeu pra este "
+                    "post — descartado")
+                return None
+            legenda = leg
+            efetivo = "copiar"
+    # A Fonte é o nome da página, fixado — como no modo FONTE,
+    # a linha que a IA escrever é substituída pela certa.
+    legenda = re.sub(r"(?im)^[ \t]*Fonte:[ \t]*.*$",
+                     "Fonte: " + item["fonte"], legenda, count=1)
+    legenda = deduplicar_paragrafos(legenda)
+    if not validar_legenda_final(legenda):
+        log("BBB24H: legenda fora do padrão da casa — post "
+            "descartado")
+        return None
+    return legenda, titulo, efetivo
+
+
+def produzir_bbb24h(post, item, fotos_do_candidato):
+    """Produz e ENTREGA um post na forma final da BBB24H e
+    devolve (código, evento): 0 = entregue (o evento vem
+    pronto pra gravar no posted.json, com o modo de legenda
+    EFETIVO e o formato registrados); 4 = o render falhou;
+    5 = o Telegram falhou; 6 = o post não rendeu (sem mídia
+    aproveitável, sem legenda válida ou barrado na trava).
+    `fotos_do_candidato` é o resolvedor de fotos dos itens do
+    X do main (foto do post no portão + completação web)."""
+    modo = modo_legenda_central(post)
+    if post.get("video"):
+        caminho, meta = baixar_video(post["video"],
+                                     WORK / "video_pagina.mp4")
+        if caminho is not None:
+            res_leg = montar_legenda_bbb24h(
+                item, post, modo, caminho, meta)
+            if res_leg is None:
+                return 6, None
+            legenda, titulo, efetivo = res_leg
+            saida = WORK / "video.mp4"
+            if not renderizar_video_pagina(caminho, meta,
+                                           saida):
+                return 4, None
+            registro = {
+                "legenda": legenda, "titulo": titulo,
+                "narracao": "", "video": saida,
+                "formato": "video-intacto",
+                "duracao_esperada": meta["dur"] + 4.0,
+                "audio_original": _tem_audio(caminho),
+                "duracao_audio": 0.0,
+                "fotos": [], "fotos_origem": {},
+                "fotos_da_materia": False,
+                "permite_foto_web": True,
+                "fotos_distintas": 0,
+                "capa": None,
+                "capa_pulada_motivo":
+                    "BBB24H: a entrega POST NOW não tem capa "
+                    "separada",
+                "amostra": False,
+            }
+            motivos = trava_final_post(registro)
+            if motivos:
+                for m in motivos:
+                    log("TRAVA FINAL barrou o post da BBB24H '"
+                        + item["titulo"][:60] + "': " + m)
+                return 6, None
+            (WORK / "legenda.txt").write_text(
+                legenda, encoding="utf-8")
+            log("legenda pronta:\n" + legenda)
+            if not enviar_bbb24h(saida, legenda,
+                                 "video-intacto"):
+                return 5, None
+            return 0, {
+                "chave": item["chave"], "titulo": titulo,
+                "fonte": item["fonte"], "link": item["link"],
+                "data": datetime.now(timezone.utc).isoformat(),
+                "modo_legenda": efetivo, "formato": "video"}
+        log("BBB24H: o vídeo do post não baixou — tentando "
+            "pelas fotos do post")
+    # Post só de fotos (ou o vídeo não baixou e o post tem
+    # fotos): o formato é o CARROSSEL da casa.
+    res_fotos = fotos_do_candidato(item)
+    if res_fotos is None:
+        return 6, None
+    fotos, origens = res_fotos
+    res_leg = montar_legenda_bbb24h(item, post, modo)
+    if res_leg is None:
+        return 6, None
+    legenda, titulo, efetivo = res_leg
+    itens = gerar_carrossel(titulo, fotos, WORK / "carrossel")
+    if itens is None:
+        return 6, None
+    registro = {
+        "legenda": legenda, "titulo": titulo, "narracao": "",
+        "video": None, "formato": "carrossel",
+        "imagens_saida": list(itens),
+        "duracao_audio": 0.0,
+        "fotos": fotos, "fotos_origem": origens,
+        "fotos_da_materia": False, "permite_foto_web": True,
+        "fotos_distintas": contar_fotos_reais(fotos),
+        "capa": None,
+        "capa_pulada_motivo":
+            "BBB24H: carrossel não usa a capa do Reel",
+        "amostra": False,
+    }
+    motivos = trava_final_post(registro)
+    if motivos:
+        for m in motivos:
+            log("TRAVA FINAL barrou o post da BBB24H '"
+                + item["titulo"][:60] + "': " + m)
+        return 6, None
+    (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
+    log("legenda pronta:\n" + legenda)
+    if not enviar_bbb24h(list(itens), legenda, "carrossel"):
+        return 5, None
+    return 0, {
+        "chave": item["chave"], "titulo": titulo,
+        "fonte": item["fonte"], "link": item["link"],
+        "data": datetime.now(timezone.utc).isoformat(),
+        "modo_legenda": efetivo, "formato": "carrossel"}
+
+
 # ------------------------------------------------------------- modo BUSCAR
 def _normalizar_busca(s):
     """Minúsculas e sem acento, pro casamento do tema não depender de
@@ -2675,32 +3462,301 @@ def _tema_casa(item, palavras):
 
 
 # ------------------------------------------------- fila da vigia (Central)
-# A vigia (vigia.py/vigia.yml) vigia a @centralreality e enfileira
-# os posts novos dela em fila_central.json, no repo. Quem CONSOME
-# a fila é este produtor, no loop normal (ver tentar_fila_central
-# dentro do main): serializado no produtor único, sem corrida de
-# commits — a vigia só enfileira, quem produz e desenfileira é
-# a fábrica. O item só sai da fila depois da entrega confirmada.
+# A vigia (vigia.py/vigia.yml) vigia as páginas da BBB24H e
+# enfileira os posts novos de BBB em fila_central.json, no
+# repo. Desde a arquitetura final (2026-12-10 18:46), quem
+# CONSOME a fila é a PRÓPRIA VIGIA: ela chama este produtor
+# com a env BBB24H_URL pra cada item, na forma final da
+# BBB24H (produzir_bbb24h), independente da fábrica estar
+# ligada — a fábrica NÃO lê mais a fila no loop normal. O
+# item só sai da fila depois da entrega confirmada (a vigia
+# é quem desenfileira, com a mesma régua de 3 tentativas).
 FILA_CENTRAL = RAIZ / "fila_central.json"
-FILA_MAX_TENTATIVAS = 3  # falhou 3 vezes, a entrada é descartada
 
 
-def carregar_fila_central():
+# ------------------------------------------------------ estratégia (feeds)
+# ESTRATÉGIA DA FÁBRICA (aprovada pelo Rangel em 2026-12-10
+# 18:12, depois da sessão em que a fábrica entregou 13 posts
+# seguidos de notícia dura do G1): no MODO NORMAL (feeds), a
+# fábrica passa a CAÇAR VIEW em vez de só produzir o que o
+# feed entrega primeiro. Os 6 pilares:
+#   (1) NOTA DE POTENCIAL VIRAL decidindo a ORDEM: sinais
+#       determinísticos no título/resumo (reality, famosos,
+#       futebol, polêmica SOBEM; notícia dura DESCE) — a
+#       produção tenta os candidatos da maior nota pra menor;
+#   (2) MISTURA COM TETO: no ciclo de 20 posts (a janela dos
+#       últimos 19 entregues + o próximo), entretenimento é
+#       a maioria e notícia dura + cidade (a linha Sergipe
+#       mora DENTRO do teto) somam no máximo 5 — com a
+#       exceção da notícia dura GRANDE demais pra ignorar;
+#   (3) RITMO DE PICO (pausa_ritmo, consumida pelo loop do
+#       fabrica.yml): pico 11:30–13:30 e 18:00–22:30 de
+#       Brasília = post atrás de post; fora do pico, pausa
+#       sorteada de 10–20 min pra guardar cota pro pico;
+#   (4) TRIAGEM BARATA: a nota é determinística (custo zero
+#       de IA) e roda ANTES de qualquer geração — candidato
+#       descartado pela nota ou pelo teto NÃO chama a geração
+#       completa (nem a IA, nem o caminho local);
+#   (5) APRENDIZADO: preferencias.json no repo alimenta a
+#       nota (boost de palavras e de fontes) — os padrões
+#       que vêm no arquivo são reality/famosos/futebol em
+#       alta, e o arquivo é o lugar de ajustar sem código;
+#   (6) CARONA NO BBB: temas dos posts recentes da BBB24H
+#       (eventos x: do posted.json + a fila atual) dão boost
+#       na nota de quem casa com eles nos feeds.
+# A estratégia vale SÓ pro modo normal: FONTE, BUSCAR e a
+# BBB24H não passam por ela.
+FONTES_ENTRETENIMENTO = {"Hugo Gloss", "Léo Dias", "Choquei"}
+TETO_DURAS_CICLO = 5  # notícia dura + cidade, na janela de 20
+
+# Os termos são comparados no texto NORMALIZADO (sem acento,
+# minúsculas — a mesma normalização do BUSCAR).
+TERMOS_REALITY = ["bbb", "big brother", "paredao",
+                  "prova do lider", "prova do anjo", "big fone",
+                  "a fazenda", "fazenda", "reality", "roca",
+                  "lider da semana", "anjo da semana"]
+TERMOS_ENTRETENIMENTO = ["novela", "cantor", "cantora",
+                         "atriz", "ator", "famosos", "famosa",
+                         "famoso", "celebridade", "influenciador",
+                         "influenciadora", "show", "casamento",
+                         "gravida", "filme", "serie", "estreia"]
+TERMOS_FUTEBOL = ["futebol", "gol", "brasileirao",
+                  "libertadores", "copa do brasil", "flamengo",
+                  "corinthians", "palmeiras", "santos",
+                  "gremio", "selecao brasileira", "jogador",
+                  "campeonato"]
+TERMOS_POLEMICA = ["traicao", "separacao", "separou", "briga",
+                   "treta", "polemica", "barraco", "processo",
+                   "acusado", "acusada", "prisao", "morre",
+                   "morte", "internado", "internada", "agressao",
+                   "denuncia", "escandalo"]
+TERMOS_DURA = ["governo", "presidente", "ministro", "senado",
+               "camara", "deputado", "vereador", "prefeitura",
+               "prefeito", "economia", "inflacao", "juros",
+               "orcamento", "pec", "reforma", "transito",
+               "rodovia", "chuva", "tempestade", "clima",
+               "operacao policial", "suspeito", "dnit",
+               "infraestrutura", "saneamento", "auxilio"]
+TERMOS_CIDADE = ["sergipe", "aracaju", "sao cristovao",
+                 "nossa senhora do socorro", "lagarto",
+                 "itabaiana", "estancia", "tobias barreto",
+                 "propria", "barra dos coqueiros", "simao dias"]
+TERMOS_GRANDE = ["morre", "morte", "tragedia", "acidente grave",
+                 "desab", "enchente", "terremoto", "massacre",
+                 "explos", "incendio de grandes proporcoes"]
+
+PREFERENCIAS = RAIZ / "preferencias.json"
+
+
+def carregar_preferencias():
+    """O preferencias.json da estratégia (boost de palavras e
+    de fontes + a nota mínima da triagem). Arquivo ausente ou
+    inválido = {} (os padrões do código valem) — nunca trava."""
     try:
-        dados = json.loads(FILA_CENTRAL.read_text(encoding="utf-8"))
-        fila = dados.get("fila", [])
-        return [e for e in fila
-                if isinstance(e, dict) and e.get("id")]
+        dados = json.loads(
+            PREFERENCIAS.read_text(encoding="utf-8"))
+        return dados if isinstance(dados, dict) else {}
     except Exception:
-        return []
+        return {}
 
 
-def salvar_fila_central(fila):
-    """Escrita atômica, igual à do posted.json."""
-    tmp = FILA_CENTRAL.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"fila": fila}, ensure_ascii=False,
-                              indent=2), encoding="utf-8")
-    tmp.replace(FILA_CENTRAL)
+def _conta_termos(texto_norm, termos):
+    return sum(1 for t in termos if t in texto_norm)
+
+
+def classificar_candidato(cand):
+    """A categoria do candidato pra mistura da estratégia:
+    "entretenimento", "dura" (notícia dura) ou "cidade" (a
+    linha Sergipe/cidade — que mora DENTRO do teto das duras).
+    Cidade sergipana com sinal forte de entretenimento (show
+    de cantora em Aracaju) é entretenimento: a cidade só é
+    "cidade" quando o entretenimento é fraco."""
+    texto = _normalizar_busca(
+        (cand.get("titulo") or "") + " " + (cand.get("resumo")
+                                           or ""))
+    ent = (_conta_termos(texto, TERMOS_ENTRETENIMENTO)
+           + _conta_termos(texto, TERMOS_REALITY)
+           + _conta_termos(texto, TERMOS_FUTEBOL)
+           + _conta_termos(texto, TERMOS_POLEMICA))
+    dura = _conta_termos(texto, TERMOS_DURA)
+    cidade = ("sergipe" in texto or "aracaju" in texto
+              or _conta_termos(texto, TERMOS_CIDADE) >= 2)
+    if cidade and ent < 2:
+        return "cidade"
+    if cand.get("fonte") in FONTES_ENTRETENIMENTO or ent >= 2:
+        return "entretenimento"
+    if dura >= 1:
+        return "dura"
+    if ent >= 1:
+        return "entretenimento"
+    return ("dura" if cand.get("fonte") in
+            ("G1", "UOL", "Google Notícias")
+            else "entretenimento")
+
+
+def nota_viral(cand, preferencias=None, temas_quentes=()):
+    """A NOTA DE POTENCIAL VIRAL do candidato (pilar 1):
+    determinística, custo zero de IA. Reality/entretenimento/
+    futebol/polêmica sobem; notícia dura desce; a fonte tem
+    peso-base; o preferencias.json e os temas quentes da
+    BBB24H (pilares 5 e 6) entram como boost com teto."""
+    texto = _normalizar_busca(
+        (cand.get("titulo") or "") + " " + (cand.get("resumo")
+                                           or ""))
+    fonte = cand.get("fonte") or ""
+    prefs = preferencias or {}
+    base_fontes = {"Hugo Gloss": 3.0, "Léo Dias": 3.0,
+                   "Choquei": 3.0, "G1": 0.0, "UOL": 0.0,
+                   "Google Notícias": -1.0}
+    nota = float((prefs.get("boost_fontes") or {}).get(
+        fonte, base_fontes.get(fonte, 0.0)))
+    nota += min(_conta_termos(texto, TERMOS_REALITY) * 2.0, 6.0)
+    nota += min(_conta_termos(texto,
+                              TERMOS_ENTRETENIMENTO) * 1.5, 4.5)
+    nota += min(_conta_termos(texto, TERMOS_FUTEBOL) * 1.5, 4.5)
+    nota += min(_conta_termos(texto, TERMOS_POLEMICA) * 2.0, 4.0)
+    nota -= min(_conta_termos(texto, TERMOS_DURA) * 2.0, 6.0)
+    boost = 0.0
+    for termo, valor in (prefs.get("boost_palavras")
+                         or {}).items():
+        if _normalizar_busca(termo) in texto:
+            try:
+                boost += float(valor)
+            except Exception:
+                pass
+    nota += min(boost, 6.0)
+    quentes = {_normalizar_busca(t) for t in temas_quentes}
+    acertos = sum(1 for t in quentes if t and t in texto)
+    nota += min(acertos * 2.0, 4.0)
+    return nota
+
+
+def eh_noticia_grande(cand):
+    """Notícia dura GRANDE demais pra ignorar (a exceção do
+    teto): morte, tragédia, desastre — o fato que domina o
+    país não espera a mistura liberar vaga."""
+    texto = _normalizar_busca(
+        (cand.get("titulo") or "") + " " + (cand.get("resumo")
+                                           or ""))
+    return any(t in texto for t in TERMOS_GRANDE)
+
+
+def temas_quentes_bbb24h(eventos):
+    """Os temas dos posts RECENTES da BBB24H (pilar 6): as
+    palavras significativas dos títulos dos últimos eventos
+    x: do posted.json + o texto da fila atual. Candidato dos
+    feeds que casa com esses temas pega carona no hype."""
+    stop = {"para", "com", "dos", "das", "que", "uma", "por",
+            "seu", "sua", "nos", "nas", "aos", "pelo", "pela",
+            "sobre", "apos", "entre", "quando", "onde", "como",
+            "mais", "foi", "sao", "esta", "isso", "ele", "ela",
+            "eles", "elas", "fim", "oxente", "visse", "tudo"}
+    palavras = set()
+
+    def colher(texto):
+        for p in re.findall(r"[a-z0-9]{4,}",
+                            _normalizar_busca(texto or "")):
+            if p not in stop:
+                palavras.add(p)
+
+    recentes = [e for e in eventos
+                if str(e.get("chave", "")).startswith("x:")][-10:]
+    for e in recentes:
+        colher(e.get("titulo", ""))
+    try:
+        fila = json.loads(
+            FILA_CENTRAL.read_text(encoding="utf-8")).get(
+                "fila", [])
+        for entrada in fila:
+            colher(entrada.get("texto", ""))
+    except Exception:
+        pass
+    return palavras
+
+
+def aplicar_estrategia(frescos, eventos):
+    """Aplica a estratégia (pilares 1, 2, 4, 5 e 6) nos
+    candidatos frescos do modo normal e devolve a lista que
+    PRODUZ: triada, dentro do teto e ORDENADA pela nota viral
+    (a ordem das tentativas de produção é a da nota — a
+    escolha da IA e o caminho local enxergam essa ordem).
+    Candidato descartado aqui NÃO chama geração nenhuma."""
+    prefs = carregar_preferencias()
+    temas = temas_quentes_bbb24h(eventos)
+    for c in frescos:
+        c["_categoria"] = classificar_candidato(c)
+        c["_nota"] = nota_viral(c, prefs, temas)
+    ordenados = sorted(frescos, key=lambda c: -c["_nota"])
+    # (4) TRIAGEM BARATA: abaixo da nota mínima, fora — mas
+    # só quando existe candidato acima dela (a fábrica nunca
+    # fica sem produzir por causa da triagem sozinha).
+    try:
+        limiar = float(prefs.get("nota_minima", 1.0))
+    except Exception:
+        limiar = 1.0
+    fortes = [c for c in ordenados if c["_nota"] >= limiar]
+    if fortes and len(fortes) < len(ordenados):
+        log(f"estratégia: a triagem descartou "
+            f"{len(ordenados) - len(fortes)} candidato(s) "
+            f"abaixo da nota {limiar} — sem chamar a geração")
+        ordenados = fortes
+    # (2) TETO do ciclo: janela dos últimos 19 eventos + o
+    # próximo. Evento x: (BBB24H) conta como entretenimento.
+    janela = []
+    for e in eventos[-19:]:
+        if str(e.get("chave", "")).startswith("x:"):
+            janela.append("entretenimento")
+        elif e.get("categoria"):
+            janela.append(e["categoria"])
+        else:
+            janela.append(classificar_candidato(
+                {"titulo": e.get("titulo", ""), "resumo": "",
+                 "fonte": e.get("fonte", "")}))
+    duras = sum(1 for c in janela if c in ("dura", "cidade"))
+    if duras >= TETO_DURAS_CICLO:
+        mantidos, cortados = [], 0
+        for c in ordenados:
+            if c["_categoria"] in ("dura", "cidade") \
+                    and not eh_noticia_grande(c):
+                cortados += 1
+            else:
+                mantidos.append(c)
+        if cortados:
+            log(f"estratégia: teto de notícia dura do ciclo "
+                f"cheio ({duras}/{TETO_DURAS_CICLO}) — "
+                f"{cortados} candidato(s) duro(s) fora desta "
+                "rodada (só entra o grande demais pra ignorar)")
+        ordenados = mantidos
+    if ordenados:
+        topo = ordenados[0]
+        log(f"estratégia: ordem pela nota viral — na frente: "
+            f"'{topo['titulo'][:50]}' (nota {topo['_nota']:.1f}"
+            f", {topo['_categoria']})")
+    return ordenados
+
+
+def pausa_ritmo(agora=None):
+    """O RITMO DE PICO da estratégia (pilar 3), em segundos: o
+    loop do fabrica.yml chama `produzir.py --pausa-ritmo` e
+    dorme o que sair daqui entre um post entregue e o próximo.
+    Nas janelas de pico (11:30–13:30 e 18:00–22:30, horário
+    de Brasília) a pausa é ZERO — post atrás de post, como o
+    dono pediu. Fora do pico, pausa sorteada de 10–20 min:
+    guarda a cota do Gemini pros horários em que o Reel
+    entrega mais."""
+    if agora is None:
+        try:
+            from zoneinfo import ZoneInfo
+            agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
+        except Exception:
+            agora = datetime.now(timezone.utc) - timedelta(
+                hours=3)
+    minutos = agora.hour * 60 + agora.minute
+    for ini, fim in ((11 * 60 + 30, 13 * 60 + 30),
+                     (18 * 60, 22 * 60 + 30)):
+        if ini <= minutos < fim:
+            return 0
+    return random.randint(600, 1200)
 
 
 # -------------------------------------------------------------------- main
@@ -2717,6 +3773,12 @@ AMOSTRA = {
 
 
 def main():
+    if "--pausa-ritmo" in sys.argv:
+        # O loop do fabrica.yml pergunta a pausa do ritmo da
+        # estratégia entre um post entregue e o próximo: só
+        # imprime os segundos e sai (0 no pico).
+        print(pausa_ritmo())
+        return 0
     seco = "--dry-run" in sys.argv
     WORK.mkdir(parents=True, exist_ok=True)
     if not LOGO.exists() or not FINAL.exists():
@@ -2930,98 +3992,6 @@ def main():
                 "video": video, "capa": capa,
                 "chave": cand["chave"]}
 
-    def tentar_fila_central():
-        """Fila da VIGIA da Central Reality: tendo post dela
-        esperando, ele tem PRIORIDADE sobre os feeds e é
-        produzido pelo mesmo caminho do link manual (modo fonte
-        em processo), com a entrega de urgência (origem
-        "vigia-central": urgência → capa → vídeo → legenda).
-        O item só sai da fila depois da entrega confirmada;
-        tentativa que falha soma 1 no contador da entrada e, na
-        3ª, a entrada é descartada com log — a fila nunca trava
-        num post impossível, e os demais itens são tentados na
-        mesma iteração. Devolve o código de saída quando a fila
-        rendeu a produção desta iteração; None quando é pros
-        feeds seguirem (fila vazia ou nada aproveitável agora)."""
-        fila = carregar_fila_central()
-        if not fila:
-            return None
-        log(f"FILA DA CENTRAL: {len(fila)} post(s) esperando — "
-            "prioridade sobre os feeds")
-        mudou = False
-        for entrada in list(fila):
-            chave_x = "x:" + str(entrada["id"])
-            if ja_postado(chave_x, eventos):
-                fila.remove(entrada)
-                mudou = True
-                log("fila da Central: o post " + str(entrada["id"])
-                    + " já tinha sido entregue — fora da fila")
-                continue
-            post = resolver_post_x(entrada.get("url", ""))
-            pronto_x = None
-            item_x = None
-            # Sem foto no post NÃO é descarte imediato: a
-            # produção tenta completar com fotos reais da web
-            # (a exceção aprovada) antes de desistir do item.
-            if post is not None:
-                item_x = _item_do_post_x(post)
-                pacote_x, _modo_x = pacote_central(item_x, post)
-                tentativas_x = ([(item_x, pacote_x)] if pacote_x
-                                else []) + [(item_x, None)]
-                for cand_x, pac_x in tentativas_x:
-                    pronto_x = produzir_tentativa(cand_x, pac_x)
-                    if pronto_x:
-                        break
-            if pronto_x is not None:
-                (WORK / "legenda.txt").write_text(
-                    pronto_x["legenda"], encoding="utf-8")
-                log("legenda pronta:\n" + pronto_x["legenda"])
-                if not enviar_telegram(
-                        pronto_x["video"], pronto_x["legenda"],
-                        capa=pronto_x["capa"],
-                        titulo=pronto_x["titulo"],
-                        origem="vigia-central"):
-                    log("Telegram falhou — o post da Central "
-                        "CONTINUA na fila pra próxima iteração")
-                    if mudou:
-                        salvar_fila_central(fila)
-                    return 5
-                eventos.append({
-                    "chave": pronto_x["chave"],
-                    "titulo": pronto_x["titulo"],
-                    "fonte": item_x["fonte"],
-                    "link": item_x["link"],
-                    "data": datetime.now(timezone.utc).isoformat()})
-                tmp = POSTED.with_suffix(".json.tmp")
-                tmp.write_text(json.dumps({"eventos": eventos},
-                                          ensure_ascii=False,
-                                          indent=2),
-                               encoding="utf-8")
-                tmp.replace(POSTED)
-                log("evento gravado no posted.json: "
-                    + pronto_x["chave"])
-                fila.remove(entrada)
-                salvar_fila_central(fila)
-                log("fila da Central: post entregue e fora da fila")
-                return 0
-            entrada["tentativas"] = int(
-                entrada.get("tentativas", 0)) + 1
-            mudou = True
-            if entrada["tentativas"] >= FILA_MAX_TENTATIVAS:
-                fila.remove(entrada)
-                log("fila da Central: post " + str(entrada["id"])
-                    + " descartado após "
-                    + str(FILA_MAX_TENTATIVAS)
-                    + " tentativas sem render post válido")
-            else:
-                log("fila da Central: post " + str(entrada["id"])
-                    + " não rendeu agora (tentativa "
-                    + str(entrada["tentativas"])
-                    + ") — fica na fila; tentando o próximo")
-        if mudou:
-            salvar_fila_central(fila)
-        return None
-
     if seco:
         log("DRY-RUN: assunto de AMOSTRA, sem rede e sem chaves")
         item = dict(AMOSTRA)
@@ -3041,6 +4011,60 @@ def main():
         log("DRY-RUN OK: vídeo + legenda gerados, nada enviado. "
             f"Veja {pronto['video']} e {WORK / 'legenda.txt'}")
         return 0
+
+    bbb_url = os.environ.get("BBB24H_URL", "").strip()
+    if bbb_url:
+        # FUNÇÃO BBB24H (a forma final): quem chama é a VIGIA
+        # (o item da fila dela, o link que o dono mandou pro
+        # bot ou o modo ÚLTIMOS 5) — UM post das páginas
+        # vigiadas, produzido e entregue na forma da BBB24H
+        # (produzir_bbb24h): vídeo intacto com o áudio
+        # original no template, ou carrossel; entrega POST
+        # NOW. Códigos: 0 = entregue e gravado; 2 = já tinha
+        # sido entregue (a vigia tira da fila sem contar
+        # tentativa); 5 = Telegram falhou; 6 = não rendeu.
+        post = resolver_post_x(bbb_url)
+        if post is None:
+            log("BBB24H: não consegui ler esse post do X")
+            _avisar_fonte(
+                bbb_url,
+                f"⚠️ BBB24H: não consegui ler esse post do X: "
+                f"{bbb_url}\nEle pode ter sido apagado, ser de "
+                "conta protegida ou os espelhos estarem fora "
+                "do ar agora.")
+            return 6
+        item = _item_do_post_x(post)
+        nome_fonte = NOMES_FONTE_BBB24H.get(
+            (post.get("usuario") or "").lower())
+        if nome_fonte:
+            item["fonte"] = nome_fonte
+        if ja_postado(item["chave"], eventos):
+            log("BBB24H: esse post já foi entregue antes — "
+                "nada a fazer")
+            return 2
+        if eh_propaganda(item):
+            log("BBB24H: o post caiu no filtro de publi — "
+                "pulado")
+            return 6
+        codigo, evento = produzir_bbb24h(post, item,
+                                         fotos_do_candidato)
+        if codigo == 0 and evento:
+            eventos.append(evento)
+            tmp = POSTED.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps({"eventos": eventos},
+                                      ensure_ascii=False,
+                                      indent=2),
+                           encoding="utf-8")
+            tmp.replace(POSTED)
+            log("evento gravado no posted.json: "
+                + evento["chave"])
+        elif codigo == 6:
+            _avisar_fonte(
+                bbb_url,
+                "ℹ️ BBB24H: li o post, mas ele não rendeu um "
+                "post válido (mídia aproveitável e legenda no "
+                "padrão da casa) — não produzi esse post.")
+        return codigo
 
     fonte_url = os.environ.get("FONTE_URL", "").strip()
     if fonte_url:
@@ -3131,21 +4155,17 @@ def main():
         return 0
 
     tema = os.environ.get("TEMA", "").strip()
-    if not tema:
-        # Loop normal: a fila da vigia da Central Reality vem
-        # PRIMEIRO — tendo post dela esperando, esta iteração é
-        # dele (ver tentar_fila_central). Fila vazia ou nada
-        # aproveitável agora = os feeds seguem como sempre.
-        try:
-            desfecho_fila = tentar_fila_central()
-        except _TTSForaDoAr:
-            log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
-            return 4
-        if desfecho_fila is not None:
-            return desfecho_fila
+    # A fila da BBB24H NÃO é mais consumida aqui: desde a
+    # arquitetura final (2026-12-10 18:46), a própria vigia
+    # produz a fila dela chamando este produtor com a env
+    # BBB24H_URL (ver o dispatch acima) — a fábrica cuida só
+    # dos feeds, do BUSCAR e do FONTE.
     candidatos = [c for c in coletar_candidatos()
                   if not eh_propaganda(c)]
     log(f"{len(candidatos)} candidatos após o filtro de publi")
+    # Portão de marca, sinal (2): URL de imagem repetida em
+    # matérias diferentes do lote = placeholder do portal.
+    registrar_lote(candidatos)
     if tema:
         # Modo BUSCAR: o candidato é FORÇADO pelo tema — só entra
         # item dos feeds da casa que case com TODAS as palavras do
@@ -3173,6 +4193,17 @@ def main():
         log("nenhum assunto fresco e novo — nada pra produzir agora")
         return 3
     log(f"{len(frescos)} assuntos novos")
+    if not tema:
+        # ESTRATÉGIA DA FÁBRICA (só no modo normal): triagem
+        # barata + teto de notícia dura + a ORDEM das
+        # tentativas passa a ser a da nota viral. Se a
+        # estratégia não deixar ninguém (tudo duro com o teto
+        # cheio), esta iteração não produz.
+        frescos = aplicar_estrategia(frescos, eventos)
+        if not frescos:
+            log("estratégia: nenhum candidato passou (triagem/"
+                "teto) — nada pra produzir agora")
+            return 3
 
     # Ordem das tentativas: primeiro a escolha da IA (se ela
     # respondeu); depois TODOS os candidatos pelo caminho local/
@@ -3222,9 +4253,16 @@ def main():
         return 5
 
     # Só grava o evento DEPOIS da entrega (escrita atômica).
-    eventos.append({"chave": chave, "titulo": titulo, "fonte": item["fonte"],
-                    "link": item.get("link", ""),
-                    "data": datetime.now(timezone.utc).isoformat()})
+    # A categoria e a nota da estratégia vão junto: são elas
+    # que alimentam a janela do teto nas próximas rodadas.
+    evento = {"chave": chave, "titulo": titulo,
+              "fonte": item["fonte"], "link": item.get("link", ""),
+              "data": datetime.now(timezone.utc).isoformat()}
+    if item.get("_categoria"):
+        evento["categoria"] = item["_categoria"]
+    if item.get("_nota") is not None:
+        evento["nota"] = round(float(item["_nota"]), 1)
+    eventos.append(evento)
     tmp = POSTED.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({"eventos": eventos}, ensure_ascii=False,
                               indent=2), encoding="utf-8")
