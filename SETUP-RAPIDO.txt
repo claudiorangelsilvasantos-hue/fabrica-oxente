@@ -1,0 +1,12 @@
+FÁBRICA OXENTE VISSE — SETUP RÁPIDO (tudo pelo iPhone)
+=====================================================
+1. Cria a conta grátis em github.com (Safari).
+2. Cria o repositório PÚBLICO com o nome fabrica-oxente (Public é obrigatório: público = grátis e ilimitado; privado = só 2.000 min/mês).
+3. Sobe todos os arquivos desta pasta no repo (Add file > Upload files).
+4. Em Settings > Secrets and variables > Actions, cria os 3 Secrets: GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (pega o chat id no @userinfobot).
+5. Na aba Actions > Fabrica Oxente Visse > Run workflow, testa agora.
+6. Olha o Telegram: chega o vídeo sozinho e depois a legenda sozinha.
+7. Pronto: ela roda sozinha de 30 em 30 min, das 8h às 22h30, e você só posta na mão no Instagram.
+8. Pra mudar o ritmo, edita as linhas de cron no arquivo .github/workflows/fabrica.yml (horário UTC: Brasília = UTC menos 3h).
+9. Se falhar, lê o erro na aba Actions; vídeo e legenda ficam 7 dias em Artifacts.
+10. Nunca cola chave, token ou senha no código nem em comentário do repo.

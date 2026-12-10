@@ -1,0 +1,887 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+FABRICA OXENTE VISSE — produzir.py
+===================================
+Produz UM Reel por execução, no padrão da casa, e entrega no Telegram.
+
+O que ele faz, em ordem:
+  1. Lê os feeds RSS dos portais (G1, Hugo Gloss, Léo Dias, UOL, Choquei)
+     e junta as notícias mais frescas.
+  2. Pula tudo que já foi entregue (anti-duplicata por EVENTO, via posted.json).
+  3. Se tiver GEMINI_API_KEY, o Gemini escolhe o assunto mais quente e
+     escreve título, narração e legenda. Se não tiver (ou falhar), usa o
+     resumo do próprio RSS e monta a legenda no formato da casa.
+  4. Baixa 2-3 fotos da matéria, gera a narração (edge-tts, voz masculina
+     pt-BR-AntonioNeural) e monta o vídeo 1080x1920 com ffmpeg:
+     zoom lento nas fotos, logo 200px no canto, título grande branco com
+     contorno preto no meio inferior, final de 4s SIGA/COMENTE/COMPARTILHE.
+  5. Manda o VÍDEO SOZINHO e depois a LEGENDA SOZINHA pro Telegram.
+  6. Só depois da entrega, grava o evento no posted.json.
+
+NUNCA posta no Instagram — só entrega vídeo + legenda no Telegram.
+NUNCA lê nem escreve nenhuma chave real: tudo vem de variável de ambiente.
+
+Uso:
+  python3 produzir.py              # produção normal (precisa das 3 envs p/ enviar)
+  python3 produzir.py --dry-run    # teste sem rede e sem chaves (assunto de amostra)
+
+Códigos de saída:
+  0 = Reel entregue no Telegram | 3 = nenhum assunto fresco novo
+  4 = falhou TTS ou render | 5 = vídeo pronto mas o Telegram falhou
+"""
+import hashlib
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+
+# ---------------------------------------------------------------- constantes
+RAIZ = Path(__file__).resolve().parent
+WORK = RAIZ / "work"
+POSTED = RAIZ / "posted.json"
+LOGO = RAIZ / "assets" / "logo.png"
+FINAL = RAIZ / "assets" / "encerramento.png"
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FPS = 30
+ZOOM_FIM = 0.07            # zoom lento 1,00 -> 1,07 (padrão da casa, render_reel.py)
+VOZ = "pt-BR-AntonioNeural"  # voz masculina em português
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) OxenteVisseFabrica/1.0"}
+
+# Portais da casa. O script DESCOBRE o feed lendo o HTML da capa de cada
+# portal (tag <link rel="alternate" type="application/rss+xml">) e, se não
+# achar, tenta os endereços conhecidos abaixo. Um feed fora do ar não
+# derruba a execução: ele só é pulado.
+PORTAIS = [
+    {"nome": "G1", "fonte": "G1", "capa": "https://g1.globo.com/",
+     "feeds": ["https://g1.globo.com/rss/g1/",
+               "https://g1.globo.com/pop-arte/rss2.xml",
+               "https://g1.globo.com/se/sergipe/rss2.xml"]},
+    {"nome": "Hugo Gloss", "fonte": "Hugo Gloss", "capa": "https://hugogloss.uol.com.br/",
+     "feeds": ["https://hugogloss.uol.com.br/feed/"]},
+    {"nome": "Léo Dias", "fonte": "Léo Dias", "capa": "https://portalleodias.com/",
+     "feeds": ["https://portalleodias.com/feed/",
+               "https://www.leodias.com.br/feed/"]},
+    {"nome": "UOL", "fonte": "UOL", "capa": "https://www.uol.com.br/",
+     "feeds": ["https://rss.uol.com.br/feed/noticias.xml"]},
+    {"nome": "Choquei", "fonte": "Choquei", "capa": "https://choquei.com/",
+     "feeds": ["https://choquei.com/feed/"]},
+]
+
+# Google Notícias como rede de segurança: se nenhum portal responder,
+# o assunto vem daqui (o crédito "Fonte:" continua sendo o veículo original).
+GOOGLE_NEWS = ("https://news.google.com/rss/search?"
+                "q=famosos+OR+celebridades+OR+novela+OR+Aracaju+OR+Sergipe"
+                "&hl=pt-BR&gl=BR&ceid=BR:pt-419")
+
+# Palavras que denunciam publi/propaganda — esses itens nunca viram Reel.
+BLOQUEIO = ["compre", "desconto", "cupom", "oferta", "promoção", "promocao",
+            "por apenas", "frete grátis", "frete gratis", "black friday",
+            "clique e compre", "garanta já", "garanta ja", "aproveite",
+            "ganhe desconto", "use o cupom", "loja", "sorteio"]
+
+EMOJIS_TITULO = [("gravid", "🤰💙"), ("grávid", "🤰💙"), ("casamento", "💍❤️"),
+                 ("casou", "💍❤️"), ("noivado", "💍❤️"), ("briga", "💥🔥"),
+                 ("treta", "💥🔥"), ("barraco", "💥🔥"), ("morre", "😢🖤"),
+                 ("morte", "😢🖤"), ("show", "🎤🔥"), ("lança", "🎶✨"),
+                 ("lançou", "🎶✨"), ("futebol", "⚽🔥"), ("jogo", "⚽🔥"),
+                 ("ponte", "🌉🚧"), ("obra", "🏗️🚧"), ("aracaju", "🌉☀️"),
+                 ("sergipe", "☀️🌵"), ("fazenda", "🚜🔥"), ("bbb", "👁️🔥"),
+                 ("novela", "📺🔥"), ("filme", "🎬🍿"), ("prisão", "🚔⚠️"),
+                 ("preso", "🚔⚠️"), ("polícia", "🚔⚠️"), ("policia", "🚔⚠️")]
+EMOJI_PADRAO = "💥🔥"
+
+
+def log(msg):
+    print(f"[fabrica] {msg}", flush=True)
+
+
+# ------------------------------------------------------------------- rede
+def baixar(url, timeout=20):
+    """Baixa uma URL e devolve bytes. None se falhar."""
+    req = urllib.request.Request(url, headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if r.status != 200:
+                return None
+            return r.read()
+    except Exception as e:
+        log(f"falhou {url[:80]}: {e}")
+        return None
+
+
+def descobrir_feed(capa):
+    """Lê a capa do portal e procura a tag RSS. Devolve a URL ou None."""
+    raw = baixar(capa, timeout=15)
+    if not raw:
+        return None
+    texto = raw.decode("utf-8", "ignore")
+    m = re.search(r'<link[^>]+application/rss\+xml[^>]+href="([^"]+)"',
+                  texto, re.I)
+    if not m:
+        m = re.search(r'<link[^>]+href="([^"]+)"[^>]+application/rss\+xml',
+                      texto, re.I)
+    if m:
+        return urllib.parse.urljoin(capa, html.unescape(m.group(1)))
+    return None
+
+
+# ------------------------------------------------------------------- RSS
+def limpar_html(s):
+    s = re.sub(r"<[^>]+>", " ", s or "")
+    s = html.unescape(s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def ler_feed(url):
+    """Lê um feed RSS/Atom e devolve a lista de itens (dicts)."""
+    raw = baixar(url, timeout=20)
+    if not raw:
+        return []
+    try:
+        raiz = ET.fromstring(raw)
+    except Exception as e:
+        log(f"feed inválido {url[:60]}: {e}")
+        return []
+    itens = []
+    for el in raiz.iter("item"):
+        itens.append(_item_rss(el))
+    if not itens:  # Atom
+        for el in raiz.iter("{http://www.w3.org/2005/Atom}entry"):
+            itens.append(_item_atom(el))
+    return [i for i in itens if i.get("titulo") and i.get("link")]
+
+
+def _texto(el, tag):
+    n = el.find(tag)
+    return (n.text or "").strip() if n is not None and n.text else ""
+
+
+def _imagens(el):
+    urls = []
+    for tag in ("{http://search.yahoo.com/mrss/}content",
+                "{http://search.yahoo.com/mrss/}thumbnail"):
+        for n in el.findall(tag):
+            u = n.get("url")
+            if u:
+                urls.append(u)
+    for n in el.findall("enclosure"):
+        if (n.get("type") or "").startswith("image"):
+            urls.append(n.get("url"))
+    return urls
+
+
+def _item_rss(el):
+    desc = _texto(el, "description")
+    return {"titulo": limpar_html(_texto(el, "title")),
+            "link": _texto(el, "link"),
+            "resumo": limpar_html(desc),
+            "data": _texto(el, "pubDate"),
+            "imagens": _imagens(el)}
+
+
+def _item_atom(el):
+    ns = "{http://www.w3.org/2005/Atom}"
+    titulo = _texto(el, ns + "title")
+    link = ""
+    for n in el.findall(ns + "link"):
+        if n.get("rel") in (None, "alternate"):
+            link = n.get("href") or ""
+    resumo = _texto(el, ns + "summary") or _texto(el, ns + "content")
+    return {"titulo": limpar_html(titulo), "link": link,
+            "resumo": limpar_html(resumo),
+            "data": _texto(el, ns + "updated"), "imagens": []}
+
+
+def coletar_candidatos():
+    """Junta os itens frescos de todos os portais."""
+    candidatos = []
+    for portal in PORTAIS:
+        urls = []
+        descoberto = descobrir_feed(portal["capa"])
+        if descoberto:
+            urls.append(descoberto)
+        urls += portal["feeds"]
+        vistos = set()
+        for url in urls:
+            if url in vistos:
+                continue
+            vistos.add(url)
+            itens = ler_feed(url)
+            if itens:
+                log(f"{portal['nome']}: {len(itens)} itens de {url[:60]}")
+                for it in itens:
+                    it["fonte"] = portal["fonte"]
+                    candidatos.append(it)
+                break  # um feed bom por portal já basta
+        else:
+            log(f"{portal['nome']}: nenhum feed respondeu")
+    if not candidatos:
+        log("rede de segurança: Google Notícias")
+        for it in ler_feed(GOOGLE_NEWS):
+            host = urllib.parse.urlparse(it["link"]).netloc
+            it["fonte"] = {"g1.globo.com": "G1",
+                           "hugogloss.uol.com.br": "Hugo Gloss"}.get(host, "Google Notícias")
+            candidatos.append(it)
+    return candidatos
+
+
+# ------------------------------------------------------- anti-duplicata
+def chave_evento(titulo, fonte):
+    """Chave do EVENTO (não do título): sem números e sem palavras vazias,
+    pra '800 mil sem luz' e '840 mil sem luz' caírem na mesma chave."""
+    s = unicodedata.normalize("NFKD", titulo or "")
+    s = s.encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"\d+", " ", s)  # números fora: mesmo fato, número diferente
+    stop = {"para", "com", "dos", "das", "que", "uma", "por", "seu", "sua",
+            "nos", "nas", "aos", "pelo", "pela", "sobre", "apos", "entre",
+            "quando", "onde", "como", "mais", "foi", "sao", "esta", "isso",
+            "dos", "das", "ele", "ela", "eles", "elas", "fim", "dia"}
+    palavras = [p for p in re.findall(r"[a-z]{3,}", s) if p not in stop][:8]
+    return fonte.lower().replace(" ", "") + ":" + "-".join(palavras)
+
+
+def carregar_posted():
+    try:
+        dados = json.loads(POSTED.read_text(encoding="utf-8"))
+        return dados.get("eventos", [])
+    except Exception:
+        return []
+
+
+def ja_postado(chave, eventos):
+    chaves = {e.get("chave", "") for e in eventos}
+    if chave in chaves:
+        return True
+    # quase igual: 75% das palavras iguais = mesmo evento
+    novo = set(chave.split(":")[-1].split("-"))
+    for antiga in chaves:
+        velho = set(antiga.split(":")[-1].split("-"))
+        if novo and velho and len(novo & velho) / max(len(novo | velho), 1) >= 0.75:
+            return True
+    return False
+
+
+def eh_propaganda(item):
+    texto = (item.get("titulo", "") + " " + item.get("resumo", "")).lower()
+    return any(p in texto for p in BLOQUEIO)
+
+# ------------------------------------------------- números por extenso (TTS)
+_UN = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete",
+       "oito", "nove", "dez", "onze", "doze", "treze", "quatorze",
+       "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+_DEZ = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta",
+        "setenta", "oitenta", "noventa"]
+_CENT = ["", "cento", "duzentos", "trezentos", "quatrocentos",
+         "quinhentos", "seiscentos", "setecentos", "oitocentos",
+         "novecentos"]
+
+
+def _centena(n):
+    if n == 100:
+        return "cem"
+    c, r = divmod(n, 100)
+    partes = []
+    if c:
+        partes.append(_CENT[c])
+    if r:
+        if r < 20:
+            partes.append(_UN[r])
+        else:
+            d, u = divmod(r, 10)
+            partes.append(_DEZ[d] + (" e " + _UN[u] if u else ""))
+    return " e ".join(partes)
+
+
+def numero_por_extenso(n):
+    """0 a 999.999 em português (o bastante pra narração)."""
+    if n < 0 or n > 999999:
+        return str(n)
+    if n < 1000:
+        return _centena(n)
+    mil, r = divmod(n, 1000)
+    base = "mil" if mil == 1 else _centena(mil) + " mil"
+    return base if r == 0 else base + " e " + _centena(r)
+
+
+def texto_para_fala(texto):
+    """Deixa o texto pronto pra voz: números por extenso, sem símbolo."""
+    texto = re.sub(r"R\$\s*([\d.,]+)\s*milh(ão|ões)",
+                   lambda m: numero_por_extenso(int(m.group(1).replace(".", "").split(",")[0]))
+                   + " milhões de reais", texto)
+    texto = re.sub(r"R\$\s*([\d.,]+)",
+                   lambda m: numero_por_extenso(int(m.group(1).replace(".", "").split(",")[0]))
+                   + " reais", texto)
+    texto = re.sub(r"(\d+)%", r"\1 por cento", texto)
+    texto = re.sub(r"\b\d[\d.]*\b",
+                   lambda m: numero_por_extenso(int(m.group(0).replace(".", "")))
+                   if m.group(0).replace(".", "").isdigit()
+                   and int(m.group(0).replace(".", "")) <= 999999 else m.group(0),
+                   texto)
+    texto = re.sub(r"https?://\S+", "", texto)
+    texto = re.sub(r"[#@]\w+", "", texto)
+    return re.sub(r"\s+", " ", texto).strip()
+
+
+# ------------------------------------------------------------------ Gemini
+def chamar_gemini(candidatos):
+    """Pede ao Gemini (grátis) pra escolher o assunto e escrever o Reel.
+    Devolve dict com titulo/narracao/legenda/pergunta/hashtags ou None."""
+    chave = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not chave:
+        log("sem GEMINI_API_KEY: modo RSS direto")
+        return None
+    lista = "\n".join(
+        f"{i + 1}. [{c['fonte']}] {c['titulo']} — {c['resumo'][:180]}"
+        for i, c in enumerate(candidatos[:12]))
+    prompt = (
+        "Você é o roteirista da página de fofocas e notícias 'Oxente Visse'.\n"
+        "Escolha UMA notícia da lista abaixo: a mais quente, mais comentada,\n"
+        "mais fresca. Não escolha publi, promoção nem sorteio.\n\n" + lista +
+        "\n\nResponda SÓ com este JSON, sem nenhum texto fora dele:\n"
+        '{"indice": <número da notícia escolhida>,\n'
+        ' "titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
+        ' "narracao": "<texto da narração, 90 a 130 palavras. Comece com o '
+        'tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva '
+        'exatamente PARA TUDO! OXENTE! e então a notícia direto, sem '
+        'repetir o tema. Escreva números por extenso.>",\n'
+        ' "legenda": "<legenda completa do post, em português, com emojis: '
+        'primeira linha o título com emojis, linha em branco, a frase '
+        'PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em '
+        '3 ou 4 parágrafos curtos (o leitor entende tudo sem sair do '
+        'post), linha em branco, a linha Fonte: com o nome do veículo, '
+        'linha em branco, uma pergunta final. NÃO escreva hashtags aqui '
+        'e NUNCA mande o leitor pro site da fonte.>",\n'
+        ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
+        ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
+        "Regras das hashtags: exatamente 5, a primeira é #OxenteVisse, "
+        "as outras 4 tiradas do assunto (nomes, lugar, tema).")
+    corpo = {"contents": [{"parts": [{"text": prompt}]}]}
+    req = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-2.0-flash:generateContent?key=" + chave,
+        data=json.dumps(corpo).encode(), method="POST",
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resp = json.loads(r.read())
+        texto = resp["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        log(f"Gemini falhou: {e}")
+        return None
+    m = re.search(r"\{.*\}", texto, re.S)
+    if not m:
+        log("Gemini não devolveu JSON")
+        return None
+    try:
+        dados = json.loads(m.group(0))
+    except Exception as e:
+        log(f"JSON do Gemini inválido: {e}")
+        return None
+    if not validar_pacote_gemini(dados):
+        log("pacote do Gemini fora do padrão da casa — usando modo RSS")
+        return None
+    return dados
+
+
+def validar_pacote_gemini(d):
+    try:
+        tags = d["hashtags"]
+        ok = (isinstance(d.get("indice"), int)
+              and d.get("titulo") and d.get("narracao") and d.get("legenda")
+              and d.get("pergunta")
+              and isinstance(tags, list) and len(tags) == 5
+              and tags[0] == "#OxenteVisse"
+              and "PARA TUDO! OXENTE!" in d["narracao"]
+              and "PARA TUDO! OXENTE!" in d["legenda"]
+              and "Fonte:" in d["legenda"]
+              and "o tema é" not in d["narracao"].lower())
+        if not ok:
+            return False
+        proibido = ["reveja no", "confira no site", "leia mais no",
+                    "saiba mais no", "veja a matéria completa"]
+        corpo = (d["legenda"] + d["narracao"]).lower()
+        return not any(p in corpo for p in proibido)
+    except Exception:
+        return False
+
+
+# ------------------------------------------------------- legenda (modo RSS)
+def hashtag_de(palavra):
+    s = unicodedata.normalize("NFKD", palavra)
+    s = s.encode("ascii", "ignore").decode()
+    s = re.sub(r"[^A-Za-z0-9]", "", s)
+    return s[:1].upper() + s[1:] if s else ""
+
+
+def montar_hashtags(titulo, fonte):
+    tags = ["#OxenteVisse"]
+    for p in re.findall(r"[A-Za-zÀ-ú]{4,}", titulo):
+        h = "#" + hashtag_de(p)
+        if h not in tags and len(h) > 4:
+            tags.append(h)
+        if len(tags) == 5:
+            break
+    extras = {"G1": ["#Brasil", "#Noticias"], "Hugo Gloss": ["#Famosos", "#Babado"],
+              "Léo Dias": ["#Famosos", "#Babado"], "UOL": ["#Brasil", "#Noticias"],
+              "Choquei": ["#Famosos", "#Babado"]}.get(fonte, ["#Babado", "#Famosos"])
+    for h in extras + ["#Sergipe", "#Cidade", "#Famosos", "#Babado"]:
+        if len(tags) == 5:
+            break
+        if h not in tags:
+            tags.append(h)
+    return tags[:5]
+
+
+def montar_legenda_local(item):
+    """Legenda no formato da casa a partir do RSS (sem Gemini)."""
+    titulo = item["titulo"].strip().upper()
+    emoji = EMOJI_PADRAO
+    for chave, e in EMOJIS_TITULO:
+        if chave in titulo.lower():
+            emoji = e
+            break
+    resumo = item.get("resumo", "") or item["titulo"]
+    resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
+    if len(resumo) < 60:
+        resumo = item["titulo"]
+    corpo = resumo[:900]
+    pergunta = "O que você achou dessa? Comenta aqui embaixo! 👇🔥"
+    legenda = (f"{emoji} {titulo} {emoji}\n\nPARA TUDO! OXENTE! 😱\n\n"
+               f"{corpo}\n\nFonte: {item['fonte']}\n\n{pergunta}\n\n"
+               + " ".join(montar_hashtags(item["titulo"], item["fonte"])))
+    return legenda
+
+
+def montar_narracao_local(item):
+    tema = item["titulo"].strip().rstrip(".!?")
+    resumo = texto_para_fala(item.get("resumo", "") or item["titulo"])
+    resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
+    narr = f"{tema}. PARA TUDO! OXENTE! {resumo}"
+    return re.sub(r"\s+", " ", narr).strip()
+
+
+def validar_legenda_final(legenda):
+    """A legenda só vai pro ar se passar em tudo."""
+    tags = re.findall(r"#\w+", legenda)
+    checks = {
+        "tem PARA TUDO! OXENTE!": "PARA TUDO! OXENTE!" in legenda,
+        "tem linha Fonte:": "\nFonte:" in legenda or legenda.startswith("Fonte:"),
+        "exatamente 5 hashtags": len(tags) == 5,
+        "primeira é #OxenteVisse": tags[:1] == ["#OxenteVisse"],
+        "sem empurrar pro site": not any(
+            p in legenda.lower() for p in
+            ["reveja no", "confira no site", "leia mais no",
+             "saiba mais no", "veja a matéria completa", "link na bio"]),
+        "sem publi": not any(p in legenda.lower() for p in BLOQUEIO),
+    }
+    ruins = [k for k, v in checks.items() if not v]
+    if ruins:
+        log("legenda REPROVADA: " + "; ".join(ruins))
+        return False
+    return True
+
+# ------------------------------------------------------------------ imagens
+def baixar_imagens(item, destino, qtd=3):
+    """Baixa as fotos da matéria. Devolve a lista de arquivos jpg."""
+    from PIL import Image
+    urls = list(dict.fromkeys(item.get("imagens", [])))
+    if len(urls) < qtd and item.get("link"):
+        pagina = baixar(item["link"], timeout=20)
+        if pagina:
+            texto = pagina.decode("utf-8", "ignore")
+            m = re.search(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"',
+                          texto, re.I)
+            if m:
+                urls.insert(0, html.unescape(m.group(1)))
+            for src in re.findall(r'<img[^>]+src="([^"]+)"', texto, re.I)[:12]:
+                u = urllib.parse.urljoin(item["link"], html.unescape(src))
+                if u not in urls and not u.lower().endswith(".svg"):
+                    urls.append(u)
+    arquivos = []
+    for u in urls:
+        if len(arquivos) >= qtd:
+            break
+        raw = baixar(u, timeout=20)
+        if not raw or len(raw) < 8000:
+            continue
+        try:
+            img = Image.open(__import__("io").BytesIO(raw)).convert("RGB")
+        except Exception:
+            continue
+        if img.width < 400 or img.height < 400:
+            continue
+        alvo = destino / f"foto{len(arquivos) + 1}.jpg"
+        img.save(alvo, "JPEG", quality=88)
+        arquivos.append(alvo)
+        log(f"foto {len(arquivos)}: {img.width}x{img.height} de {u[:70]}")
+    # Poucas fotos? Reaproveita a melhor com outro foco (o zoom muda a cena).
+    while 0 < len(arquivos) < qtd:
+        origem = arquivos[0]
+        alvo = destino / f"foto{len(arquivos) + 1}.jpg"
+        from PIL import Image as _I
+        _I.open(origem).save(alvo, "JPEG", quality=88)
+        arquivos.append(alvo)
+    return arquivos
+
+
+def imagens_amostra(destino):
+    """3 imagens de teste (gradiente laranja da casa) pro --dry-run."""
+    from PIL import Image, ImageDraw
+    cores = [(255, 140, 0), (230, 90, 20), (255, 180, 60)]
+    arquivos = []
+    for i, cor in enumerate(cores, 1):
+        img = Image.new("RGB", (1080, 1920), cor)
+        d = ImageDraw.Draw(img)
+        d.rectangle([80, 800, 1000, 1120], fill=(0, 0, 0))
+        alvo = destino / f"foto{i}.jpg"
+        img.save(alvo, "JPEG", quality=88)
+        arquivos.append(alvo)
+    return arquivos
+
+
+# ---------------------------------------------------------------------- TTS
+def gerar_narracao(texto, saida, tentar_tts=True):
+    """Narração com edge-tts (voz masculina). 3 tentativas.
+    No --dry-run sem edge-tts, usa silêncio estimado (só pra testar)."""
+    if tentar_tts:
+        txt = saida.with_suffix(".txt")
+        txt.write_text(texto, encoding="utf-8")
+        for tentativa in (1, 2, 3):
+            r = subprocess.run(
+                [sys.executable, "-m", "edge_tts", "--voice", VOZ,
+                 "--file", str(txt), "--write-media", str(saida)],
+                capture_output=True, text=True, timeout=180)
+            if r.returncode == 0 and saida.exists() and saida.stat().st_size > 1000:
+                log(f"narração pronta ({saida.stat().st_size // 1024} KB)")
+                return True
+            log(f"TTS tentativa {tentativa} falhou: {(r.stderr or '')[:200]}")
+            import time
+            time.sleep(20)
+        return False
+    # dry-run sem TTS: silêncio de ~24s (3 cenas de 8s)
+    palavras = max(len(texto.split()), 60)
+    dur = min(max(palavras / 2.6, 18), 40)
+    r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                        "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{dur:.1f}",
+                        "-c:a", "libmp3lame", "-q:a", "4", str(saida)],
+                       capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def duracao_audio(arquivo):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "format=duration", "-of", "csv=p=0", str(arquivo)],
+                       capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except Exception:
+        return 24.0
+
+
+# ------------------------------------------------------------- logo / texto
+def logo_transparente():
+    """Tira o fundo branco da logo (só o branco ligado à borda).
+    Mesmo método do make_ending.py da casa, com numpy puro."""
+    import numpy as np
+    from PIL import Image
+    out = WORK / "logo_transparent.png"
+    if out.exists():
+        return out
+    arr = np.array(Image.open(LOGO).convert("RGBA"))
+    rgb = arr[:, :, :3].astype(int)
+    branco = (rgb[:, :, 0] > 240) & (rgb[:, :, 1] > 240) & (rgb[:, :, 2] > 240)
+    masc = np.zeros_like(branco)
+    masc[0, :] = branco[0, :]
+    masc[-1, :] = branco[-1, :]
+    masc[:, 0] = branco[:, 0]
+    masc[:, -1] = branco[:, -1]
+    while True:
+        cresc = masc.copy()
+        cresc[1:, :] |= masc[:-1, :]
+        cresc[:-1, :] |= masc[1:, :]
+        cresc[:, 1:] |= masc[:, :-1]
+        cresc[:, :-1] |= masc[:, 1:]
+        cresc &= branco
+        if (cresc == masc).all():
+            break
+        masc = cresc
+    alfa = arr[:, :, 3].copy()
+    alfa[masc] = 0
+    Image.fromarray(np.dstack([arr[:, :, :3], alfa]), "RGBA").save(out)
+    return out
+
+
+def preparar_texto(texto, caminho):
+    """Quebra o texto (até 15 caracteres por linha) e devolve
+    (fontsize, y_texto, y_linha) — geometria do padrão da casa:
+    base do bloco a 500px da borda de baixo, linha branca 130px acima."""
+    import textwrap
+    linhas = textwrap.wrap(texto, width=15, break_long_words=False,
+                           break_on_hyphens=False) or ["OXENTE VISSE"]
+    caminho.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    maior = max(len(l) for l in linhas)
+    fs = 72 if maior <= 11 else 66 if maior <= 14 else 60 if maior <= 16 else 54
+    altura = int(len(linhas) * fs * 1.15) + 56
+    y_texto = 1920 - altura - 500
+    return fs, y_texto, y_texto - 130
+
+
+def dividir_roteiro(narracao, total):
+    """Divide a narração em `total` trechos, cortando nas frases."""
+    frases = [f.strip() for f in re.findall(r"[^.!?]+[.!?]*", narracao)
+              if f.strip()]
+    if not frases:
+        return [narracao] + [""] * (total - 1)
+    if len(frases) <= total:
+        return frases + [""] * (total - len(frases))
+    alvo = len(narracao) / total
+    trechos, atual = [], ""
+    for frase in frases:
+        if atual and len(atual) + 1 + len(frase) > alvo and len(trechos) < total - 1:
+            trechos.append(atual)
+            atual = frase
+        else:
+            atual = f"{atual} {frase}".strip()
+    if atual:
+        trechos.append(atual)
+    while len(trechos) < total:
+        trechos.append("")
+    return trechos[:total]
+
+
+# ------------------------------------------------------------------ render
+def renderizar(fotos, audio, titulo, narracao, saida):
+    """Monta o Reel 1080x1920. Filtros copiados do render_reel.py da casa
+    (zoompan 1,00 -> 1,07) e do build_reel_v8.sh (logo, título, final)."""
+    dur_total = duracao_audio(audio)
+    n = len(fotos)
+    dur_cena = dur_total / n
+    logo = logo_transparente()
+    trechos = dividir_roteiro(narracao, n)
+    textos = [titulo] + [(trechos[i] or titulo) for i in range(1, n)]
+
+    partes = [f"[{n + 3}:v]scale=200:200,split={n}"
+              + "".join(f"[lg{i}]" for i in range(n))]
+    for i, foto in enumerate(fotos):
+        frames = max(1, round(dur_cena * FPS))
+        tf = WORK / f"_txt_{i + 1}.txt"
+        fs, y_texto, y_linha = preparar_texto(textos[i], tf)
+        fx, fy = [(0.50, 0.38), (0.35, 0.30), (0.65, 0.45)][i % 3]
+        partes.append(
+            f"[{i}:v]"
+            "scale=2160:3840:force_original_aspect_ratio=increase,"
+            f"crop=2160:3840:x='(in_w-2160)*{fx:.3f}':y='(in_h-3840)*{fy:.3f}',"
+            f"zoompan=z='1+{ZOOM_FIM}*on/{frames}'"
+            ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            f":d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
+            f"[b{i}];"
+            f"[b{i}][lg{i}]overlay=x=W-w-40:y=40:shortest=1,"
+            # ATENÇÃO: no drawbox o `w` é a largura da CAIXA (560), não do
+            # vídeo — x=(w-560)/2 daria 0 (linha colada na esquerda, como
+            # estava no v8). O certo é `iw` (largura do quadro): 260..819.
+            f"drawbox=x=(iw-560)/2:y={y_linha}:w=560:h=6:color=white:t=fill,"
+            f"drawtext=fontfile={FONT}:textfile={tf}"
+            f":fontsize={fs}:fontcolor=white:borderw=3:bordercolor=black"
+            f":box=1:boxcolor=black@0.55:boxborderw=28"
+            f":x=(w-text_w)/2:y={y_texto}"
+            f"[v{i}]")
+    partes.append(
+        f"[{n + 1}:v]scale=1080:1920:"
+        "force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
+        f"fps={FPS},format=yuv420p[vf]")
+    videos = "".join(f"[v{i}]" for i in range(n))
+    partes.append(f"{videos}concat=n={n}:v=1:a=0[vimg]")
+    partes.append(f"[{n}:a]aresample=48000,asetpts=N/SR/TB[a0]")
+    partes.append(f"[{n + 2}:a]aresample=48000,asetpts=N/SR/TB[a1]")
+    partes.append("[vimg][a0][vf][a1]concat=n=2:v=1:a=1[v][a]")
+    filtro = ";".join(partes)
+
+    cmd = ["ffmpeg", "-y"]
+    for foto in fotos:
+        cmd += ["-i", str(foto)]
+    cmd += ["-i", str(audio)]
+    cmd += ["-loop", "1", "-t", "4", "-i", str(FINAL)]
+    cmd += ["-f", "lavfi", "-t", "4",
+            "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
+    cmd += ["-loop", "1", "-t", f"{dur_total:.3f}", "-i", str(logo)]
+    cmd += ["-filter_complex", filtro, "-map", "[v]", "-map", "[a]",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
+            str(saida)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if r.returncode != 0:
+        log("ffmpeg falhou:\n" + (r.stderr or "")[-1500:])
+        return False
+    log(f"vídeo pronto: {saida} ({dur_total + 4:.1f}s)")
+    return True
+
+
+# --------------------------------------------------------------- Telegram
+def _telegram_json(metodo, payload):
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/{metodo}",
+        data=json.dumps(payload).encode(), method="POST",
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.loads(r.read()).get("ok", False)
+    except Exception as e:
+        log(f"Telegram {metodo} falhou: {e}")
+        return False
+
+
+def enviar_telegram(video, legenda):
+    """1º o vídeo SOZINHO, 2º a legenda SOZINHA. Nunca juntos."""
+    import io
+    import mimetypes
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat:
+        log("sem TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — não enviado")
+        return False
+    limite = "---------------------------" + hashlib.md5(
+        os.urandom(16)).hexdigest()
+    corpo = io.BytesIO()
+    for nome, valor in [("chat_id", chat), ("supports_streaming", "true")]:
+        corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                    f'name="{nome}"\r\n\r\n{valor}\r\n'.encode())
+    dados = video.read_bytes()
+    corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                f'name="video"; filename="reel.mp4"\r\n'
+                f"Content-Type: video/mp4\r\n\r\n".encode())
+    corpo.write(dados)
+    corpo.write(f"\r\n--{limite}--\r\n".encode())
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendVideo",
+        data=corpo.getvalue(), method="POST",
+        headers={"Content-Type": f"multipart/form-data; boundary={limite}"})
+    try:
+        with urllib.request.urlopen(req, timeout=300) as r:
+            ok_video = json.loads(r.read()).get("ok", False)
+    except Exception as e:
+        log(f"Telegram sendVideo falhou: {e}")
+        return False
+    if not ok_video:
+        log("Telegram recusou o vídeo")
+        return False
+    log("vídeo entregue no Telegram")
+    if _telegram_json("sendMessage", {"chat_id": chat, "text": legenda}):
+        log("legenda entregue no Telegram")
+        return True
+    log("vídeo foi, mas a legenda falhou — reenvie a legenda do artefato")
+    return False
+
+
+# -------------------------------------------------------------------- main
+AMOSTRA = {
+    "titulo": "Cantora anuncia show surpresa em Aracaju",
+    "link": "https://exemplo.invalid/amostra",
+    "resumo": ("A cantora anunciou um show surpresa em Aracaju para o "
+               "próximo fim de semana. Os ingressos começam a ser vendidos "
+               "nesta sexta-feira e a expectativa é de casa cheia na "
+               "Orla de Atalaia. Fãs de todo o Sergipe já comentam a "
+               "novidade nas redes sociais."),
+    "fonte": "G1", "imagens": [],
+}
+
+
+def main():
+    seco = "--dry-run" in sys.argv
+    WORK.mkdir(parents=True, exist_ok=True)
+    if not LOGO.exists() or not FINAL.exists():
+        log("ERRO: faltam assets/logo.png ou assets/encerramento.png")
+        return 4
+
+    eventos = carregar_posted()
+    if seco:
+        log("DRY-RUN: assunto de AMOSTRA, sem rede e sem chaves")
+        item = dict(AMOSTRA)
+        titulo = item["titulo"].upper()
+        narracao = texto_para_fala(montar_narracao_local(item))
+        legenda = montar_legenda_local(item)
+        fotos = imagens_amostra(WORK)
+        chave = "amostra:teste"
+    else:
+        candidatos = [c for c in coletar_candidatos()
+                      if not eh_propaganda(c)]
+        log(f"{len(candidatos)} candidatos após o filtro de publi")
+        frescos = []
+        for c in candidatos:
+            c["chave"] = chave_evento(c["titulo"], c["fonte"])
+            if not ja_postado(c["chave"], eventos):
+                frescos.append(c)
+        if not frescos:
+            log("nenhum assunto fresco e novo — nada pra produzir agora")
+            return 3
+        log(f"{len(frescos)} assuntos novos")
+        pacote = chamar_gemini(frescos)
+        if pacote:
+            idx = pacote["indice"] - 1
+            item = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]
+            titulo = pacote["titulo"].strip().upper()
+            narracao = texto_para_fala(pacote["narracao"])
+            legenda = (pacote["legenda"].strip() + "\n\n"
+                       + pacote["pergunta"].strip()
+                       + "\n\n" + " ".join(pacote["hashtags"]))
+            chave = item["chave"]
+        else:
+            item = frescos[0]
+            titulo = item["titulo"].strip().upper()
+            narracao = texto_para_fala(montar_narracao_local(item))
+            legenda = montar_legenda_local(item)
+            chave = item["chave"]
+        fotos = baixar_imagens(item, WORK)
+        if len(fotos) < 2:
+            log("ERRO: não consegui baixar fotos da matéria")
+            return 4
+
+    if not validar_legenda_final(legenda):
+        log("ERRO: legenda fora do padrão da casa — execução parada")
+        return 4
+    (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
+    log("legenda pronta:\n" + legenda)
+
+    audio = WORK / "narracao.mp3"
+    if not gerar_narracao(narracao, audio, tentar_tts=not seco):
+        log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
+        return 4
+
+    video = WORK / "video.mp4"
+    if not renderizar(fotos, audio, titulo, narracao, video):
+        log("ERRO: render falhou")
+        return 4
+
+    if seco:
+        log("DRY-RUN OK: vídeo + legenda gerados, nada enviado. "
+            f"Veja {video} e {WORK / 'legenda.txt'}")
+        return 0
+
+    if not enviar_telegram(video, legenda):
+        log("Telegram falhou — vídeo e legenda estão no artefato da execução")
+        return 5
+
+    # Só grava o evento DEPOIS da entrega (escrita atômica).
+    eventos.append({"chave": chave, "titulo": titulo, "fonte": item["fonte"],
+                    "link": item.get("link", ""),
+                    "data": datetime.now(timezone.utc).isoformat()})
+    tmp = POSTED.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"eventos": eventos}, ensure_ascii=False,
+                              indent=2), encoding="utf-8")
+    tmp.replace(POSTED)
+    log(f"evento gravado no posted.json: {chave}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
