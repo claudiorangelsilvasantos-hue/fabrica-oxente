@@ -142,7 +142,45 @@ def descobrir_feed(capa):
 def limpar_html(s):
     s = re.sub(r"<[^>]+>", " ", s or "")
     s = html.unescape(s)
-    return re.sub(r"\s+", " ", s).strip()
+    return remover_creditos(re.sub(r"\s+", " ", s).strip())
+
+
+def remover_creditos(texto):
+    """Tira o crédito de foto/agência do MEIO do texto — ele vazava do
+    resumo do feed pra narração, pras frases de cena e pro corpo da
+    legenda (ex.: 'Ascom Arthur Henrique/Divulgação' no meio do corpo,
+    no Reel de Roraima). Crédito na casa é um só: a linha 'Fonte:' da
+    legenda. Preserva as quebras de linha (a legenda é montada com
+    parágrafos); só limpa dentro do texto corrido."""
+    if not texto:
+        return ""
+    t = str(texto)
+    # (Foto: ...), (Crédito: ...), (Imagem: ...), (Reprodução...)
+    t = re.sub(r"\(\s*(foto|cr[ée]dito|imagem|reprodu[çc][ãa]o)[^)]*\)",
+               " ", t, flags=re.I)
+    # Foto: Nome / Crédito: Nome ... (até o fim da frase)
+    t = re.sub(r"\b(foto|cr[ée]ditos?|imagem)\s*:\s*[^.;\n]+", " ", t,
+               flags=re.I)
+    # Nome da assessoria/agência terminado em /Divulgação — até 3
+    # palavras pra trás, sem atravessar pontuação de fim de frase
+    t = re.sub(r"(?:\b[\wÀ-ÿ'’-]+\s+){0,3}[\wÀ-ÿ'’-]+/divulga[çc][ãa]o\b",
+               " ", t, flags=re.I)
+    t = re.sub(r"\s*[/—–-]\s*divulga[çc][ãa]o\b", " ", t, flags=re.I)
+    t = re.sub(r" +([.,!?])", r"\1", t)          # espaço órfão antes do ponto
+    return re.sub(r"[^\S\n]+", " ", t).strip()
+
+
+def cortar_na_frase(texto, limite):
+    """Corta o texto na ÚLTIMA fronteira de frase (., !, ?, …) dentro
+    do limite. Regra da casa: frase cortada no meio não vai pra voz,
+    pra tela nem pro corpo da legenda. Sem frase completa aproveitável
+    no trecho, devolve '' — e o candidato é pulado."""
+    t = (texto or "").strip()
+    pedaco = t[:limite]
+    cortes = list(re.finditer(r"[.!?…]+(?=\s|$)", pedaco))
+    if not cortes:
+        return ""
+    return pedaco[:cortes[-1].end()].strip()
 
 
 def ler_feed(url):
@@ -352,6 +390,16 @@ _GEMINI_ESGOTADO = False
 GROQ_MODELO_GERACAO = "llama-3.3-70b-versatile"
 GROQ_MODELO_LEVE = "llama-3.1-8b-instant"
 
+# Cadeia de modelos do Gemini — a MESMA dos pacotes irmãos (servidor/
+# Termux), mesmos nomes e mesma ordem: se um modelo não existe pra
+# esta chave (HTTP 404 — foi o que derrubou a chamada na execução nº 1:
+# só havia o gemini-2.0-flash, ele respondeu 404 e a produção caiu no
+# modo RSS com texto cru do feed), tenta o próximo da cadeia. Cota
+# esgotada (429) continua indo pro Groq, como já era.
+MODELOS_GEMINI = ["gemini-3.5-flash-lite", "gemini-3.5-flash",
+                  "gemini-2.0-flash", "gemini-2.5-flash"]
+GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models/"
+
 
 def _prompt_reel(candidatos):
     """O MESMO prompt pros dois provedores — o contrato não muda."""
@@ -423,8 +471,10 @@ def _interpretar_pacote(texto, origem):
 
 def chamar_gemini(candidatos):
     """Pede à IA pra escolher o assunto e escrever o Reel.
-    Gemini primeiro; se a cota diária dele esgotar, troca sozinho pro
-    Groq (plano B) e continua produzindo nesta mesma execução.
+    Percorre a CADEIA de modelos (MODELOS_GEMINI): 404 ou outra falha
+    de um modelo tenta o próximo; se a cota diária esgotar, troca
+    sozinho pro Groq (plano B) e continua produzindo nesta mesma
+    execução. Só devolve None (modo RSS) se a cadeia inteira falhar.
     Devolve dict com titulo/narracao/legenda/pergunta/hashtags ou None."""
     global _GEMINI_ESGOTADO
     chave = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -434,24 +484,27 @@ def chamar_gemini(candidatos):
     if _GEMINI_ESGOTADO:
         return chamar_groq(candidatos)
     corpo = {"contents": [{"parts": [{"text": _prompt_reel(candidatos)}]}]}
-    req = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        "gemini-2.0-flash:generateContent?key=" + chave,
-        data=json.dumps(corpo).encode(), method="POST",
-        headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            resp = json.loads(r.read())
-        texto = resp["candidates"][0]["content"]["parts"][0]["text"]
-    except Exception as e:
-        if _erro_de_cota(e):
-            _GEMINI_ESGOTADO = True
-            log("cota diária do Gemini esgotada — trocando pro Groq "
-                "(plano B) pelo resto desta execução")
-            return chamar_groq(candidatos)
-        log(f"Gemini falhou: {e}")
-        return None
-    return _interpretar_pacote(texto, "Gemini")
+    for modelo in MODELOS_GEMINI:
+        req = urllib.request.Request(
+            GEMINI_URL_BASE + modelo + ":generateContent",
+            data=json.dumps(corpo).encode(), method="POST",
+            headers={"Content-Type": "application/json",
+                     "x-goog-api-key": chave})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                resp = json.loads(r.read())
+            texto = resp["candidates"][0]["content"]["parts"][0]["text"]
+        except Exception as e:
+            if _erro_de_cota(e):
+                _GEMINI_ESGOTADO = True
+                log("cota diária do Gemini esgotada — trocando pro Groq "
+                    "(plano B) pelo resto desta execução")
+                return chamar_groq(candidatos)
+            log(f"Gemini/{modelo} falhou: {e} — tentando o próximo modelo")
+            continue
+        return _interpretar_pacote(texto, "Gemini")
+    log("Gemini falhou em todos os modelos da cadeia — modo RSS")
+    return None
 
 
 def chamar_groq(candidatos):
@@ -534,18 +587,21 @@ def montar_hashtags(titulo, fonte):
 
 
 def montar_legenda_local(item):
-    """Legenda no formato da casa a partir do RSS (sem Gemini)."""
+    """Legenda no formato da casa a partir do RSS (sem Gemini).
+    O corpo é o resumo cortado NA FRONTEIRA DA FRASE (nada de corte
+    seco no meio). Devolve None se não houver frase completa
+    aproveitável — aí o candidato é pulado, não remendado."""
     titulo = item["titulo"].strip().upper()
     emoji = EMOJI_PADRAO
     for chave, e in EMOJIS_TITULO:
         if chave in titulo.lower():
             emoji = e
             break
-    resumo = item.get("resumo", "") or item["titulo"]
+    resumo = item.get("resumo", "") or ""
     resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
-    if len(resumo) < 60:
-        resumo = item["titulo"]
-    corpo = resumo[:900]
+    corpo = cortar_na_frase(resumo, 900)
+    if len(corpo) < 60:
+        return None
     pergunta = "O que você achou dessa? Comenta aqui embaixo! 👇🔥"
     legenda = (f"{emoji} {titulo} {emoji}\n\nPARA TUDO! OXENTE! 😱\n\n"
                f"{corpo}\n\nFonte: {item['fonte']}\n\n{pergunta}\n\n"
@@ -554,9 +610,15 @@ def montar_legenda_local(item):
 
 
 def montar_narracao_local(item):
+    """Narração a partir do RSS, só com frases COMPLETAS do resumo
+    (o resto cortado do feed é descartado). Devolve '' se não houver
+    frase completa aproveitável — o candidato é pulado."""
     tema = item["titulo"].strip().rstrip(".!?")
-    resumo = texto_para_fala(item.get("resumo", "") or item["titulo"])
+    resumo = item.get("resumo", "") or ""
     resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
+    resumo = cortar_na_frase(texto_para_fala(resumo), 700)
+    if len(resumo) < 40:
+        return ""
     narr = f"{tema}. PARA TUDO! OXENTE! {resumo}"
     return re.sub(r"\s+", " ", narr).strip()
 
@@ -609,10 +671,16 @@ def baixar_imagens(item, destino, qtd=3):
             img = Image.open(__import__("io").BytesIO(raw)).convert("RGB")
         except Exception:
             continue
-        if img.width < 400 or img.height < 400:
+        # Portão de qualidade da foto-fonte: os Reels de referência
+        # usam a foto original grande da matéria. Miniatura ampliada
+        # (a fábrica aceitava 400x400!) é o que deixava o vídeo
+        # borrado/pixelado, por melhor que fosse o encode — os
+        # parâmetros de encode já são os mesmos da referência.
+        if max(img.size) < 1000 or min(img.size) < 560:
+            log(f"foto pequena demais ({img.width}x{img.height}) — pulada")
             continue
         alvo = destino / f"foto{len(arquivos) + 1}.jpg"
-        img.save(alvo, "JPEG", quality=88)
+        img.save(alvo, "JPEG", quality=92)
         arquivos.append(alvo)
         log(f"foto {len(arquivos)}: {img.width}x{img.height} de {u[:70]}")
     # Poucas fotos? Reaproveita a melhor com outro foco (o zoom muda a cena).
@@ -620,7 +688,7 @@ def baixar_imagens(item, destino, qtd=3):
         origem = arquivos[0]
         alvo = destino / f"foto{len(arquivos) + 1}.jpg"
         from PIL import Image as _I
-        _I.open(origem).save(alvo, "JPEG", quality=88)
+        _I.open(origem).save(alvo, "JPEG", quality=92)
         arquivos.append(alvo)
     return arquivos
 
@@ -712,11 +780,51 @@ def logo_transparente():
     return out
 
 
+# Símbolos além de letras Latin-1, dígitos e pontuação ASCII que a
+# DejaVu Sans (2.37, a do runner) desenha sem virar caixinha — conferidos
+# um a um no cmap da fonte. É o que o padrão da casa usa em título/frase.
+_SIMBOLOS_TELA = set("–—‘’‚“”„«»‹›…•·°ªº§©®™€£¥¢+×÷=<>≤≥±†‡‰′″")
+
+
+def limpar_texto_tela(texto):
+    """Normaliza QUALQUER texto que vai pra tela (título e frases de cena)
+    pro conjunto que a DejaVu Sans desenha sem virar caixinha (□):
+
+    - todo whitespace Unicode vira espaço comum — NBSP, espaço fino,
+      U+2028 e o NEL (U+0085), que a IA às vezes usa como quebra de frase:
+      foi ele, colado no fim de cada frase do título e ignorado pelo
+      textwrap (que só conhece whitespace ASCII), que virou □ no fim de
+      quase toda linha do Reel de Roraima (a fonte não tem U+0085);
+    - caracteres de controle e de formato (Cc/Cf: ZWSP, BOM, word joiner,
+      soft hyphen...) são REMOVIDOS;
+    - letras Latin-1/Latin Extended, dígitos, acentos combinantes e a
+      pontuação comum ficam; o que estiver fora da lista segura
+      (ex.: emoji, que a DejaVu não desenha) é removido — na dúvida,
+      sai o caractere, nunca entra a caixinha.
+    A legenda do Telegram NÃO passa por aqui (lá o emoji é bem-vindo);
+    isto é só pro texto desenhado no vídeo."""
+    if not texto:
+        return ""
+    limpo = []
+    for ch in unicodedata.normalize("NFC", str(texto)):
+        codigo = ord(ch)
+        if ch.isspace():
+            limpo.append(" ")
+        elif unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn"):
+            continue  # controle/formato: fora, sem deixar rastro
+        elif codigo < 0x250 or 0x300 <= codigo <= 0x36F \
+                or ch in _SIMBOLOS_TELA:
+            limpo.append(ch)
+        # fora da lista segura: remove (na fonte viraria □)
+    return re.sub(r" +", " ", "".join(limpo)).strip()
+
+
 def preparar_texto(texto, caminho):
     """Quebra o texto (até 15 caracteres por linha) e devolve
     (fontsize, y_texto, y_linha) — geometria do padrão da casa:
     base do bloco a 500px da borda de baixo, linha branca 130px acima."""
     import textwrap
+    texto = limpar_texto_tela(texto)
     linhas = textwrap.wrap(texto, width=15, break_long_words=False,
                            break_on_hyphens=False) or ["OXENTE VISSE"]
     caminho.write_text("\n".join(linhas) + "\n", encoding="utf-8")
@@ -729,8 +837,12 @@ def preparar_texto(texto, caminho):
 
 def dividir_roteiro(narracao, total):
     """Divide a narração em `total` trechos, cortando nas frases."""
-    frases = [f.strip() for f in re.findall(r"[^.!?]+[.!?]*", narracao)
+    frases = [f.strip() for f in re.findall(r"[^.!?…]+[.!?…]*", narracao)
               if f.strip()]
+    # Regra da frase completa: um resto final sem pontuação de fim de
+    # frase é frase cortada no meio — descarta, não vira frase de cena.
+    if frases and not re.search(r"[.!?…]$", frases[-1]):
+        frases = frases[:-1]
     if not frases:
         return [narracao] + [""] * (total - 1)
     if len(frases) <= total:
@@ -751,6 +863,19 @@ def dividir_roteiro(narracao, total):
 
 
 # ------------------------------------------------------------------ render
+def _corte_largura_cover(largura, altura):
+    """Fração da LARGURA que o cover (preencher 1080x1920 cortando)
+    perderia de uma foto largura x altura. Foto em pé ou no formato
+    do vídeo não perde nada de largura (o corte é na altura)."""
+    if not largura or not altura:
+        return 0.0
+    aspecto = largura / altura
+    alvo = 1080 / 1920
+    if aspecto <= alvo:
+        return 0.0
+    return 1 - alvo / aspecto
+
+
 def renderizar(fotos, audio, titulo, narracao, saida):
     """Monta o Reel 1080x1920. Filtros copiados do render_reel.py da casa
     (zoompan 1,00 -> 1,07) e do build_reel_v8.sh (logo, título, final)."""
@@ -768,19 +893,50 @@ def renderizar(fotos, audio, titulo, narracao, saida):
         tf = WORK / f"_txt_{i + 1}.txt"
         fs, y_texto, y_linha = preparar_texto(textos[i], tf)
         fx, fy = [(0.50, 0.38), (0.35, 0.30), (0.65, 0.45)][i % 3]
+        try:
+            from PIL import Image as _Img
+            with _Img.open(foto) as _im:
+                _fw, _fh = _im.size
+        except Exception:
+            _fw = _fh = 0
+        if _corte_largura_cover(_fw, _fh) > 0.35:
+            # Foto larga demais pro cover: cortaria mais de ~35% da
+            # largura e comeria os rostos das pontas (regra da casa:
+            # rosto sempre inteiro, com margem). Vai de ENCAIXE: a foto
+            # inteira, 100% visível e parada, sobre o fundo desfocado
+            # dela mesma ampliada — o zoom lento continua, no fundo.
+            base = (
+                f"[{i}:v]split=2[fgb{i}][fgg{i}];"
+                f"[fgg{i}]scale=2160:3840:"
+                "force_original_aspect_ratio=increase,crop=2160:3840,"
+                "gblur=sigma=50,"
+                f"zoompan=z='1+{ZOOM_FIM}*on/{frames}'"
+                ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s=1080x1920:fps={FPS},setsar=1,"
+                f"format=yuv420p[bg{i}];"
+                f"[fgb{i}]scale=1080:1920:"
+                "force_original_aspect_ratio=decrease,setsar=1,"
+                f"format=rgba[fgi{i}];"
+                f"[bg{i}][fgi{i}]overlay=(W-w)/2:(H-h)/2,"
+                f"format=yuv420p[b{i}]")
+        else:
+            base = (
+                f"[{i}:v]"
+                "scale=2160:3840:force_original_aspect_ratio=increase,"
+                f"crop=2160:3840:x='(in_w-2160)*{fx:.3f}':y='(in_h-3840)*{fy:.3f}',"
+                f"zoompan=z='1+{ZOOM_FIM}*on/{frames}'"
+                ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                f":d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
+                f"[b{i}]")
         partes.append(
-            f"[{i}:v]"
-            "scale=2160:3840:force_original_aspect_ratio=increase,"
-            f"crop=2160:3840:x='(in_w-2160)*{fx:.3f}':y='(in_h-3840)*{fy:.3f}',"
-            f"zoompan=z='1+{ZOOM_FIM}*on/{frames}'"
-            ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-            f":d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
-            f"[b{i}];"
+            base + ";"
             f"[b{i}][lg{i}]overlay=x=W-w-40:y=40:shortest=1,"
-            # ATENÇÃO: no drawbox o `w` é a largura da CAIXA (560), não do
-            # vídeo — x=(w-560)/2 daria 0 (linha colada na esquerda, como
-            # estava no v8). O certo é `iw` (largura do quadro): 260..819.
-            f"drawbox=x=(iw-560)/2:y={y_linha}:w=560:h=6:color=white:t=fill,"
+            # Linha branca: x=0 (560px a partir da borda esquerda) —
+            # é o padrão do render_reel.py, o renderizador de
+            # referência dos Reels feitos aqui (conferido no vídeo
+            # pronto dele). NÃO "corrigir" pra centrada sem falar
+            # com o dono: a igualdade com a referência é o combinado.
+            f"drawbox=x=0:y={y_linha}:w=560:h=6:color=white:t=fill,"
             f"drawtext=fontfile={FONT}:textfile={tf}"
             f":fontsize={fs}:fontcolor=white:borderw=3:bordercolor=black"
             f":box=1:boxcolor=black@0.55:boxborderw=28"
@@ -901,6 +1057,9 @@ def main():
         titulo = item["titulo"].upper()
         narracao = texto_para_fala(montar_narracao_local(item))
         legenda = montar_legenda_local(item)
+        if not narracao or not legenda:
+            log("ERRO: a AMOSTRA não rendeu narração/legenda completas")
+            return 4
         fotos = imagens_amostra(WORK)
         chave = "amostra:teste"
     else:
@@ -921,17 +1080,29 @@ def main():
             idx = pacote["indice"] - 1
             item = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]
             titulo = pacote["titulo"].strip().upper()
-            narracao = texto_para_fala(pacote["narracao"])
-            legenda = (pacote["legenda"].strip() + "\n\n"
+            narracao = texto_para_fala(remover_creditos(pacote["narracao"]))
+            legenda = (remover_creditos(pacote["legenda"]).strip() + "\n\n"
                        + pacote["pergunta"].strip()
                        + "\n\n" + " ".join(pacote["hashtags"]))
             chave = item["chave"]
         else:
-            item = frescos[0]
-            titulo = item["titulo"].strip().upper()
-            narracao = texto_para_fala(montar_narracao_local(item))
-            legenda = montar_legenda_local(item)
-            chave = item["chave"]
+            # Modo RSS: usa o primeiro candidato cujo resumo rende
+            # narração e legenda com frases COMPLETAS; candidato com
+            # texto quebrado é pulado, nunca remendado.
+            item = None
+            for cand in frescos:
+                leg = montar_legenda_local(cand)
+                nar = montar_narracao_local(cand)
+                if leg and nar:
+                    item, legenda = cand, leg
+                    titulo = cand["titulo"].strip().upper()
+                    narracao = texto_para_fala(nar)
+                    chave = cand["chave"]
+                    break
+            if item is None:
+                log("modo RSS: nenhum candidato com frase completa "
+                    "aproveitável — nada pra produzir agora")
+                return 3
         fotos = baixar_imagens(item, WORK)
         if len(fotos) < 2:
             log("ERRO: não consegui baixar fotos da matéria")
