@@ -104,29 +104,34 @@
         "2130856479133507785"
       ],
       "marca": "2130856479133507785",
-      "inicializado": true
+      "inicializado": true,
+      "falhas": 1
     },
     "choquei": {
       "vistos": [],
       "marca": null,
-      "inicializado": false
+      "inicializado": false,
+      "falhas": 1
     },
     "bbb": {
       "vistos": [],
       "marca": null,
-      "inicializado": false
+      "inicializado": false,
+      "falhas": 1
     },
     "realitysocial": {
       "vistos": [],
       "marca": null,
-      "inicializado": false
+      "inicializado": false,
+      "falhas": 1
     },
     "hugogloss": {
       "vistos": [],
       "marca": null,
-      "inicializado": false
+      "inicializado": false,
+      "falhas": 1
     }
   },
-  "falhas": 5,
+  "falhas": 6,
   "cega": true
 }
