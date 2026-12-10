@@ -9,6 +9,9 @@ O que ele faz, em ordem:
   1. Lê os feeds RSS dos portais (G1, Hugo Gloss, Léo Dias, UOL, Choquei)
      e junta as notícias mais frescas.
   2. Pula tudo que já foi entregue (anti-duplicata por EVENTO, via posted.json).
+     REGRA DURA (2026-12-10): foto SÓ da própria matéria — candidato
+     sem foto real utilizável é pulado ("sem foto real — pulado, IA
+     proibida"); gerar imagem por IA é proibido em qualquer caminho.
   3. Se tiver GEMINI_API_KEY, o Gemini escolhe o assunto mais quente e
      escreve título, narração e legenda. Se a cota diária do Gemini
      esgotar e tiver GROQ_API_KEY, quem escreve é o Groq (plano B
@@ -717,6 +720,30 @@ def baixar_imagens(item, destino, qtd=3):
     return arquivos
 
 
+def _fotos_distintas(arquivos):
+    """Os arquivos de foto DISTINTOS da lista (baixar_imagens
+    completa a lista repetindo a foto 1; repetida não conta como
+    foto nova em regra nenhuma da casa)."""
+    distintas, vistos = [], set()
+    for f in arquivos:
+        try:
+            h = hashlib.md5(Path(f).read_bytes()).hexdigest()
+        except Exception:
+            continue
+        if h not in vistos:
+            vistos.add(h)
+            distintas.append(f)
+    return distintas
+
+
+def contar_fotos_reais(arquivos):
+    """Quantas fotos reais distintas a lista tem. É a medida da
+    REGRA DURA de 2026-12-10: foto SÓ da própria matéria — com
+    zero foto real utilizável, o candidato é pulado; inventar
+    imagem com IA é proibido em qualquer caminho deste arquivo."""
+    return len(_fotos_distintas(arquivos))
+
+
 def imagens_amostra(destino):
     """3 imagens de teste (gradiente laranja da casa) pro --dry-run."""
     from PIL import Image, ImageDraw
@@ -1168,15 +1195,9 @@ def gerar_capa(titulo, fotos, saida):
     produção nunca trava por causa dela."""
     try:
         from PIL import Image, ImageDraw, ImageFont
-        distintas, vistos = [], set()
-        for f in fotos:
-            try:
-                h = hashlib.md5(Path(f).read_bytes()).hexdigest()
-            except Exception:
-                continue
-            if h not in vistos:
-                vistos.add(h)
-                distintas.append(f)
+        # Só foto REAL da própria matéria (a mesma regra dura das
+        # cenas): repetida não conta, e sem 2 distintas não há capa.
+        distintas = _fotos_distintas(fotos)
         if len(distintas) < 2:
             log("capa nova pulada: menos de 2 fotos distintas "
                 "utilizáveis")
@@ -1594,38 +1615,71 @@ def main():
             log("nenhum assunto fresco e novo — nada pra produzir agora")
             return 3
         log(f"{len(frescos)} assuntos novos")
+        # REGRA DURA (Rangel, 2026-12-10): foto SÓ da própria
+        # matéria. Candidato sem foto real utilizável é PULADO —
+        # inventar imagem com IA é proibido em qualquer caminho,
+        # e nenhum candidato é "ilustrado" com imagem genérica.
+        sem_foto = set()
+
+        def fotos_do_candidato(cand):
+            """Baixa as fotos do candidato já aplicando a regra
+            dura: sem nenhuma foto real distinta, devolve None e
+            o candidato é pulado (com log), nunca ilustrado."""
+            if cand["chave"] in sem_foto:
+                return None
+            baixadas = baixar_imagens(cand, WORK)
+            if contar_fotos_reais(baixadas) < 1:
+                sem_foto.add(cand["chave"])
+                log("sem foto real — pulado, IA proibida: "
+                    + cand["titulo"][:70])
+                return None
+            return baixadas
+
+        item, fotos = None, None
         pacote = chamar_gemini(frescos, tema or None)
         if pacote:
             idx = pacote["indice"] - 1
-            item = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]
-            titulo = pacote["titulo"].strip().upper()
-            narracao = texto_para_fala(remover_creditos(pacote["narracao"]))
-            legenda = (remover_creditos(pacote["legenda"]).strip() + "\n\n"
-                       + pacote["pergunta"].strip()
-                       + "\n\n" + " ".join(pacote["hashtags"]))
-            chave = item["chave"]
-        else:
-            # Modo RSS: usa o primeiro candidato cujo resumo rende
-            # narração e legenda com frases COMPLETAS; candidato com
-            # texto quebrado é pulado, nunca remendado.
-            item = None
+            cand = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]
+            fotos = fotos_do_candidato(cand)
+            if fotos is not None:
+                item = cand
+                titulo = pacote["titulo"].strip().upper()
+                narracao = texto_para_fala(
+                    remover_creditos(pacote["narracao"]))
+                legenda = (remover_creditos(pacote["legenda"]).strip()
+                           + "\n\n" + pacote["pergunta"].strip()
+                           + "\n\n" + " ".join(pacote["hashtags"]))
+                chave = item["chave"]
+            else:
+                log("a escolha da IA ficou sem foto real — "
+                    "tentando os demais candidatos")
+        if item is None:
+            # Modo RSS (e recuo quando a escolha da IA não tem
+            # foto): usa o primeiro candidato cujo resumo rende
+            # narração e legenda com frases COMPLETAS e que tenha
+            # foto real. Candidato com texto quebrado ou sem foto
+            # é pulado — nunca remendado, nunca ilustrado por IA.
             for cand in frescos:
                 leg = montar_legenda_local(cand)
                 nar = montar_narracao_local(cand)
-                if leg and nar:
-                    item, legenda = cand, leg
-                    titulo = cand["titulo"].strip().upper()
-                    narracao = texto_para_fala(nar)
-                    chave = cand["chave"]
-                    break
+                if not (leg and nar):
+                    continue
+                fotos = fotos_do_candidato(cand)
+                if fotos is None:
+                    continue
+                item, legenda = cand, leg
+                titulo = cand["titulo"].strip().upper()
+                narracao = texto_para_fala(nar)
+                chave = cand["chave"]
+                break
             if item is None:
-                log("modo RSS: nenhum candidato com frase completa "
-                    "aproveitável — nada pra produzir agora")
+                if tema:
+                    log(f"BUSCAR: tema '{tema}' sem candidato com "
+                        "frase completa E foto real — nada produzido")
+                    return 6
+                log("nenhum candidato com frase completa e foto "
+                    "real — nada pra produzir agora")
                 return 3
-        fotos = baixar_imagens(item, WORK)
-        if len(fotos) < 2:
-            log("ERRO: não consegui baixar fotos da matéria")
-            return 4
         # Vídeo da própria matéria? As cenas usam cortes mudos dele.
         # Sem vídeo (ou com qualquer problema no download), ficam
         # as fotos como sempre — nunca trava a produção.
