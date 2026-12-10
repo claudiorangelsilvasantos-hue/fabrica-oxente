@@ -84,10 +84,15 @@ Telegram já usa; estes modos rodam UMA vez e saem):
 CEGUEIRA: se TODAS as páginas falharem em TODAS as rotas, a
 falha conta; 5 checagens cegas seguidas = UM aviso no
 Telegram por episódio, e outro quando a leitura voltar.
+Durante o episódio de cegueira, o intervalo entre
+checagens espaça pra 6–9 min sorteados (martelar a rota
+limitada do X — o 429 — só prolonga o bloqueio) e volta
+aos 3 min na primeira checagem que ler alguma página.
 """
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -134,6 +139,11 @@ TERMOS_BBB = [
 # ---------------------------------------------------------------
 
 INTERVALO_S = 180  # a palavra do Rangel: checagem a cada 3 min
+# Cega (nenhuma página respondeu — o 429 do X), a vigia
+# espaça a próxima checagem pra 6–9 min sorteados, até a
+# leitura voltar (ver espera_ate_proxima).
+ESPERA_CEGA_MIN_S = 360
+ESPERA_CEGA_MAX_S = 540
 DURACAO_S = int(os.environ.get("VIGIA_DURACAO_S", "3300"))
 FALHAS_PRA_CEGUEIRA = 5
 MAX_VISTOS = 500           # ids lembrados por conta
@@ -407,21 +417,48 @@ def _git(*args):
 
 
 def git_publicar(mensagem):
-    """Grava estado/fila/posted no repo (commit + pull
-    --rebase + push, com uma segunda tentativa — a fábrica
-    publica no mesmo repo). Sem mudança, sem commit."""
+    """Grava estado/fila/posted no repo: commit + push com
+    pull --rebase antes de CADA tentativa — 3 tentativas,
+    ~5s entre elas. A fábrica publica no mesmo repo e o
+    comando manual da BBB24H agora roda em paralelo com o
+    loop, então um push pode perder a corrida
+    (non-fast-forward): o rebase integra o que o outro
+    publicou e a repetição conclui, sem perder commit de
+    nenhum dos lados. Esgotando as 3, loga ALTO e segue
+    sem travar — a próxima publicação tenta de novo. Sem
+    mudança, sem commit."""
     _git("add", VISTOS_PATH.name, FILA_PATH.name,
          POSTED_PATH.name)
     if _git("diff", "--cached", "--quiet").returncode == 0:
         return
     _git("commit", "-q", "-m", mensagem)
-    _git("pull", "--rebase")
-    r = _git("push")
-    if r.returncode != 0:
+    for tentativa in range(1, 4):
         _git("pull", "--rebase")
         r = _git("push")
-    log("estado publicado no repo" if r.returncode == 0
-        else "push do estado falhou — tenta de novo na próxima")
+        if r.returncode == 0:
+            log("estado publicado no repo")
+            return
+        if tentativa < 3:
+            log(f"push recusado (tentativa {tentativa}/3) "
+                "— puxando de novo e repetindo")
+            time.sleep(5)
+    log("⚠️ PUSH DO ESTADO FALHOU nas 3 tentativas — o "
+        "estado fica só neste runner e a próxima "
+        "publicação tenta de novo")
+
+
+def espera_ate_proxima(estado):
+    """Quanto esperar até a próxima checagem do loop. Com
+    leitura, os 3 min da palavra do Rangel. CEGA (a última
+    checagem não leu nenhuma página — o episódio de 429 do
+    X), espaça pra 6–9 min sorteados: ficar batendo na
+    rota limitada a cada 3 min só prolonga o bloqueio.
+    Volta aos 3 min na primeira checagem que ler alguma
+    página (é quando o contador de falhas zera)."""
+    if int(estado.get("falhas") or 0) > 0:
+        return random.randint(ESPERA_CEGA_MIN_S,
+                              ESPERA_CEGA_MAX_S)
+    return INTERVALO_S
 
 
 def avisar_telegram(texto):
@@ -684,6 +721,15 @@ def executar_ultimos5(estado, fila):
     aqui): coleta, produz os escolhidos do mais antigo pro
     mais novo, grava o estado e fecha com a mensagem final
     no Telegram — SEMPRE, tenha entregue ou não."""
+    # ESTADO FRESCO antes de coletar: este dispatch pode
+    # ter esperado enquanto o loop da vigia entregava
+    # posts — sem reler, o ÚLTIMOS 5 reentregaria o que
+    # ele já entregou. Puxa o repo e recarrega os três
+    # arquivos (o posted.json é relido do disco pelo
+    # ids_postados logo abaixo).
+    _git("pull", "--rebase")
+    estado = carregar_estado()
+    fila = carregar_fila()
     postados = ids_postados()
     diag = {}
     escolhidos = coletar_ultimos5(
@@ -892,9 +938,16 @@ def main():
         if stats["entregues"]:
             log(f"ciclo: {stats['entregues']} post(s) da fila "
                 "entregue(s)")
-        if uma_vez or time.time() + INTERVALO_S >= fim:
+        if uma_vez:
             break
-        time.sleep(INTERVALO_S)
+        espera = espera_ate_proxima(estado)
+        if time.time() + espera >= fim:
+            break
+        if espera != INTERVALO_S:
+            log(f"cega: próxima checagem em ~{espera // 60} "
+                "min (espaçando enquanto o olho não "
+                "responde)")
+        time.sleep(espera)
     log("vigia encerrando esta execução")
     return 0
 

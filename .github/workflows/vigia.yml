@@ -27,8 +27,14 @@
 # página vigiada) despacha com inputs.url (+ inputs.legenda
 # quando o dono pede um modo de legenda); o comando "BBB24H"
 # despacha com inputs.modo=ultimos5.
-# Grupo de concorrência próprio: vigia e fábrica nunca se
-# sobrepõem entre si mesmas.
+# Grupos de concorrência SEPARADOS por evento: o schedule
+# (o loop de ~55 min) fica no grupo "vigia-central" e
+# NUNCA é cancelado; o workflow_dispatch (o comando do
+# dono no bot) vai pro grupo "vigia-manual" e roda NA
+# HORA. Antes era um grupo só pros dois: o comando manual
+# ficava preso atrás do loop, e cada toque novo cancelava
+# o manual anterior sem ele nunca rodar (diagnóstico de
+# 2026-12-10 19:44, confirmado em segunda opinião).
 name: BBB24H — Vigia Central Reality
 
 on:
@@ -50,8 +56,8 @@ on:
         type: string
 
 concurrency:
-  group: vigia-central
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'workflow_dispatch' && 'vigia-manual' || 'vigia-central' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 permissions:
   contents: write  # gravar central_vistos.json, fila_central.json e posted.json
