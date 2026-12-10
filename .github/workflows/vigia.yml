@@ -1,34 +1,60 @@
-# Vigia da Central Reality — vigia a @centralreality no X e
-# enfileira os posts novos dela pra fábrica produzir com
-# prioridade (pedido do Rangel em 2026-12-10: post automático
-# de TUDO da Central, checagem a cada 3 minutos).
+# BBB24H — a vigia das páginas do X (Oxente Visse).
+#
+# Arquitetura final do Rangel (2026-12-10 18:46): "vai ficar
+# no bot: o GitHub + Cloudflare" — o OLHO lê as páginas na
+# Cloudflare (o Worker é a primeira rota de leitura do
+# vigia.py; o X não responde à leitura direta daqui), a
+# PRODUÇÃO roda aqui no GitHub e o comando é pelo bot do
+# Telegram. A vigia é INDEPENDENTE da fábrica: funciona com
+# a fábrica ligada ou desligada.
+#
+# Páginas vigiadas: @centralreality, @choquei, @bbb,
+# @RealitySocial e @HugoGloss — e delas só entra post com
+# tema de BBB (o filtro TERMOS_BBB do vigia.py).
 #
 # O relógio do GitHub só dispara a cada 5 min, então vale o
-# mesmo truque da fábrica: cada execução fica viva ~55 min
-# checando a cada 3 min POR DENTRO (vigia.py), e o gatilho de
-# 5 em 5 min engata a próxima execução. A vigia checa 24h —
-# quem tem horário de produção é a fábrica, não a vigia.
+# truque de sempre: cada execução fica viva ~55 min checando
+# a cada 3 min POR DENTRO (vigia.py), e o gatilho de 5 em 5
+# min engata a próxima execução. A vigia checa 24h.
 #
-# A vigia NÃO produz nada, NÃO posta no Instagram e NÃO mexe
-# no posted.json: ela só mantém central_vistos.json (o que já
-# foi visto) e fila_central.json (os posts esperando). Quem
-# consome a fila é o loop normal da fábrica (fabrica.yml),
-# produzindo pelo caminho do link com a entrega de urgência.
+# A vigia PRODUZ a fila dela mesma: chama o produzir.py com
+# a env BBB24H_URL (vídeo intacto com o áudio original no
+# template, ou carrossel; entrega POST NOW) e mantém
+# central_vistos.json, fila_central.json e o posted.json.
+#
+# Os inputs do workflow_dispatch são o contrato que o BOT do
+# Telegram já usa: um link de post da Central (ou de outra
+# página vigiada) despacha com inputs.url (+ inputs.legenda
+# quando o dono pede um modo de legenda); o comando "BBB24H"
+# despacha com inputs.modo=ultimos5.
 # Grupo de concorrência próprio: vigia e fábrica nunca se
 # sobrepõem entre si mesmas.
-name: Vigia Central Reality
+name: BBB24H — Vigia Central Reality
 
 on:
   schedule:
     - cron: '*/5 * * * *'
-  workflow_dispatch:  # botão "Run workflow" pra estrear/testar na hora
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Link de um post do X pra BBB24H produzir na hora'
+        required: false
+        type: string
+      modo:
+        description: 'Modo especial (ultimos5 = os 5 posts de BBB mais recentes não entregues)'
+        required: false
+        type: string
+      legenda:
+        description: 'Modo da legenda (nova, video ou copiar)'
+        required: false
+        type: string
 
 concurrency:
   group: vigia-central
   cancel-in-progress: false
 
 permissions:
-  contents: write  # só pra gravar central_vistos.json e fila_central.json
+  contents: write  # gravar central_vistos.json, fila_central.json e posted.json
 
 jobs:
   vigiar:
@@ -40,10 +66,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Vigiar a Central Reality (checagem a cada 3 min)
+      - name: Preparar o ambiente (a produção da BBB24H roda aqui)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-dejavu-extra > /dev/null
+          python3 -m pip install --quiet pillow
+
+      - name: Vigiar e produzir (BBB24H)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          VIGIA_URL: ${{ inputs.url }}
+          VIGIA_MODO: ${{ inputs.modo }}
+          LEGENDA_CENTRAL: ${{ inputs.legenda }}
         run: |
           git config user.name "oxente-vigia"
           git config user.email "vigia@oxente.visse"
