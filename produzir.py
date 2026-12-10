@@ -10,8 +10,11 @@ O que ele faz, em ordem:
      e junta as notícias mais frescas.
   2. Pula tudo que já foi entregue (anti-duplicata por EVENTO, via posted.json).
   3. Se tiver GEMINI_API_KEY, o Gemini escolhe o assunto mais quente e
-     escreve título, narração e legenda. Se não tiver (ou falhar), usa o
-     resumo do próprio RSS e monta a legenda no formato da casa.
+     escreve título, narração e legenda. Se a cota diária do Gemini
+     esgotar e tiver GROQ_API_KEY, quem escreve é o Groq (plano B
+     automático, mesmo prompt e mesmo padrão). Se não tiver IA (ou ela
+     falhar), usa o resumo do próprio RSS e monta a legenda no formato
+     da casa.
   4. Baixa 2-3 fotos da matéria, gera a narração (edge-tts, voz masculina
      pt-BR-AntonioNeural) e monta o vídeo 1080x1920 com ffmpeg:
      zoom lento nas fotos, logo 200px no canto, título grande branco com
@@ -332,18 +335,30 @@ def texto_para_fala(texto):
     return re.sub(r"\s+", " ", texto).strip()
 
 
-# ------------------------------------------------------------------ Gemini
-def chamar_gemini(candidatos):
-    """Pede ao Gemini (grátis) pra escolher o assunto e escrever o Reel.
-    Devolve dict com titulo/narracao/legenda/pergunta/hashtags ou None."""
-    chave = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not chave:
-        log("sem GEMINI_API_KEY: modo RSS direto")
-        return None
+# ------------------------------------------------------- IA (Gemini/Groq)
+# Camada de provedor: o prompt e a interpretação da resposta são ÚNICOS;
+# o que muda entre Gemini e Groq é só o transporte (URL/formato do POST).
+# O Gemini é o provedor principal. Se a cota diária dele esgotar
+# (HTTP 429 / RESOURCE_EXHAUSTED / quota), ele fica marcado como esgotado
+# pelo resto DESTA execução e as chamadas passam pro Groq (plano B).
+# Erro que NÃO é de cota não troca de provedor: segue o caminho de sempre.
+# Sem GROQ_API_KEY, o plano B fica desligado e nada muda.
+_GEMINI_ESGOTADO = False
+
+# Este pacote faz UMA chamada combinada (escolha do assunto + roteiro +
+# legenda), que é a chamada PESADA — por isso o Groq usa o modelo de
+# geração. O modelo leve fica nomeado aqui pra se um dia surgir uma
+# chamada de triagem/verificação separada, como existe no pacote Termux.
+GROQ_MODELO_GERACAO = "llama-3.3-70b-versatile"
+GROQ_MODELO_LEVE = "llama-3.1-8b-instant"
+
+
+def _prompt_reel(candidatos):
+    """O MESMO prompt pros dois provedores — o contrato não muda."""
     lista = "\n".join(
         f"{i + 1}. [{c['fonte']}] {c['titulo']} — {c['resumo'][:180]}"
         for i, c in enumerate(candidatos[:12]))
-    prompt = (
+    return (
         "Você é o roteirista da página de fofocas e notícias 'Oxente Visse'.\n"
         "Escolha UMA notícia da lista abaixo: a mais quente, mais comentada,\n"
         "mais fresca. Não escolha publi, promoção nem sorteio.\n\n" + lista +
@@ -365,7 +380,60 @@ def chamar_gemini(candidatos):
         ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
         "Regras das hashtags: exatamente 5, a primeira é #OxenteVisse, "
         "as outras 4 tiradas do assunto (nomes, lugar, tema).")
-    corpo = {"contents": [{"parts": [{"text": prompt}]}]}
+
+
+def _erro_de_cota(e):
+    """True SÓ pra cota esgotada: HTTP 429 ou corpo/mensagem com
+    RESOURCE_EXHAUSTED / quota. Qualquer outro erro devolve False e
+    NÃO troca de provedor."""
+    if getattr(e, "code", None) == 429:
+        return True
+    partes = [str(e)]
+    ler = getattr(e, "read", None)
+    if callable(ler):
+        try:
+            corpo = ler()
+            if corpo:
+                partes.append(corpo.decode("utf-8", "ignore")
+                              if isinstance(corpo, bytes) else str(corpo))
+        except Exception:
+            pass
+    blob = " ".join(partes).lower()
+    return ("resource_exhausted" in blob or "quota" in blob
+            or "429" in blob)
+
+
+def _interpretar_pacote(texto, origem):
+    """Mesmo parsing (regex do JSON) e MESMA validação da casa,
+    venha o texto do Gemini ou do Groq."""
+    m = re.search(r"\{.*\}", texto or "", re.S)
+    if not m:
+        log(f"{origem} não devolveu JSON")
+        return None
+    try:
+        dados = json.loads(m.group(0))
+    except Exception as e:
+        log(f"JSON do {origem} inválido: {e}")
+        return None
+    if not validar_pacote_gemini(dados):
+        log(f"pacote do {origem} fora do padrão da casa — usando modo RSS")
+        return None
+    return dados
+
+
+def chamar_gemini(candidatos):
+    """Pede à IA pra escolher o assunto e escrever o Reel.
+    Gemini primeiro; se a cota diária dele esgotar, troca sozinho pro
+    Groq (plano B) e continua produzindo nesta mesma execução.
+    Devolve dict com titulo/narracao/legenda/pergunta/hashtags ou None."""
+    global _GEMINI_ESGOTADO
+    chave = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not chave:
+        log("sem GEMINI_API_KEY: modo RSS direto")
+        return None
+    if _GEMINI_ESGOTADO:
+        return chamar_groq(candidatos)
+    corpo = {"contents": [{"parts": [{"text": _prompt_reel(candidatos)}]}]}
     req = urllib.request.Request(
         "https://generativelanguage.googleapis.com/v1beta/models/"
         "gemini-2.0-flash:generateContent?key=" + chave,
@@ -376,20 +444,43 @@ def chamar_gemini(candidatos):
             resp = json.loads(r.read())
         texto = resp["candidates"][0]["content"]["parts"][0]["text"]
     except Exception as e:
+        if _erro_de_cota(e):
+            _GEMINI_ESGOTADO = True
+            log("cota diária do Gemini esgotada — trocando pro Groq "
+                "(plano B) pelo resto desta execução")
+            return chamar_groq(candidatos)
         log(f"Gemini falhou: {e}")
         return None
-    m = re.search(r"\{.*\}", texto, re.S)
-    if not m:
-        log("Gemini não devolveu JSON")
+    return _interpretar_pacote(texto, "Gemini")
+
+
+def chamar_groq(candidatos):
+    """Plano B automático: mesmo prompt, mesmo JSON esperado, mesmo
+    validador — via Groq (API compatível com OpenAI, só stdlib/urllib).
+    Sem GROQ_API_KEY, devolve None e a fábrica segue no modo RSS,
+    exatamente como sempre foi quando a IA não responde."""
+    chave = os.environ.get("GROQ_API_KEY", "").strip()
+    if not chave:
+        log("sem GROQ_API_KEY: plano B desligado — modo RSS")
         return None
+    corpo = {"model": GROQ_MODELO_GERACAO,
+             "messages": [{"role": "user",
+                           "content": _prompt_reel(candidatos)}]}
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(corpo).encode(), method="POST",
+        headers={"Content-Type": "application/json",
+                 "Authorization": "Bearer " + chave})
     try:
-        dados = json.loads(m.group(0))
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resp = json.loads(r.read())
+        texto = resp["choices"][0]["message"]["content"]
     except Exception as e:
-        log(f"JSON do Gemini inválido: {e}")
+        log(f"Groq falhou: {e}")
         return None
-    if not validar_pacote_gemini(dados):
-        log("pacote do Gemini fora do padrão da casa — usando modo RSS")
-        return None
+    dados = _interpretar_pacote(texto, "Groq")
+    if dados:
+        log("roteiro e legenda gerados pelo Groq (plano B)")
     return dados
 
 

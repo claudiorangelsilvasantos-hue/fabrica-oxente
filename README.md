@@ -25,6 +25,11 @@ na mão no Instagram. **Nada roda no iPhone e nada posta sozinho.**
 2. O **token do bot** `@Oxentevissebot` (o que o BotFather te deu).
 3. O **chat id** do Telegram — abre o `@userinfobot` no Telegram e ele
    mostra o seu número de chat. É só um número.
+4. **(Opcional, recomendado)** A **chave do Groq** — é o **plano B
+   automático**: quando a cota diária grátis do Gemini acaba, a fábrica
+   troca sozinha pro Groq e continua produzindo, sem parar. A chave é
+   grátis em **console.groq.com** (cria a conta, toca em **API Keys**
+   e gera a sua). Sem ela, nada muda: a fábrica segue como sempre.
 
 ## 🚀 Passo a passo (tudo pelo iPhone)
 
@@ -58,6 +63,8 @@ na mão no Instagram. **Nada roda no iPhone e nada posta sozinho.**
   - Nome: `GEMINI_API_KEY` — Valor: a sua chave do Gemini.
   - Nome: `TELEGRAM_BOT_TOKEN` — Valor: o token do bot.
   - Nome: `TELEGRAM_CHAT_ID` — Valor: o número do chat id.
+  - **(Opcional)** Nome: `GROQ_API_KEY` — Valor: a sua chave do Groq
+    (plano B automático: assume quando a cota do Gemini acaba).
 - Toca em **Add secret** em cada um. Pronto, ninguém vê os valores.
 
 ### 5. Testar agora (botão Run workflow)
@@ -121,5 +128,10 @@ na mão no Instagram. **Nada roda no iPhone e nada posta sozinho.**
   baixa de lá e copia a legenda na mão.
 - **Gemini fora do ar:** a fábrica não para — ela monta o Reel direto
   do resumo do portal e entrega do mesmo jeito.
+- **Cota diária do Gemini acabou:** se você criou o Secret opcional
+  `GROQ_API_KEY`, a fábrica troca sozinha pro Groq e continua
+  produzindo no mesmo padrão (você vê no log da execução a frase
+  "trocando pro Groq (plano B)"). Sem o Secret, ela usa o modo do
+  resumo do portal até a cota do Gemini voltar no dia seguinte.
 - **Quero parar tudo:** apaga as linhas de `cron` do `fabrica.yml`
   ou desativa o workflow na aba Actions.
