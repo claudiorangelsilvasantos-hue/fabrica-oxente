@@ -447,8 +447,10 @@ def _prompt_reel(candidatos, tema=None):
         'primeira linha o título com emojis, linha em branco, a frase '
         'PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em '
         '3 ou 4 parágrafos curtos (o leitor entende tudo sem sair do '
-        'post), linha em branco, a linha Fonte: com o nome do veículo, '
-        'linha em branco, uma pergunta final. NÃO escreva hashtags aqui '
+        'post), linha em branco, a linha Fonte: com o nome do veículo. '
+        'A legenda TERMINA na linha Fonte: — NÃO escreva a pergunta '
+        'aqui dentro; a pergunta vai SÓ no campo pergunta, separado. '
+        'NÃO escreva hashtags aqui '
         'e NUNCA mande o leitor pro site da fonte.>",\n'
         ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
         ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
@@ -634,6 +636,53 @@ def montar_legenda_local(item):
                f"{corpo}\n\nFonte: {item['fonte']}\n\n{pergunta}\n\n"
                + " ".join(montar_hashtags(item["titulo"], item["fonte"])))
     return legenda
+
+
+def _norm_paragrafo(texto):
+    """Normalização pra comparar parágrafos: minúsculas, espaços
+    colapsados e sem pontuação final."""
+    s = re.sub(r"\s+", " ", (texto or "").lower()).strip()
+    return s.rstrip(".!?… ").strip()
+
+
+def deduplicar_paragrafos(legenda):
+    """GUARDA GERAL da legenda (Rangel, 2026-12-10): nenhum parágrafo
+    pode sair duas vezes seguidas no post. Vale pra legenda da IA,
+    pra local/RSS e pro modo BUSCAR — é aplicada na legenda final,
+    antes da validação. Comparação normalizada (sem caixa, sem
+    espaços extras, sem pontuação final); mantém a 1ª ocorrência."""
+    blocos = re.split(r"\n\s*\n", legenda or "")
+    saida = []
+    for b in blocos:
+        if (saida and _norm_paragrafo(b)
+                and _norm_paragrafo(b) == _norm_paragrafo(saida[-1])):
+            log("guarda da legenda: parágrafo repetido removido: "
+                + b.strip()[:60])
+            continue
+        saida.append(b)
+    return "\n\n".join(saida).strip()
+
+
+def montar_legenda_ia(pacote):
+    """Monta a legenda final do pacote da IA: corpo + pergunta +
+    hashtags. A IA costuma escrever a pergunta final DENTRO do
+    corpo da legenda E de novo no campo 'pergunta' — sem o corte
+    abaixo, a pergunta saía DUAS VEZES seguidas no post (flagrado
+    pelo Rangel nas entregas de 2026-12-10 15:54/15:55). Se o
+    último parágrafo do corpo for a própria pergunta (comparação
+    normalizada), ele é removido e a pergunta entra uma vez só,
+    no lugar certo: depois da Fonte:, antes das hashtags."""
+    corpo = remover_creditos(pacote["legenda"]).strip()
+    pergunta = pacote["pergunta"].strip()
+    blocos = re.split(r"\n\s*\n", corpo)
+    if (len(blocos) > 1
+            and _norm_paragrafo(blocos[-1]) == _norm_paragrafo(pergunta)):
+        blocos = blocos[:-1]
+        corpo = "\n\n".join(blocos).strip()
+        log("legenda da IA: pergunta repetida no fim do corpo — "
+            "removida, entra só a do campo pergunta")
+    return (corpo + "\n\n" + pergunta
+            + "\n\n" + " ".join(pacote["hashtags"]))
 
 
 def montar_narracao_local(item):
@@ -1648,9 +1697,7 @@ def main():
                 titulo = pacote["titulo"].strip().upper()
                 narracao = texto_para_fala(
                     remover_creditos(pacote["narracao"]))
-                legenda = (remover_creditos(pacote["legenda"]).strip()
-                           + "\n\n" + pacote["pergunta"].strip()
-                           + "\n\n" + " ".join(pacote["hashtags"]))
+                legenda = montar_legenda_ia(pacote)
                 chave = item["chave"]
             else:
                 log("a escolha da IA ficou sem foto real — "
@@ -1690,6 +1737,7 @@ def main():
             clipe, clipe_meta = baixar_video(url_video,
                                              WORK / "clipe.mp4")
 
+    legenda = deduplicar_paragrafos(legenda)
     if not validar_legenda_final(legenda):
         log("ERRO: legenda fora do padrão da casa — execução parada")
         return 4
