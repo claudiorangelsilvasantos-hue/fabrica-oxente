@@ -162,6 +162,7 @@ Códigos de saída:
   4 = falhou TTS ou render | 5 = vídeo pronto mas o Telegram falhou
   6 = BUSCAR (env TEMA): nenhum item fresco sobre o tema — nada
       produzido, nada entregue, nada gravado no posted.json
+      (o dono é avisado no Telegram: BUSCAR não falha em silêncio)
   6 = FONTE (env FONTE_URL): o post do X não rendeu post válido
       (não pôde ser lido, sem foto real, duplicata ou barrado na
       trava) — nada produzido, nada entregue, nada gravado
@@ -178,6 +179,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -528,9 +530,10 @@ def coletar_candidatos():
 
 
 # ------------------------------------------------------- anti-duplicata
-def chave_evento(titulo, fonte):
-    """Chave do EVENTO (não do título): sem números e sem palavras vazias,
-    pra '800 mil sem luz' e '840 mil sem luz' caírem na mesma chave."""
+def _palavras_chave(titulo):
+    """As palavras significativas de um título: sem acento, sem
+    números e sem palavras vazias. É a matéria-prima da chave de
+    evento e do cruzamento por título com os eventos x:."""
     s = unicodedata.normalize("NFKD", titulo or "")
     s = s.encode("ascii", "ignore").decode().lower()
     s = re.sub(r"\d+", " ", s)  # números fora: mesmo fato, número diferente
@@ -538,8 +541,50 @@ def chave_evento(titulo, fonte):
             "nos", "nas", "aos", "pelo", "pela", "sobre", "apos", "entre",
             "quando", "onde", "como", "mais", "foi", "sao", "esta", "isso",
             "dos", "das", "ele", "ela", "eles", "elas", "fim", "dia"}
-    palavras = [p for p in re.findall(r"[a-z]{3,}", s) if p not in stop][:8]
-    return fonte.lower().replace(" ", "") + ":" + "-".join(palavras)
+    return [p for p in re.findall(r"[a-z]{3,}", s) if p not in stop]
+
+
+def chave_evento(titulo, fonte):
+    """Chave do EVENTO (não do título): sem números e sem palavras
+    vazias, pra '800 mil sem luz' e '840 mil sem luz' caírem na
+    mesma chave. SEM corte de palavras: até 2026-12-10 a chave
+    cortava nas primeiras 8 palavras, e a auditoria de código
+    apontou que o corte enfraquecia a comparação (dois fatos
+    diferentes com o mesmo começo viravam a "mesma" chave, e o
+    miolo do título nem entrava). As chaves ANTIGAS cortadas
+    continuam valendo como 'entregue' — o ja_postado reconhece
+    a chave velha do mesmo título pela regra de subconjunto."""
+    return (fonte.lower().replace(" ", "") + ":"
+            + "-".join(_palavras_chave(titulo)))
+
+
+# Status de um evento no posted.json: "entregue" (foi pro
+# Telegram) ou "processando" (a RESERVA do claim-before-deliver,
+# ver reservar_evento). Eventos antigos não têm o campo: são
+# "entregue" por compatibilidade.
+RESERVA_EXPIRA_S = 2 * 3600  # ~2h: reserva órfã expira
+
+
+def _status_evento(e):
+    return e.get("status") or "entregue"
+
+
+def _reserva_valida(e):
+    """True se o evento é uma reserva 'processando' ainda dentro
+    do prazo (~2h). Reserva órfã (o processo morreu depois de
+    publicar a reserva) EXPIRA: passado o prazo ela não bloqueia
+    o assunto pra sempre — outro processo pode reassumir."""
+    if _status_evento(e) != "processando":
+        return False
+    carimbo = e.get("reservado_em") or e.get("data") or ""
+    try:
+        t = datetime.fromisoformat(carimbo)
+    except Exception:
+        return False  # sem carimbo legível: não bloqueia pra sempre
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - t).total_seconds() \
+        < RESERVA_EXPIRA_S
 
 
 def carregar_posted():
@@ -550,17 +595,235 @@ def carregar_posted():
         return []
 
 
+def _eventos_ativos(eventos):
+    """Os eventos que CONTAM como 'já postado': os 'entregue'
+    (antigos sem status, idem) e as reservas 'processando'
+    ainda dentro do prazo. Reserva expirada não conta."""
+    return [e for e in eventos
+            if _status_evento(e) == "entregue" or _reserva_valida(e)]
+
+
+def _mesmo_evento(novo, velho):
+    """A régua de similaridade entre dois conjuntos de palavras
+    de título/chave: 75% de palavras iguais = mesmo evento. E a
+    regra de COMPATIBILIDADE com as chaves antigas (cortadas em
+    8 palavras): se o menor conjunto tem 8+ palavras e é
+    subconjunto exato do outro, é a chave velha do MESMO título
+    — sem ela, evento antigo de título longo 'renasceria' com a
+    chave nova completa."""
+    if not novo or not velho:
+        return False
+    if len(novo & velho) / max(len(novo | velho), 1) >= 0.75:
+        return True
+    return min(len(novo), len(velho)) >= 8 \
+        and (velho <= novo or novo <= velho)
+
+
 def ja_postado(chave, eventos):
-    chaves = {e.get("chave", "") for e in eventos}
+    ativos = _eventos_ativos(eventos)
+    chaves = {e.get("chave", "") for e in ativos}
     if chave in chaves:
         return True
     # quase igual: 75% das palavras iguais = mesmo evento
     novo = set(chave.split(":")[-1].split("-"))
     for antiga in chaves:
         velho = set(antiga.split(":")[-1].split("-"))
-        if novo and velho and len(novo & velho) / max(len(novo | velho), 1) >= 0.75:
+        if _mesmo_evento(novo, velho):
             return True
     return False
+
+
+def titulo_ja_entregue(titulo, eventos):
+    """Cruzamento fábrica × BBB24H (apontado pela auditoria de
+    código do Gemini): os eventos da BBB24H entram no
+    posted.json com a chave x:<id numérico> — a chave_evento e
+    o ja_postado do modo RSS nunca enxergariam o mesmo assunto
+    neles, e o fato podia sair na BBB24H e DEPOIS na fábrica.
+    Aqui os eventos x: entram pela comparação de TÍTULO (o
+    campo titulo salvo no evento), com a mesma régua do
+    ja_postado."""
+    novo = set(_palavras_chave(titulo))
+    if not novo:
+        return False
+    for e in _eventos_ativos(eventos):
+        if not str(e.get("chave", "")).startswith("x:"):
+            continue
+        velho = set(_palavras_chave(e.get("titulo", "")))
+        if _mesmo_evento(novo, velho):
+            return True
+    return False
+
+
+# ------------------------------------- estado compartilhado (git)
+def _git(*args):
+    return subprocess.run(["git", "-C", str(RAIZ), *args],
+                          capture_output=True, text=True)
+
+
+def _gravar_posted(eventos):
+    """Escreve o posted.json (atômica: tmp + replace)."""
+    tmp = POSTED.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"eventos": eventos},
+                              ensure_ascii=False, indent=2),
+                   encoding="utf-8")
+    tmp.replace(POSTED)
+
+
+def git_publicar(mensagem):
+    """Publica o posted.json no repo: commit + push com
+    pull --rebase antes de CADA tentativa — 3 tentativas, ~5s
+    entre elas. É o mesmo desenho do git_publicar da vigia: a
+    fábrica e a vigia publicam no MESMO repo e podem se cruzar
+    (non-fast-forward); o rebase integra o que o outro lado
+    publicou e a repetição conclui, sem perder registro de
+    nenhum dos lados. Devolve True se ficou publicado (ou se
+    não havia nada pra publicar); False se as 3 tentativas
+    esgotaram, com log ALTO — nesse caso o registro ficou só
+    neste runner por enquanto (e é a RESERVA já publicada quem
+    segura a duplicata, ver reservar_evento/marcar_entregue)."""
+    _git("add", POSTED.name)
+    if _git("diff", "--cached", "--quiet").returncode == 0:
+        return True
+    _git("commit", "-q", "-m", mensagem)
+    for tentativa in range(1, 4):
+        _git("pull", "--rebase")
+        r = _git("push")
+        if r.returncode == 0:
+            log("posted.json publicado no repo")
+            return True
+        if tentativa < 3:
+            log(f"push recusado (tentativa {tentativa}/3) — "
+                "puxando de novo e repetindo")
+            time.sleep(5)
+    log("⚠️ PUSH do posted.json FALHOU nas 3 tentativas — o "
+        "registro fica só neste runner por enquanto")
+    return False
+
+
+def recarregar_posted():
+    """Relê o posted.json FRESCO: puxa o repo (pull --rebase,
+    silencioso em falha — fora do Actions pode não haver repo
+    ou rede, e nada pode travar por isso) e lê o arquivo do
+    disco de novo. É a foto mais recente do estado COMPARTILHADO
+    com a vigia: o que ela gravar durante uma execução da
+    fábrica entra na leitura seguinte, sem esperar a próxima
+    execução."""
+    _git("pull", "--rebase")
+    return carregar_posted()
+
+
+def reservar_evento(cand, eventos):
+    """A RESERVA (claim-before-deliver) do modo normal: grava o
+    evento do candidato no posted.json com status 'processando'
+    e PUBLICA antes de renderizar qualquer coisa. É ela que
+    fecha o vão entrega→registro onde a duplicata nascia: se
+    este processo morrer no meio, a reserva publicada continua
+    lá dizendo 'esse evento já é meu' — e expira em ~2h se
+    ninguém concluir (ver _reserva_valida). Devolve True se a
+    reserva é NOSSA (pode produzir); False se o evento já está
+    entregue ou reservado dentro do prazo por outro processo
+    (aí o candidato é pulado). A lista `eventos` é sincronizada
+    no lugar com o estado fresco."""
+    eventos[:] = recarregar_posted()
+    chave = cand["chave"]
+    for e in eventos:
+        if e.get("chave") == chave:
+            if _status_evento(e) == "entregue" \
+                    or _reserva_valida(e):
+                log("reserva: evento já entregue ou reservado "
+                    "por outro processo — pulando: " + chave)
+                return False
+            # Reserva órfã expirada do MESMO evento: reassume.
+            agora = datetime.now(timezone.utc).isoformat()
+            e["status"] = "processando"
+            e["reservado_em"] = agora
+            e["data"] = agora
+            _gravar_posted(eventos)
+            git_publicar(f"fabrica: reserva do evento {chave}")
+            log("reserva reassumida (a anterior expirou): "
+                + chave)
+            return True
+    if ja_postado(chave, eventos) \
+            or titulo_ja_entregue(cand["titulo"], eventos):
+        log("reserva: evento parecido já entregue/reservado — "
+            "pulando: " + chave)
+        return False
+    agora = datetime.now(timezone.utc).isoformat()
+    eventos.append({"chave": chave, "titulo": cand["titulo"],
+                    "fonte": cand["fonte"],
+                    "link": cand.get("link", ""), "data": agora,
+                    "status": "processando", "reservado_em": agora})
+    _gravar_posted(eventos)
+    git_publicar(f"fabrica: reserva do evento {chave}")
+    log("evento reservado antes de produzir: " + chave)
+    return True
+
+
+def remover_reserva(cand, eventos):
+    """Tira a reserva do candidato (a produção ou a entrega
+    falhou — exits 3/4/5 do caminho normal). DECISÃO
+    documentada: REMOVER, não marcar 'falhou' — um evento
+    'falhou' poluía a janela do teto da estratégia e a lista
+    dos últimos 30 da checagem semântica, e o assunto merece
+    poder ser tentado de novo numa rodada futura. A morte dura
+    do processo com a reserva já publicada é coberta pela
+    expiração de ~2h (ver _reserva_valida)."""
+    atuais = recarregar_posted()
+    atuais = [e for e in atuais
+              if not (e.get("chave") == cand["chave"]
+                      and _status_evento(e) == "processando")]
+    _gravar_posted(atuais)
+    git_publicar("fabrica: reserva liberada " + cand["chave"])
+    eventos[:] = atuais
+    log("reserva liberada (produção/entrega falhou): "
+        + cand["chave"])
+
+
+def marcar_entregue(evento, eventos):
+    """Vira a RESERVA do evento no registro definitivo
+    ('entregue'), com a gravação protegida. Se a reserva não
+    estiver no estado fresco (expirou e foi reassumida/limpa
+    por outro processo), anexa o evento como 'entregue' novo.
+    Devolve o resultado do git_publicar: False = o registro
+    ficou só neste runner por enquanto (log ALTO lá dentro) —
+    quem produziu já entregou no Telegram e NÃO deve tentar de
+    novo por causa disso; a reserva publicada é a proteção."""
+    atuais = recarregar_posted()
+    for e in atuais:
+        if e.get("chave") == evento["chave"] \
+                and _status_evento(e) == "processando":
+            e.update(evento)
+            e["status"] = "entregue"
+            e.pop("reservado_em", None)
+            break
+    else:
+        novo = dict(evento)
+        novo["status"] = "entregue"
+        atuais.append(novo)
+    _gravar_posted(atuais)
+    eventos[:] = atuais
+    return git_publicar("Reel entregue: " + evento["chave"])
+
+
+def limpar_work():
+    """Higiene da pasta de trabalho no começo de cada processo:
+    apaga os temporários que a produção anterior deixou (fotos
+    numeradas da matéria e da web, capa, áudio, clipe, textos
+    de tela, itens de carrossel, frames) — arquivo velho
+    esquecido na pasta é risco de contaminação entre produções.
+    FICAM video.mp4 e legenda.txt: são o par que o passo de
+    artefato do workflow guarda no fim do job."""
+    padroes = ("foto*.jpg", "webfoto*.jpg", "capa.png",
+               "narracao.mp3", "narracao.txt", "clipe.mp4",
+               "video_pagina.mp4", "_txt_*.txt", "carrossel*",
+               "frame*.jpg", "logo_transparent.png")
+    for padrao in padroes:
+        for arq in WORK.glob(padrao):
+            try:
+                if arq.is_file():
+                    arq.unlink()
+            except Exception:
+                pass
 
 
 def eh_propaganda(item):
@@ -799,6 +1062,97 @@ def chamar_groq(candidatos, tema=None):
     if dados:
         log("roteiro e legenda gerados pelo Groq (plano B)")
     return dados
+
+
+def _resposta_sim_nao(prompt):
+    """Uma pergunta curta (SIM/NÃO) à IA, pela cadeia da casa:
+    Gemini (do modelo leve pro mais forte) e, na cota esgotada
+    ou na falha geral, o Groq leve de reserva. Devolve o texto
+    da resposta ou None se ninguém responder (sem chave, cota
+    esgotada ou erro) — quem chama trata o None como 'não sei'
+    e segue pras regras de sempre, sem travar a produção."""
+    global _GEMINI_ESGOTADO
+    chave = os.environ.get("GEMINI_API_KEY", "").strip()
+    if chave and not _GEMINI_ESGOTADO:
+        corpo = {"contents": [{"parts": [{"text": prompt}]}]}
+        for modelo in MODELOS_GEMINI:
+            req = urllib.request.Request(
+                GEMINI_URL_BASE + modelo + ":generateContent",
+                data=json.dumps(corpo).encode(), method="POST",
+                headers={"Content-Type": "application/json",
+                         "x-goog-api-key": chave})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    resp = json.loads(r.read())
+                return resp["candidates"][0]["content"] \
+                    ["parts"][0]["text"]
+            except Exception as e:
+                if _erro_de_cota(e):
+                    _GEMINI_ESGOTADO = True
+                    log("cota do Gemini esgotada na pergunta "
+                        "curta — Groq assume")
+                    break
+                log(f"Gemini/{modelo} falhou na pergunta curta: "
+                    f"{e} — tentando o próximo")
+                continue
+    chave_g = os.environ.get("GROQ_API_KEY", "").strip()
+    if not chave_g:
+        return None
+    corpo = {"model": GROQ_MODELO_LEVE,
+             "messages": [{"role": "user", "content": prompt}]}
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(corpo).encode(), method="POST",
+        headers={"Content-Type": "application/json",
+                 "Authorization": "Bearer " + chave_g})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resp = json.loads(r.read())
+        return resp["choices"][0]["message"]["content"]
+    except Exception as e:
+        log(f"Groq falhou na pergunta curta: {e}")
+        return None
+
+
+def eh_duplicata_semantica(cand, eventos):
+    """A CHECAGEM SEMÂNTICA anti-duplicata (a brecha que a
+    auditoria de código apontou): o mesmo FATO chega por
+    portais diferentes com títulos completamente diferentes —
+    a chave canônica e a similaridade de palavras não pegam.
+    Antes de produzir, pergunta ao modelo leve: o fato do
+    candidato é o MESMO acontecimento de algum dos últimos
+    ~30 eventos ENTREGUES? A lista inclui os eventos x: da
+    BBB24H PELO TÍTULO salvo (a chave deles é o id numérico —
+    é o cruzamento do titulo_ja_entregue, agora também pelo
+    significado). Devolve True (é duplicata), False (não é)
+    ou None ('não sei': sem IA, sem cota ou resposta fora do
+    esperado — quem chama cai pras checagens de sempre e a
+    produção NÃO trava)."""
+    entregues = [e for e in eventos
+                 if _status_evento(e) == "entregue"]
+    if not entregues:
+        return False
+    lista = "\n".join("- " + str(e.get("titulo", ""))
+                      for e in entregues[-30:])
+    prompt = (
+        "Um post novo tem o título \"" + cand["titulo"]
+        + "\" e o resumo \"" + (cand.get("resumo", "") or "")[:300]
+        + "\".\nEle é o MESMO acontecimento (o mesmo fato) de "
+        "algum destes posts já publicados?\n" + lista
+        + "\nResponda SÓ com SIM ou NÃO.")
+    resp = _resposta_sim_nao(prompt)
+    if resp is None:
+        log("checagem semântica indisponível (sem IA/cota) — "
+            "valem as checagens de chave/similaridade")
+        return None
+    r = resp.strip().upper()
+    if r.startswith("SIM"):
+        return True
+    if r.startswith("N"):
+        return False
+    log("checagem semântica: resposta fora do esperado "
+        f"({resp[:40]!r}) — valem as checagens de sempre")
+    return None
 
 
 def validar_pacote_gemini(d):
@@ -2906,6 +3260,19 @@ def _avisar_fonte(url, texto):
     _telegram_json("sendMessage", {"chat_id": chat, "text": texto})
 
 
+def _avisar_buscar(tema):
+    """Modo BUSCAR sem resultado (exit 6): o dono pediu o tema
+    no bot e ficava esperando no vazio — só saía log no GitHub
+    (apontado na auditoria de código). Agora todo exit 6 do
+    caminho do tema avisa no Telegram pelo mesmo canal dos
+    avisos da FONTE: UMA vez por disparo (cada disparo cai em
+    no máximo um dos pontos de saída), sem spam. Sucesso não
+    avisa: a entrega É o post."""
+    _avisar_fonte("", f"ℹ️ BUSCAR '{tema}': não achei nenhuma "
+                      "matéria fresca e aprovada sobre esse "
+                      "assunto agora.")
+
+
 # ------------------------------------------- FUNÇÃO BBB24H (Central Reality)
 # (Rangel, 2026-12-10 17:46 — "A FUNÇÃO DA CENTRAL DO BBB VAI COPIA
 # TUDO DA PÁGINA E POSTA".) Estes ajudantes de LEGENDA servem aos
@@ -3781,11 +4148,14 @@ def main():
         return 0
     seco = "--dry-run" in sys.argv
     WORK.mkdir(parents=True, exist_ok=True)
+    limpar_work()
     if not LOGO.exists() or not FINAL.exists():
         log("ERRO: faltam assets/logo.png ou assets/encerramento.png")
         return 4
 
-    eventos = carregar_posted()
+    # Estado FRESCO já na largada: o que a vigia gravou desde o
+    # checkout entra na foto inicial (ver recarregar_posted).
+    eventos = recarregar_posted()
 
     # REGRA DURA (Rangel, 2026-12-10): foto SÓ da própria
     # matéria. Candidato sem foto real utilizável é PULADO —
@@ -4178,17 +4548,23 @@ def main():
             "nos feeds da casa")
         if not casados:
             log(f"BUSCAR: nenhum item fresco sobre o tema '{tema}'")
+            _avisar_buscar(tema)
             return 6
         candidatos = casados
     frescos = []
     for c in candidatos:
         c["chave"] = chave_evento(c["titulo"], c["fonte"])
-        if not ja_postado(c["chave"], eventos):
+        # O cruzamento por TÍTULO com os eventos x: da BBB24H
+        # entra junto: o mesmo fato que já saiu pela BBB24H não
+        # sai de novo pela fábrica (ver titulo_ja_entregue).
+        if not ja_postado(c["chave"], eventos) \
+                and not titulo_ja_entregue(c["titulo"], eventos):
             frescos.append(c)
     if not frescos:
         if tema:
             log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
                 "tudo já foi postado — nada novo pra produzir")
+            _avisar_buscar(tema)
             return 6
         log("nenhum assunto fresco e novo — nada pra produzir agora")
         return 3
@@ -4218,11 +4594,41 @@ def main():
         tentativas.append((esc, pacote))
     tentativas += [(c, None) for c in frescos]
     pronto = None
+    chave_reservada = None
+    sem_cache = {}
     try:
         for cand, pac in tentativas:
-            pronto = produzir_tentativa(cand, pac)
+            if not tema:
+                # MODO NORMAL: antes de renderizar QUALQUER
+                # coisa deste candidato, a checagem SEMÂNTICA
+                # (o mesmo fato com outro título) e a RESERVA
+                # do evento (claim-before-deliver) — ver as
+                # funções. BUSCAR/FONTE/BBB24H não passam por
+                # aqui: o comportamento deles é o de sempre.
+                if cand["chave"] not in sem_cache:
+                    sem_cache[cand["chave"]] = \
+                        eh_duplicata_semantica(cand, eventos)
+                if sem_cache[cand["chave"]]:
+                    log("duplicata semântica — candidato pulado: "
+                        + cand["titulo"][:60])
+                    continue
+                if not reservar_evento(cand, eventos):
+                    continue
+                chave_reservada = cand["chave"]
+            try:
+                pronto = produzir_tentativa(cand, pac)
+            except _TTSForaDoAr:
+                if chave_reservada == cand["chave"]:
+                    remover_reserva(cand, eventos)
+                    chave_reservada = None
+                raise
             if pronto:
                 break
+            if chave_reservada == cand["chave"]:
+                # Candidato descartado na produção: a reserva
+                # sai junto (decisão em remover_reserva).
+                remover_reserva(cand, eventos)
+                chave_reservada = None
     except _TTSForaDoAr:
         log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
         return 4
@@ -4232,6 +4638,7 @@ def main():
                 "nenhum candidato rendeu post válido (frase "
                 "completa, foto real e trava final) — nada "
                 "produzido")
+            _avisar_buscar(tema)
             return 6
         if falha_render["sim"]:
             log("ERRO: render falhou — execução parada")
@@ -4250,11 +4657,16 @@ def main():
 
     if not enviar_telegram(video, legenda, capa=capa):
         log("Telegram falhou — vídeo e legenda estão no artefato da execução")
+        if chave_reservada == chave:
+            # Falha de ENTREGA (exit 5): a reserva sai — o
+            # assunto NÃO foi entregue e não pode ficar
+            # bloqueado como se tivesse sido.
+            remover_reserva(item, eventos)
         return 5
 
-    # Só grava o evento DEPOIS da entrega (escrita atômica).
-    # A categoria e a nota da estratégia vão junto: são elas
-    # que alimentam a janela do teto nas próximas rodadas.
+    # A categoria e a nota da estratégia vão junto no registro:
+    # são elas que alimentam a janela do teto nas próximas
+    # rodadas.
     evento = {"chave": chave, "titulo": titulo,
               "fonte": item["fonte"], "link": item.get("link", ""),
               "data": datetime.now(timezone.utc).isoformat()}
@@ -4262,11 +4674,20 @@ def main():
         evento["categoria"] = item["_categoria"]
     if item.get("_nota") is not None:
         evento["nota"] = round(float(item["_nota"]), 1)
-    eventos.append(evento)
-    tmp = POSTED.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"eventos": eventos}, ensure_ascii=False,
-                              indent=2), encoding="utf-8")
-    tmp.replace(POSTED)
+    if not tema:
+        # MODO NORMAL: quem produziu foi a RESERVA feita antes
+        # do render — ela vira o registro definitivo aqui
+        # (marcar_entregue, com a gravação protegida). Não
+        # existe mais o vão entrega→registro onde a duplicata
+        # nascia: se o processo morresse entre a entrega e
+        # este ponto, a reserva publicada continuaria barrando
+        # a repetição.
+        marcar_entregue(evento, eventos)
+    else:
+        # BUSCAR: comportamento de sempre — anexa e grava o
+        # arquivo; quem commita é o passo do workflow.
+        eventos.append(evento)
+        _gravar_posted(eventos)
     log(f"evento gravado no posted.json: {chave}")
     return 0
 

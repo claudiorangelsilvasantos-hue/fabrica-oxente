@@ -115,12 +115,26 @@ jobs:
               fi
               sleep 60
             fi
+            # Rede de segurança do posted.json: o produzir.py já
+            # publica sozinho a cada reserva/registro
+            # (git_publicar, com retry) — este passo só garante
+            # que nada ficou pra trás: commita se sobrou diff e
+            # empurra com retry e LOG. A falha NÃO é mais
+            # engolida por um || true: era ela que fazia o
+            # evento entregue "renascer" na execução seguinte
+            # (a duplicata que o dono viu).
             git add posted.json
-            git diff --cached --quiet || {
-              git commit -m "Reel entregue: $(date -u +%Y-%m-%dT%H:%M)"
+            git diff --cached --quiet || git commit -m "Reel entregue: $(date -u +%Y-%m-%dT%H:%M)"
+            NET_OK=0
+            for i in 1 2 3; do
               git pull --rebase || true
-              git push || true
-            }
+              if git push; then NET_OK=1; break; fi
+              echo "rede de seguranca: push recusado (tentativa $i/3) - repetindo"
+              sleep 5
+            done
+            if [ $NET_OK -ne 1 ]; then
+              echo "::error::PUSH do posted.json FALHOU nas 3 tentativas da rede de seguranca"
+            fi
             # O RITMO da estratégia: depois de um post ENTREGUE,
             # fora das janelas de pico o loop dorme a pausa que o
             # `produzir.py --pausa-ritmo` devolver (10–20 min
@@ -184,12 +198,23 @@ jobs:
           else
             MSG="Busca entregue: ${{ github.event.inputs.tema }}"
           fi
+          # Rede de segurança do posted.json (o mesmo desenho
+          # do loop): commita se sobrou diff e empurra com
+          # retry e LOG — esgotadas as 3 tentativas, o passo
+          # FALHA VISÍVEL em vez de engolir a falha em silêncio.
           git add posted.json
-          git diff --cached --quiet || {
-            git commit -m "$MSG"
+          git diff --cached --quiet || git commit -m "$MSG"
+          NET_OK=0
+          for i in 1 2 3; do
             git pull --rebase || true
-            git push || true
-          }
+            if git push; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/3) - repetindo"
+            sleep 5
+          done
+          if [ $NET_OK -ne 1 ]; then
+            echo "::error::PUSH do posted.json FALHOU nas 3 tentativas (BUSCAR/FONTE)"
+            exit 1
+          fi
 
       # O vídeo e a legenda da última produção ficam guardados aqui
       # por 7 dias pra baixar na mão, se precisar.
