@@ -102,7 +102,7 @@
     "2130856479133507785"
   ],
   "inicializado": true,
-  "falhas": 5,
-  "cega": true,
+  "falhas": 0,
+  "cega": false,
   "marca": "2130856479133507785"
 }
