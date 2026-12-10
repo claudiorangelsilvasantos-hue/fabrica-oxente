@@ -19,7 +19,11 @@ O que ele faz, em ordem:
      pt-BR-AntonioNeural) e monta o vídeo 1080x1920 com ffmpeg:
      zoom lento nas fotos, logo 200px no canto, título grande branco com
      contorno preto no meio inferior, final de 4s SIGA/COMENTE/COMPARTILHE.
-  5. Manda o VÍDEO SOZINHO e depois a LEGENDA SOZINHA pro Telegram.
+     Tendo 2 fotos distintas, o vídeo ABRE com a capa "cartão expandido"
+     (composta em PIL, ~2,5s sobre a narração da cena 1) e a imagem da
+     capa vai junto na entrega, pra ele usar como capa ao postar.
+  5. Manda a CAPA (se houver), depois o VÍDEO SOZINHO e por fim a
+     LEGENDA SOZINHA pro Telegram — cada um na sua mensagem.
   6. Só depois da entrega, grava o evento no posted.json.
 
 NUNCA posta no Instagram — só entrega vídeo + legenda no Telegram.
@@ -60,6 +64,7 @@ POSTED = RAIZ / "posted.json"
 LOGO = RAIZ / "assets" / "logo.png"
 FINAL = RAIZ / "assets" / "encerramento.png"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 FPS = 30
 ZOOM_FIM = 0.07            # zoom lento 1,00 -> 1,07 (padrão da casa, render_reel.py)
 VOZ = "pt-BR-AntonioNeural"  # voz masculina em português
@@ -925,6 +930,150 @@ def dividir_roteiro(narracao, total):
     return trechos[:total]
 
 
+# -------------------------------------------------------------------- capa
+CAPA_DUR = 2.5  # segundos da capa no abre do vídeo (dentro da cena 1)
+
+
+def _logo_redonda(diametro):
+    """A logo do sertão recortada redonda (RGBA), no diâmetro
+    pedido — o mesmo recorte do esboço aprovado (fit + máscara
+    circular sobre o logo.png)."""
+    from PIL import Image, ImageDraw, ImageOps
+    base = ImageOps.fit(Image.open(LOGO).convert("RGB"),
+                        (diametro, diametro))
+    masc = Image.new("L", (diametro, diametro), 0)
+    ImageDraw.Draw(masc).ellipse([0, 0, diametro, diametro], fill=255)
+    out = Image.new("RGBA", (diametro, diametro), (0, 0, 0, 0))
+    out.paste(base, (0, 0), masc)
+    return out
+
+
+def _quebrar_largura(desenho, texto, fonte, largura_max):
+    """Quebra o texto em linhas pela LARGURA em pixels (medida na
+    própria fonte), sem partir palavra."""
+    linhas, atual = [], ""
+    for palavra in texto.split():
+        teste = f"{atual} {palavra}".strip()
+        if desenho.textlength(teste, font=fonte) <= largura_max or not atual:
+            atual = teste
+        else:
+            linhas.append(atual)
+            atual = palavra
+    if atual:
+        linhas.append(atual)
+    return linhas
+
+
+def _celula_capa(img, cw, ch):
+    """Encaixa a foto numa célula da capa: cover com foco a 30% do
+    topo (onde ficam os rostos), como no esboço aprovado. Só vai
+    de fit (foto inteira sobre o fundo desfocado dela mesma)
+    quando o cover cortaria mais de 35% da ALTURA da foto — foto
+    em pé demais, em que o cover comeria cabeça/queixo. Foto larga
+    é cover mesmo: o corte é nas laterais e o rosto fica."""
+    from PIL import Image, ImageFilter, ImageOps
+    iw, ih = img.size
+    esc = max(cw / iw, ch / ih)
+    corte_v = 1 - (ch / esc) / ih
+    if corte_v > 0.35:
+        fundo = ImageOps.fit(img, (cw, ch))
+        fundo = fundo.filter(ImageFilter.GaussianBlur(40))
+        frente = img.copy()
+        frente.thumbnail((cw, ch), Image.LANCZOS)
+        fundo.paste(frente, ((cw - frente.width) // 2,
+                             (ch - frente.height) // 2))
+        return fundo
+    r = img.resize((round(iw * esc), round(ih * esc)), Image.LANCZOS)
+    x = (r.width - cw) // 2
+    y = int((r.height - ch) * 0.30)
+    return r.crop((x, y, x + cw, y + ch))
+
+
+def gerar_capa(titulo, fotos, saida):
+    """Monta a capa no modelo 'cartão expandido' (1080x1920, PIL —
+    desenho determinístico, igual ao carrossel da casa), aprovado
+    pelo Rangel em 2026-12-10: fundo branco; cabeçalho do cartão
+    (logo redonda 120px, 'Oxente Visse', '@oxentevisse.br'); o
+    título da matéria em preto; as 2 primeiras fotos lado a lado
+    expandidas até y=1770, com a logo de 180px (anel branco)
+    carimbada no centro da costura; e a faixa branca de 150px com
+    o texto 'SUA LOGO AQUI' (espaço de logo de anunciante, nome
+    literal dele). Devolve o caminho da capa ou None: sem 2 fotos
+    DISTINTAS utilizáveis (a lista de fotos é completada com
+    repetições da foto 1, e repetida não conta), com título longo
+    demais ou em qualquer erro, o vídeo sai SEM a capa nova e a
+    produção nunca trava por causa dela."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+        distintas, vistos = [], set()
+        for f in fotos:
+            try:
+                h = hashlib.md5(Path(f).read_bytes()).hexdigest()
+            except Exception:
+                continue
+            if h not in vistos:
+                vistos.add(h)
+                distintas.append(f)
+        if len(distintas) < 2:
+            log("capa nova pulada: menos de 2 fotos distintas "
+                "utilizáveis")
+            return None
+        tela = Image.new("RGB", (1080, 1920), (255, 255, 255))
+        d = ImageDraw.Draw(tela)
+        f_nome = ImageFont.truetype(FONT, 62)
+        try:
+            f_user = ImageFont.truetype(FONT_REG, 40)
+        except Exception:
+            f_user = f_nome
+        logo120 = _logo_redonda(120)
+        tela.paste(logo120, (45, 48), logo120)
+        d.text((185, 52), "Oxente Visse", font=f_nome, fill=(0, 0, 0))
+        d.text((187, 128), "@oxentevisse.br", font=f_user,
+               fill=(110, 110, 110))
+        # Título: o MESMO do post, bold preto, quebra por largura.
+        texto = limpar_texto_tela(titulo)
+        fs, f_tit, linhas = 63, None, []
+        for fs in (63, 57, 51):
+            f_tit = ImageFont.truetype(FONT, fs)
+            linhas = _quebrar_largura(d, texto, f_tit, 990)
+            if len(linhas) <= 8:
+                break
+        passo = round(fs * 76 / 63)
+        y = 215
+        for ln in linhas:
+            d.text((45, y), ln, font=f_tit, fill=(0, 0, 0))
+            y += passo
+        topo = y + 18
+        base_fotos = 1770
+        if base_fotos - topo < 300:
+            log("capa nova pulada: título longo demais, sem área "
+                "pras fotos")
+            return None
+        alt = base_fotos - topo
+        for i, arq in enumerate(distintas[:2]):
+            img = Image.open(arq).convert("RGB")
+            tela.paste(_celula_capa(img, 540, alt), (i * 540, topo))
+        d.rectangle([537, topo, 543, base_fotos], fill=(255, 255, 255))
+        cy = topo + alt // 2
+        d.ellipse([540 - 100, cy - 100, 540 + 100, cy + 100],
+                  fill=(255, 255, 255))
+        logo180 = _logo_redonda(180)
+        tela.paste(logo180, (540 - 90, cy - 90), logo180)
+        # Faixa branca do anunciante: só o texto, centralizado.
+        f_faixa = ImageFont.truetype(FONT, 46)
+        faixa = "SUA LOGO AQUI"
+        bb = d.textbbox((0, 0), faixa, font=f_faixa)
+        fx = (1080 - (bb[2] - bb[0])) // 2 - bb[0]
+        fy = 1770 + (150 - (bb[3] - bb[1])) // 2 - bb[1]
+        d.text((fx, fy), faixa, font=f_faixa, fill=(60, 60, 60))
+        tela.save(saida, "PNG")
+        log(f"capa nova pronta: {saida}")
+        return saida
+    except Exception as e:
+        log(f"capa nova falhou ({e}) — vídeo sai sem ela")
+        return None
+
+
 # ------------------------------------------------------------------ render
 def _corte_largura_cover(largura, altura):
     """Fração da LARGURA que o cover (preencher 1080x1920 cortando)
@@ -939,13 +1088,25 @@ def _corte_largura_cover(largura, altura):
     return 1 - alvo / aspecto
 
 
-def renderizar(fotos, audio, titulo, narracao, saida):
+def renderizar(fotos, audio, titulo, narracao, saida, capa=None):
     """Monta o Reel 1080x1920. Filtros copiados do render_reel.py da casa
-    (zoompan 1,00 -> 1,07) e do build_reel_v8.sh (logo, título, final)."""
+    (zoompan 1,00 -> 1,07) e do build_reel_v8.sh (logo, título, final).
+    Com `capa` (a imagem do cartão expandido), o vídeo ABRE com ela:
+    a capa é o visual dos primeiros ~2,5s da cena 1 (a narração da
+    cena 1 toca por cima) e a foto da cena 1 entra pelo restante —
+    duração total e sincronia narração↔cenas não mudam."""
     dur_total = duracao_audio(audio)
     n = len(fotos)
     dur_cena = dur_total / n
     logo = logo_transparente()
+    capa_frames = 0
+    if capa:
+        # A capa mora DENTRO da cena 1: ela toma os primeiros frames
+        # e a foto da cena 1 fica com o resto (total da cena intacto).
+        capa_frames = min(round(CAPA_DUR * FPS),
+                          max(1, round(dur_cena * FPS)) - 1)
+        if capa_frames < 1:
+            capa_frames = 0
     trechos = dividir_roteiro(narracao, n)
     textos = [titulo] + [(trechos[i] or titulo) for i in range(1, n)]
 
@@ -953,6 +1114,8 @@ def renderizar(fotos, audio, titulo, narracao, saida):
               + "".join(f"[lg{i}]" for i in range(n))]
     for i, foto in enumerate(fotos):
         frames = max(1, round(dur_cena * FPS))
+        if i == 0 and capa_frames:
+            frames = max(1, frames - capa_frames)
         tf = WORK / f"_txt_{i + 1}.txt"
         prep = preparar_texto(textos[i], tf)
         fs, y_texto, y_linha = prep["fs"], prep["y_texto"], prep["y_linha"]
@@ -1019,8 +1182,20 @@ def renderizar(fotos, audio, titulo, narracao, saida):
         f"[{n + 1}:v]scale=1080:1920:"
         "force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
         f"fps={FPS},format=yuv420p[vf]")
+    if capa_frames:
+        # A capa é a ÚLTIMA entrada (índice n+4, depois da logo):
+        # imagem parada, exatamente capa_frames frames.
+        partes.append(
+            f"[{n + 4}:v]scale=1080:1920:"
+            "force_original_aspect_ratio=increase,crop=1080:1920,"
+            f"setsar=1,fps={FPS},format=yuv420p,"
+            f"trim=end_frame={capa_frames},setpts=PTS-STARTPTS[vcapa]")
     videos = "".join(f"[v{i}]" for i in range(n))
-    partes.append(f"{videos}concat=n={n}:v=1:a=0[vimg]")
+    if capa_frames:
+        videos = "[vcapa]" + videos
+        partes.append(f"{videos}concat=n={n + 1}:v=1:a=0[vimg]")
+    else:
+        partes.append(f"{videos}concat=n={n}:v=1:a=0[vimg]")
     partes.append(f"[{n}:a]aresample=48000,asetpts=N/SR/TB[a0]")
     partes.append(f"[{n + 2}:a]aresample=48000,asetpts=N/SR/TB[a1]")
     partes.append("[vimg][a0][vf][a1]concat=n=2:v=1:a=1[v][a]")
@@ -1034,6 +1209,9 @@ def renderizar(fotos, audio, titulo, narracao, saida):
     cmd += ["-f", "lavfi", "-t", "4",
             "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"]
     cmd += ["-loop", "1", "-t", f"{dur_total:.3f}", "-i", str(logo)]
+    if capa_frames:
+        cmd += ["-loop", "1", "-t", f"{capa_frames / FPS:.3f}",
+                "-i", str(capa)]
     cmd += ["-filter_complex", filtro, "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
@@ -1061,8 +1239,40 @@ def _telegram_json(metodo, payload):
         return False
 
 
-def enviar_telegram(video, legenda):
-    """1º o vídeo SOZINHO, 2º a legenda SOZINHA. Nunca juntos."""
+def _enviar_foto(foto):
+    """Manda UMA foto SOZINHA (sendPhoto) — é assim que a capa vai,
+    na mensagem dela. True se o Telegram aceitou."""
+    import io
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat:
+        return False
+    limite = "---------------------------" + hashlib.md5(
+        os.urandom(16)).hexdigest()
+    corpo = io.BytesIO()
+    corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                f'name="chat_id"\r\n\r\n{chat}\r\n'.encode())
+    corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
+                f'name="photo"; filename="capa.png"\r\n'
+                f"Content-Type: image/png\r\n\r\n".encode())
+    corpo.write(Path(foto).read_bytes())
+    corpo.write(f"\r\n--{limite}--\r\n".encode())
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendPhoto",
+        data=corpo.getvalue(), method="POST",
+        headers={"Content-Type": f"multipart/form-data; boundary={limite}"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.loads(r.read()).get("ok", False)
+    except Exception as e:
+        log(f"Telegram sendPhoto falhou: {e}")
+        return False
+
+
+def enviar_telegram(video, legenda, capa=None):
+    """Ordem da entrega, cada um na sua mensagem: 1º a CAPA (se
+    houver), 2º o vídeo SOZINHO, 3º a legenda SOZINHA. Se a capa
+    falhar no envio, vídeo e legenda seguem normalmente."""
     import io
     import mimetypes
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
@@ -1070,6 +1280,12 @@ def enviar_telegram(video, legenda):
     if not token or not chat:
         log("sem TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — não enviado")
         return False
+    if capa:
+        if _enviar_foto(capa):
+            log("capa entregue no Telegram")
+        else:
+            log("capa NÃO foi enviada — vídeo e legenda seguem "
+                "normalmente")
     limite = "---------------------------" + hashlib.md5(
         os.urandom(16)).hexdigest()
     corpo = io.BytesIO()
@@ -1235,8 +1451,12 @@ def main():
         log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
         return 4
 
+    # Capa "cartão expandido": sem 2 fotos distintas, gerar_capa
+    # devolve None e o vídeo sai como antes — nunca trava.
+    capa = gerar_capa(titulo, fotos, WORK / "capa.png")
+
     video = WORK / "video.mp4"
-    if not renderizar(fotos, audio, titulo, narracao, video):
+    if not renderizar(fotos, audio, titulo, narracao, video, capa=capa):
         log("ERRO: render falhou")
         return 4
 
@@ -1245,7 +1465,7 @@ def main():
             f"Veja {video} e {WORK / 'legenda.txt'}")
         return 0
 
-    if not enviar_telegram(video, legenda):
+    if not enviar_telegram(video, legenda, capa=capa):
         log("Telegram falhou — vídeo e legenda estão no artefato da execução")
         return 5
 
