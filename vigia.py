@@ -49,8 +49,10 @@ O FLUXO de cada checagem:
     intacto com o áudio original no template, ou carrossel;
     entrega POST NOW). O item só sai da fila depois da
     entrega confirmada; 3 tentativas e a entrada é
-    descartada. No máximo 2 produções por checagem, pra
-    checagem continuar no ritmo de 3 em 3;
+    descartada — e o descarte AVISA no Telegram, uma vez
+    por item, com o motivo curto da última falha. No
+    máximo 2 produções por checagem, pra checagem
+    continuar no ritmo de 3 em 3;
   - o estado (central_vistos.json: vistos e marca d'água POR
     CONTA), a fila e o posted.json voltam pro repo em
     commit — é a memória entre execuções. O formato antigo
@@ -69,7 +71,13 @@ Telegram já usa; estes modos rodam UMA vez e saem):
     foram entregues (anti-duplicado pelo posted.json e pela
     fila; o mesmo fato vindo de duas páginas entra uma vez
     só, pela página de maior prioridade), produzidos do mais
-    antigo pro mais novo.
+    antigo pro mais novo. No fim SEMPRE sai UMA mensagem
+    final no Telegram: quantos entregou (e por que menos
+    de 5, quando for o caso) ou, entregando zero, o MOTIVO
+    (a leitura falhou, nenhum post recente é de BBB, os
+    recentes já foram entregues ou nenhum passou na
+    produção) — falha nunca é silêncio (pedido dele,
+    2026-12-10 19:31).
   VIGIA_UMA_VEZ=1 → um ciclo de checagem e sai (depuração).
   VIGIA_DURACAO_S=<segundos> → muda a duração do loop.
 
@@ -485,11 +493,27 @@ def produzir_item(entrada):
     return r.returncode
 
 
+def _motivo_falha(codigo):
+    """O motivo curto e genérico de uma produção que falhou,
+    pelo código de saída do produzir.py — é o que vai nos
+    avisos da BBB24H pro dono (sem jargão, sem detalhe
+    interno)."""
+    return {
+        6: "não rendeu post válido (foto/vídeo ou a trava "
+           "de qualidade barrou)",
+        5: "o Telegram falhou na entrega",
+        4: "falha na produção do vídeo",
+    }.get(codigo, "falha na produção")
+
+
 def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM):
     """Produz a fila, do mais antigo pro mais novo, até o
     limite da checagem. O item SÓ sai depois da entrega
     confirmada (código 0 — ou 2, já entregue antes); falhou,
-    conta a tentativa e 3 tentativas descartam a entrada.
+    conta a tentativa e 3 tentativas descartam a entrada —
+    e o descarte avisa UMA vez no Telegram, com o motivo
+    curto da última falha (pedido dele, 2026-12-10 19:31:
+    falha nunca pode ser silêncio).
     `produzir_fn` é injetável (os testes usam um dublê)."""
     stats = {"tentados": 0, "entregues": 0, "descartados": 0}
     restantes = []
@@ -510,6 +534,12 @@ def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM):
                 stats["descartados"] += 1
                 log(f"fila: post {entrada['id']} falhou "
                     f"{FILA_MAX_TENTATIVAS} vezes — descartado")
+                avisar_telegram(
+                    "⚠️ BBB24H: um post da "
+                    f"{NOMES.get(entrada['conta'], entrada['conta'])} "
+                    f"não passou depois de "
+                    f"{FILA_MAX_TENTATIVAS} tentativas e foi "
+                    f"descartado — {_motivo_falha(codigo)}")
             else:
                 restantes.append(entrada)
                 log(f"fila: post {entrada['id']} falhou "
@@ -541,28 +571,45 @@ def _similaridade(a, b):
     return len(wa & wb) / len(wa | wb)
 
 
-def coletar_ultimos5(ler_fn, fila, postados):
+def coletar_ultimos5(ler_fn, fila, postados, diag=None):
     """O modo ÚLTIMOS 5: os 5 posts de BBB mais recentes das
     páginas que ainda NÃO foram entregues — fora os já
     entregues (posted.json), os já enfileirados, respostas,
     RTs e posts sem mídia; o mesmo fato em duas páginas entra
     UMA vez (pela de maior prioridade em CONTAS). Devolve os
     posts do MAIS ANTIGO pro MAIS NOVO (a ordem de produção).
-    `ler_fn(conta)` é injetável pros testes."""
+    `ler_fn(conta)` é injetável pros testes. `diag`, quando
+    vem, é um dict que a função preenche com os contadores
+    da coleta (páginas lidas, já entregues, fora do tema,
+    candidatos) — é dele que sai o MOTIVO da mensagem final
+    do modo (ver executar_ultimos5)."""
+    if diag is not None:
+        for chave in ("lidas", "ja_entregues",
+                      "ja_entregues_bbb", "fora_tema",
+                      "candidatos"):
+            diag.setdefault(chave, 0)
     na_fila = {str(e["id"]) for e in fila}
     candidatos = []
     for conta in CONTAS:
         posts = ler_fn(conta)
         if not posts:
             continue
+        if diag is not None:
+            diag["lidas"] += 1
         for p in posts:
             if p["id"] in postados or p["id"] in na_fila:
+                if diag is not None:
+                    diag["ja_entregues"] += 1
+                    if eh_bbb(p.get("texto")):
+                        diag["ja_entregues_bbb"] += 1
                 continue
             if p.get("reply") or p.get("rt"):
                 continue
             if not p.get("fotos") and not p.get("video"):
                 continue
             if not eh_bbb(p.get("texto")):
+                if diag is not None:
+                    diag["fora_tema"] += 1
                 continue
             candidatos.append((conta, p))
     prioridade = {c: i for i, c in enumerate(CONTAS)}
@@ -576,10 +623,95 @@ def coletar_ultimos5(ler_fn, fila, postados):
                 "escolhido — fica de fora")
             continue
         unicos.append((conta, p))
+    if diag is not None:
+        diag["candidatos"] = len(unicos)
     unicos.sort(key=lambda t: -int(t[1]["id"]))
     escolhidos = unicos[:5]
     escolhidos.reverse()
     return [dict(p, conta=conta) for conta, p in escolhidos]
+
+
+def _complemento_ultimos5(escolhidos, diag, falhas):
+    """Por que saíram MENOS de 5 no ÚLTIMOS 5 — a frase curta
+    que completa a mensagem de sucesso parcial."""
+    if falhas:
+        return ("os outros escolhidos não passaram na "
+                "produção agora")
+    if diag.get("ja_entregues_bbb"):
+        return "os outros recentes já tinham sido entregues"
+    return (f"só achei {len(escolhidos)} com tema BBB "
+            "desta vez")
+
+
+def _mensagem_final_ultimos5(entregues, escolhidos, diag,
+                             falhas):
+    """A mensagem de FECHAMENTO do ÚLTIMOS 5 — sai SEMPRE,
+    entregue ou não (pedido dele, 2026-12-10 19:31). Com
+    entrega: quantos foram e, se menos de 5, o porquê. Sem
+    nenhuma: o motivo, distinguindo leitura falhou / nada
+    de BBB / tudo já entregue / nada passou na produção."""
+    if entregues >= 1:
+        msg = (f"✅ BBB24H: entreguei {entregues} post(s) "
+               "dos mais recentes.")
+        if entregues < 5:
+            msg += " " + _complemento_ultimos5(
+                escolhidos, diag, falhas)
+        return msg
+    if escolhidos:
+        motivo = ("os posts existiam, mas nenhum passou na "
+                  f"produção — {_motivo_falha(falhas[0])}")
+    elif not diag.get("lidas"):
+        motivo = ("não consegui ler as páginas agora — o "
+                  "olho não respondeu em nenhuma rota")
+    elif diag.get("ja_entregues_bbb"):
+        motivo = ("os posts recentes de BBB já foram todos "
+                  "entregues")
+    elif diag.get("fora_tema"):
+        motivo = ("li as páginas, mas nenhum post recente "
+                  "é de tema BBB")
+    elif diag.get("ja_entregues"):
+        motivo = "os posts recentes já foram todos entregues"
+    else:
+        motivo = ("li as páginas, mas não achei post "
+                  "recente aproveitável (só respostas, RTs "
+                  "ou posts sem mídia)")
+    return ("⚠️ BBB24H: não consegui trazer os posts "
+            f"agora — {motivo}")
+
+
+def executar_ultimos5(estado, fila):
+    """O modo ÚLTIMOS 5 inteiro (o dispatch do bot cai
+    aqui): coleta, produz os escolhidos do mais antigo pro
+    mais novo, grava o estado e fecha com a mensagem final
+    no Telegram — SEMPRE, tenha entregue ou não."""
+    postados = ids_postados()
+    diag = {}
+    escolhidos = coletar_ultimos5(
+        lambda c: ler_conta(c)[0], fila, postados, diag)
+    if not escolhidos:
+        log("ÚLTIMOS 5: nenhum post novo de BBB nas "
+            "páginas agora")
+    entregues = 0
+    falhas = []
+    for entrada in escolhidos:
+        codigo = produzir_item(entrada)
+        if codigo in (0, 2):
+            entregues += 1
+            _marcar_visto(estado, entrada["conta"],
+                          entrada["id"])
+        else:
+            falhas.append(codigo)
+            log(f"ÚLTIMOS 5: o post {entrada['id']} não "
+                f"saiu (código {codigo}) — a checagem "
+                "automática pode pegá-lo depois")
+    salvar_json(VISTOS_PATH, estado)
+    git_publicar(f"vigia: ÚLTIMOS 5 — {entregues} "
+                 "entregue(s)")
+    log(f"ÚLTIMOS 5: {entregues} de {len(escolhidos)} "
+        "post(s) entregue(s)")
+    avisar_telegram(_mensagem_final_ultimos5(
+        entregues, escolhidos, diag, falhas))
+    return 0
 
 
 # --------------------------------------------------------------- checagem
@@ -729,33 +861,7 @@ def main():
         return 0 if codigo in (0, 2) else 1
 
     if modo == "ultimos5":
-        postados = ids_postados()
-        escolhidos = coletar_ultimos5(
-            lambda c: ler_conta(c)[0], fila, postados)
-        if not escolhidos:
-            log("ÚLTIMOS 5: nenhum post novo de BBB nas "
-                "páginas agora")
-            avisar_telegram(
-                "ℹ️ BBB24H: nenhum post novo de BBB nas "
-                "páginas vigiadas agora — nada pra entregar.")
-            return 0
-        entregues = 0
-        for entrada in escolhidos:
-            codigo = produzir_item(entrada)
-            if codigo in (0, 2):
-                entregues += 1
-                _marcar_visto(estado, entrada["conta"],
-                              entrada["id"])
-            else:
-                log(f"ÚLTIMOS 5: o post {entrada['id']} não "
-                    f"saiu (código {codigo}) — a checagem "
-                    "automática pode pegá-lo depois")
-        salvar_json(VISTOS_PATH, estado)
-        git_publicar(f"vigia: ÚLTIMOS 5 — {entregues} "
-                     "entregue(s)")
-        log(f"ÚLTIMOS 5: {entregues} de {len(escolhidos)} "
-            "post(s) entregue(s)")
-        return 0
+        return executar_ultimos5(estado, fila)
 
     uma_vez = os.environ.get("VIGIA_UMA_VEZ") == "1"
     fim = time.time() + DURACAO_S
