@@ -1,0 +1,50 @@
+# Vigia da Central Reality — vigia a @centralreality no X e
+# enfileira os posts novos dela pra fábrica produzir com
+# prioridade (pedido do Rangel em 2026-12-10: post automático
+# de TUDO da Central, checagem a cada 3 minutos).
+#
+# O relógio do GitHub só dispara a cada 5 min, então vale o
+# mesmo truque da fábrica: cada execução fica viva ~55 min
+# checando a cada 3 min POR DENTRO (vigia.py), e o gatilho de
+# 5 em 5 min engata a próxima execução. A vigia checa 24h —
+# quem tem horário de produção é a fábrica, não a vigia.
+#
+# A vigia NÃO produz nada, NÃO posta no Instagram e NÃO mexe
+# no posted.json: ela só mantém central_vistos.json (o que já
+# foi visto) e fila_central.json (os posts esperando). Quem
+# consome a fila é o loop normal da fábrica (fabrica.yml),
+# produzindo pelo caminho do link com a entrega de urgência.
+# Grupo de concorrência próprio: vigia e fábrica nunca se
+# sobrepõem entre si mesmas.
+name: Vigia Central Reality
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:  # botão "Run workflow" pra estrear/testar na hora
+
+concurrency:
+  group: vigia-central
+  cancel-in-progress: false
+
+permissions:
+  contents: write  # só pra gravar central_vistos.json e fila_central.json
+
+jobs:
+  vigiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Vigiar a Central Reality (checagem a cada 3 min)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          git config user.name "oxente-vigia"
+          git config user.email "vigia@oxente.visse"
+          python3 vigia.py
