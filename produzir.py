@@ -902,8 +902,8 @@ def _filtro_clipe(idx, i, frames, inicio, fx, fy, meta):
     if _corte_largura_cover(meta["largura"], meta["altura"]) > 0.35:
         return (
             f"{pre},split=2[cs{i}][cd{i}];"
-            f"[cs{i}]scale=2160:3840:"
-            "force_original_aspect_ratio=increase,crop=2160:3840,"
+            f"[cs{i}]scale=1080:1920:"
+            "force_original_aspect_ratio=increase,crop=1080:1920,"
             f"gblur=sigma=50,fps={FPS},setsar=1,format=yuv420p,"
             f"trim=end_frame={frames}[bg{i}];"
             f"[cd{i}]scale=1080:1920:"
@@ -916,7 +916,9 @@ def _filtro_clipe(idx, i, frames, inicio, fx, fy, meta):
         f"{pre},scale=2160:3840:force_original_aspect_ratio=increase,"
         f"crop=2160:3840:x='(in_w-2160)*{fx:.3f}':"
         f"y='(in_h-3840)*{fy:.3f}',fps={FPS},setsar=1,"
-        f"format=yuv420p,trim=end_frame={frames}[b{i}]")
+        # A cena sai em 1080x1920, como as cenas de foto (o concat
+        # exige o mesmo tamanho em todos os trechos).
+        f"format=yuv420p,trim=end_frame={frames},scale=1080:1920[b{i}]")
 
 
 # ---------------------------------------------------------------------- TTS
