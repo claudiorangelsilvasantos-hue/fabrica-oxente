@@ -3575,10 +3575,32 @@ def pacote_central(item, post):
     if modo == "video":
         frames, arquivo_video = extrair_frames_video(
             post.get("video"), WORK)
+        transcricao = None
         if arquivo_video is not None:
             item["_video_arquivo"] = str(arquivo_video)
+            # UNIFICADO (auditoria do Gemini, 2026-12-10):
+            # este caminho (o link manual na fábrica) enxergava
+            # o vídeo MUDO — só os frames. Agora ele OUve o
+            # vídeo igual à forma final da BBB24H
+            # (montar_legenda_bbb24h): transcreve o áudio com
+            # o Whisper da Groq e entrega a transcrição à
+            # compreensão, com a mesma escada de queda.
+            transcricao = transcrever_audio_groq(arquivo_video)
         if frames:
-            pacote = chamar_gemini_video(item, frames)
+            pacote = chamar_gemini_video(item, frames,
+                                         transcricao)
+            if pacote:
+                return pacote, modo
+        if transcricao:
+            # Sem a visão (ou com ela falha), mas COM o que
+            # foi falado: a compreensão de texto ganha a
+            # transcrição inteira como contexto do post.
+            item_t = dict(item)
+            item_t["resumo"] = (
+                (item.get("resumo") or "")
+                + "\n\nTranscrição do áudio do vídeo: "
+                + transcricao)
+            pacote = chamar_gemini([item_t])
             if pacote:
                 return pacote, modo
         log("BBB24H: compreensão do vídeo não rendeu — caindo "

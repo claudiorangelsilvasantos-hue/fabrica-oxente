@@ -52,7 +52,10 @@ O FLUXO de cada checagem:
     descartada — e o descarte AVISA no Telegram, uma vez
     por item, com o motivo curto da última falha. No
     máximo 2 produções por checagem, pra checagem
-    continuar no ritmo de 3 em 3;
+    continuar no ritmo de 3 em 3. A memória de cada item
+    que sai da fila é salva e publicada NA HORA (não só
+    no fim do ciclo): perder o job no timeout do GitHub
+    não perde mais o registro do que já foi entregue;
   - o estado (central_vistos.json: vistos e marca d'água POR
     CONTA), a fila e o posted.json voltam pro repo em
     commit — é a memória entre execuções. O formato antigo
@@ -88,6 +91,19 @@ Durante o episódio de cegueira, o intervalo entre
 checagens espaça pra 6–9 min sorteados (martelar a rota
 limitada do X — o 429 — só prolonga o bloqueio) e volta
 aos 3 min na primeira checagem que ler alguma página.
+E a cegueira também é contada POR CONTA: @centralreality
+ou @choquei mudas por 5 checagens seguidas ganham UM
+aviso próprio por episódio — mesmo com as outras páginas
+respondendo (nesse caso a cegueira geral nunca dispara).
+
+ANTI-RAJADA (auditoria do Gemini, 2026-12-10): dentro de
+um ciclo, as 5 páginas NÃO são lidas no mesmo segundo —
+entre uma e outra há um respiro sorteado de 25–40s (o
+ciclo fecha em ~2,5 min, dentro da janela de 3 min).
+Rajada sincronizada é o que mais dispara o 429 do X. O
+caminho manual (ÚLTIMOS 5/link) não ganha essa espera:
+comando do dono é pra rodar rápido, e o cache do Worker
+segura a rajada dele.
 """
 
 import json
@@ -139,6 +155,15 @@ TERMOS_BBB = [
 # ---------------------------------------------------------------
 
 INTERVALO_S = 180  # a palavra do Rangel: checagem a cada 3 min
+# O respiro ANTI-RAJADA entre a leitura de uma página e
+# outra no ciclo automático (ver espera_entre_contas).
+JITTER_CONTAS_MIN_S = 25
+JITTER_CONTAS_MAX_S = 40
+# A cegueira POR CONTA: as duas páginas que mais importam
+# ganham aviso próprio quando mudam por checagens seguidas
+# — mesmo que as outras sigam respondendo (ver checar_conta).
+CONTAS_ALERTA_CEGA = ("centralreality", "choquei")
+FALHAS_CONTA_PRA_AVISO = 5
 # Cega (nenhuma página respondeu — o 429 do X), a vigia
 # espaça a próxima checagem pra 6–9 min sorteados, até a
 # leitura voltar (ver espera_ate_proxima).
@@ -447,6 +472,22 @@ def git_publicar(mensagem):
         "publicação tenta de novo")
 
 
+def espera_entre_contas():
+    """O respiro ANTI-RAJADA entre a leitura de uma página e
+    outra no ciclo automático: 25–40s sorteados. O 429 do X
+    é disparado por RAJADA — as 5 páginas pedidas no mesmo
+    segundo, a cada 3 min cravados, são a assinatura
+    perfeita de robô (auditoria do Gemini, 2026-12-10).
+    Espaçadas, o ciclo das 5 fecha em ~2,5 min, dentro da
+    janela de 3 min. O caminho MANUAL (ÚLTIMOS 5 e o link
+    direto) NÃO passa por aqui: ele chama ler_conta direto,
+    sem espera entre contas — comando do dono é pra rodar
+    rápido, e quem segura a rajada dele é o cache do
+    Worker."""
+    time.sleep(random.uniform(JITTER_CONTAS_MIN_S,
+                              JITTER_CONTAS_MAX_S))
+
+
 def espera_ate_proxima(estado):
     """Quanto esperar até a próxima checagem do loop. Com
     leitura, os 3 min da palavra do Rangel. CEGA (a última
@@ -543,7 +584,8 @@ def _motivo_falha(codigo):
     }.get(codigo, "falha na produção")
 
 
-def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM):
+def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM,
+                   apos_entrega=None):
     """Produz a fila, do mais antigo pro mais novo, até o
     limite da checagem. O item SÓ sai depois da entrega
     confirmada (código 0 — ou 2, já entregue antes); falhou,
@@ -551,10 +593,17 @@ def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM):
     e o descarte avisa UMA vez no Telegram, com o motivo
     curto da última falha (pedido dele, 2026-12-10 19:31:
     falha nunca pode ser silêncio).
-    `produzir_fn` é injetável (os testes usam um dublê)."""
+    `produzir_fn` é injetável (os testes usam um dublê).
+    `apos_entrega`, quando vem, é chamado IMEDIATAMENTE
+    depois que um item SAI da fila (entregue ou descartado),
+    já com a fila atualizada: é o gancho pra salvar e
+    publicar a memória na hora — se o job morrer no
+    timeout do GitHub no meio do ciclo, o registro do que
+    já saiu NÃO se perde mais (auditoria do Gemini)."""
     stats = {"tentados": 0, "entregues": 0, "descartados": 0}
+    entradas = list(fila)
     restantes = []
-    for entrada in fila:
+    for i, entrada in enumerate(entradas):
         if stats["tentados"] >= limite:
             restantes.append(entrada)
             continue
@@ -564,6 +613,9 @@ def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM):
             stats["entregues"] += 1
             log(f"fila: post {entrada['id']} entregue — fora "
                 "da fila")
+            if apos_entrega is not None:
+                fila[:] = restantes + entradas[i + 1:]
+                apos_entrega()
         else:
             entrada["tentativas"] = (int(entrada.get(
                 "tentativas") or 0) + 1)
@@ -577,6 +629,9 @@ def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM):
                     f"não passou depois de "
                     f"{FILA_MAX_TENTATIVAS} tentativas e foi "
                     f"descartado — {_motivo_falha(codigo)}")
+                if apos_entrega is not None:
+                    fila[:] = restantes + entradas[i + 1:]
+                    apos_entrega()
             else:
                 restantes.append(entrada)
                 log(f"fila: post {entrada['id']} falhou "
@@ -766,9 +821,36 @@ def checar_conta(conta, est, fila, postados):
     novos de BBB. Devolve (leu, mudou)."""
     posts, rota = ler_conta(conta)
     if posts is None:
+        # A cegueira DESTA conta conta separada: a Central e
+        # a Choquei mudas por 5 checagens seguidas ganham UM
+        # aviso próprio — mesmo com as outras páginas
+        # respondendo (aí a cegueira geral nunca dispara e o
+        # dono ficaria sem saber). O contador e a trava do
+        # aviso moram no estado da conta (est["falhas"] e
+        # est["cega_aviso"]) e zeram quando ela volta a ler.
+        est["falhas"] = int(est.get("falhas") or 0) + 1
         log(f"{NOMES[conta]}: nenhuma rota respondeu nesta "
-            "checagem")
-        return False, False
+            f"checagem (falha {est['falhas']} seguida(s) "
+            "desta página)")
+        if conta in CONTAS_ALERTA_CEGA \
+                and est["falhas"] >= FALHAS_CONTA_PRA_AVISO \
+                and not est.get("cega_aviso"):
+            if avisar_telegram(
+                    "👁️⚠️ A vigia está sem leitura da "
+                    f"{NOMES[conta]} há "
+                    f"{FALHAS_CONTA_PRA_AVISO} checagens "
+                    "seguidas — as outras páginas seguem "
+                    "sendo vigiadas, mas essa está muda. "
+                    "Continuo tentando."):
+                est["cega_aviso"] = True
+        return False, True
+    # Leu: a conta se recuperou — zera o contador dela e
+    # rearma o aviso (um episódio novo avisa de novo). O
+    # reset é mudança de estado e entra no `mudou`.
+    recuperou = bool(est.get("falhas") or est.get("cega_aviso"))
+    if recuperou:
+        est["falhas"] = 0
+        est["cega_aviso"] = False
     vistos = {str(v) for v in est.get("vistos", [])}
     marca = int(est.get("marca") or 0)
     if not est.get("inicializado"):
@@ -788,7 +870,7 @@ def checar_conta(conta, est, fila, postados):
     for p in posts:
         vistos.add(p["id"])
     maior = max([int(p["id"]) for p in posts] + [marca])
-    mudou = maior != marca
+    mudou = maior != marca or recuperou
     est["marca"] = str(maior)
     est["vistos"] = sorted(vistos, key=int)[-MAX_VISTOS:]
     entrou = 0
@@ -825,7 +907,11 @@ def checar_tudo(estado, fila):
     postados = ids_postados()
     lidas = 0
     mudou = False
-    for conta in CONTAS:
+    for i, conta in enumerate(CONTAS):
+        if i:
+            # Anti-rajada: uma página por vez, com respiro
+            # sorteado entre elas (ver espera_entre_contas).
+            espera_entre_contas()
         leu, m = checar_conta(conta, estado["contas"][conta],
                               fila, postados)
         lidas += 1 if leu else 0
@@ -928,7 +1014,16 @@ def main():
                                    or 0) + 1
         stats = {"tentados": 0, "entregues": 0, "descartados": 0}
         if fila:
-            stats = processar_fila(fila, produzir_item)
+            def _publicar_agora():
+                # A memória de CADA item que sai da fila é
+                # salva e publicada NA HORA (ver o gancho
+                # apos_entrega do processar_fila): perder o
+                # job no timeout não perde mais o registro.
+                salvar_json(VISTOS_PATH, estado)
+                salvar_json(FILA_PATH, {"fila": fila})
+                git_publicar("vigia: item da fila entregue")
+            stats = processar_fila(fila, produzir_item,
+                                   apos_entrega=_publicar_agora)
             if stats["tentados"]:
                 mudou = True
         if mudou:
