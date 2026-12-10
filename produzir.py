@@ -221,6 +221,49 @@ PORTAIS = [
      "feeds": ["https://choquei.com/feed/"]},
 ]
 
+# FONTES GERENCIÁVEIS PELO BOT (pedido do dono, 2026-12-10): se
+# existir um fontes.json na raiz do repo, é ELE que manda na lista
+# de portais — é esse arquivo que os comandos FONTES / ADD FONTE /
+# TIRAR FONTE do bot editam. Fallback absoluto: arquivo ausente,
+# ilegível, vazio ou sem nenhuma fonte ativa utilizável = vale a
+# lista PORTAIS acima, do jeito que sempre foi, sem travar nada.
+def _carregar_fontes_json():
+    try:
+        dados = json.loads(
+            (RAIZ / "fontes.json").read_text(encoding="utf-8"))
+        lista = dados.get("fontes") if isinstance(dados, dict) else dados
+        portais = []
+        for f in lista or []:
+            if not isinstance(f, dict) or f.get("ativa") is False:
+                continue
+            feeds = f.get("feeds") or (
+                [f["feed"]] if f.get("feed") else [])
+            feeds = [u for u in feeds
+                     if isinstance(u, str) and u.startswith("http")]
+            nome = str(f.get("nome") or "").strip()
+            if not nome or not feeds:
+                continue
+            portais.append({
+                "nome": nome,
+                "fonte": str(f.get("fonte") or nome),
+                "capa": str(f.get("capa") or feeds[0]),
+                "feeds": feeds})
+        return portais
+    except Exception:
+        return []
+
+
+_fontes_do_json = _carregar_fontes_json()
+if _fontes_do_json:
+    PORTAIS = _fontes_do_json
+
+# CRIAR POST com fotos do dono: quando o bot dispara a produção
+# com as fotos que o dono mandou (env FOTOS_USUARIO), os caminhos
+# delas (arquivos já no repo, em uploads/) entram aqui em main() e
+# o baixar_imagens devolve ESSAS fotos em vez de baixar as da
+# matéria. Lista vazia = comportamento de sempre.
+_FOTOS_DO_DONO = []
+
 # Google Notícias como rede de segurança: se nenhum portal responder,
 # o assunto vem daqui (o crédito "Fonte:" continua sendo o veículo original).
 GOOGLE_NEWS = ("https://news.google.com/rss/search?"
@@ -1668,6 +1711,12 @@ def imagem_parece_marca(img):
 
 def baixar_imagens(item, destino, qtd=3):
     """Baixa as fotos da matéria. Devolve a lista de arquivos jpg."""
+    if _FOTOS_DO_DONO:
+        # CRIAR POST com as fotos do dono: a montagem usa as fotos
+        # DELE, não as da matéria (pedido dele, 2026-12-10).
+        log(f"baixar_imagens: usando {len(_FOTOS_DO_DONO)} "
+            "foto(s) do dono (CRIAR POST)")
+        return list(_FOTOS_DO_DONO)
     from PIL import Image
     urls = list(dict.fromkeys(item.get("imagens", [])))
     if len(urls) < qtd and item.get("link"):
@@ -2426,6 +2475,34 @@ def _celula_capa(img, cw, ch):
     return r.crop((x, y, x + cw, y + ch))
 
 
+def _faixa_anunciante(tela):
+    """A logo do ANUNCIANTE na faixa branca inferior da capa
+    (150px, y 1770..1920): se existir assets/logo_anunciante.png
+    (gravada pelo bot com o comando LOGO ANUNCIANTE), desenha a
+    imagem CENTRALIZADA na faixa e devolve True. Arquivo ausente
+    ou qualquer erro = False, e a capa segue com o texto
+    'SUA LOGO AQUI' de sempre — nunca trava a produção."""
+    try:
+        caminho = RAIZ / "assets" / "logo_anunciante.png"
+        if not caminho.exists():
+            return False
+        from PIL import Image
+        img = Image.open(caminho).convert("RGBA")
+        escala = min(120 / img.height, 900 / img.width, 1.0)
+        if escala < 1.0:
+            img = img.resize(
+                (max(1, round(img.width * escala)),
+                 max(1, round(img.height * escala))))
+        x = (1080 - img.width) // 2
+        y = 1770 + (150 - img.height) // 2
+        tela.paste(img, (x, y), img)
+        log("capa: faixa com a logo do anunciante")
+        return True
+    except Exception as e:
+        log(f"capa: logo do anunciante falhou ({e}) — texto no lugar")
+        return False
+
+
 def gerar_capa(titulo, fotos, saida):
     """Monta a capa no modelo 'cartão expandido' (1080x1920, PIL —
     desenho determinístico, igual ao carrossel da casa), aprovado
@@ -2490,13 +2567,16 @@ def gerar_capa(titulo, fotos, saida):
                   fill=(255, 255, 255))
         logo180 = _logo_redonda(180)
         tela.paste(logo180, (540 - 90, cy - 90), logo180)
-        # Faixa branca do anunciante: só o texto, centralizado.
-        f_faixa = ImageFont.truetype(FONT, 46)
-        faixa = "SUA LOGO AQUI"
-        bb = d.textbbox((0, 0), faixa, font=f_faixa)
-        fx = (1080 - (bb[2] - bb[0])) // 2 - bb[0]
-        fy = 1770 + (150 - (bb[3] - bb[1])) // 2 - bb[1]
-        d.text((fx, fy), faixa, font=f_faixa, fill=(60, 60, 60))
+        # Faixa branca do anunciante: com a imagem do anunciante
+        # gravada (assets/logo_anunciante.png), ela vai
+        # centralizada na faixa; sem ela, o texto de sempre.
+        if not _faixa_anunciante(tela):
+            f_faixa = ImageFont.truetype(FONT, 46)
+            faixa = "SUA LOGO AQUI"
+            bb = d.textbbox((0, 0), faixa, font=f_faixa)
+            fx = (1080 - (bb[2] - bb[0])) // 2 - bb[0]
+            fy = 1770 + (150 - (bb[3] - bb[1])) // 2 - bb[1]
+            d.text((fx, fy), faixa, font=f_faixa, fill=(60, 60, 60))
         tela.save(saida, "PNG")
         log(f"capa nova pronta: {saida}")
         return saida
@@ -4161,6 +4241,86 @@ AMOSTRA = {
 }
 
 
+def _criar_carrossel(eventos):
+    """CRIAR CARROSSEL <assunto> (pedido do dono, 2026-12-10):
+    fluxo isolado, disparado pelo bot via workflow_dispatch.
+    Pesquisa o tema nos feeds da casa (o mesmo casamento do
+    BUSCAR), baixa as fotos reais da matéria pelo portão de
+    sempre e entrega o CARROSSEL da casa (cartão + fotos cheias)
+    + a legenda, em mensagens separadas no Telegram, registrando
+    o evento no posted.json. Sem casamento ou sem fotos
+    aprovadas: avisa no Telegram e sai com o código 6."""
+    tema = os.environ.get("TEMA", "").strip()
+    if not tema:
+        log("CRIAR CARROSSEL sem tema — nada a fazer")
+        return 6
+    candidatos = [c for c in coletar_candidatos()
+                  if not eh_propaganda(c)]
+    registrar_lote(candidatos)
+    palavras = _palavras_tema(tema)
+    casados = [c for c in candidatos if _tema_casa(c, palavras)]
+    log(f"CRIAR CARROSSEL '{tema}': {len(casados)} item(ns) "
+        "casando nos feeds da casa")
+    if not casados:
+        _avisar_buscar(tema)
+        return 6
+    pacote = chamar_gemini(casados, tema)
+    ordem = []
+    if pacote:
+        idx = pacote["indice"] - 1
+        if 0 <= idx < len(casados):
+            ordem.append((casados[idx], pacote))
+    ordem += [(c, None) for c in casados]
+    vistos = set()
+    for cand, pac in ordem:
+        chave = chave_evento(cand["titulo"], cand["fonte"])
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        if ja_postado(chave, eventos) or \
+                titulo_ja_entregue(cand["titulo"], eventos):
+            continue
+        fotos = baixar_imagens(cand, WORK, qtd=4)
+        if not fotos or len(fotos) < 2:
+            log("CRIAR CARROSSEL: fotos insuficientes em '"
+                + cand["titulo"][:60] + "' — próximo candidato")
+            continue
+        titulo = cand["titulo"]
+        if pac:
+            legenda = montar_legenda_ia(pac)
+        else:
+            legenda = montar_legenda_local(cand)
+        legenda = deduplicar_paragrafos(legenda)
+        itens = gerar_carrossel(titulo, fotos, WORK / "carrossel")
+        if itens is None:
+            continue
+        (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
+        log("legenda pronta:\n" + legenda)
+        ok = True
+        for f in itens:
+            if not _enviar_foto(f):
+                ok = False
+                break
+        if ok:
+            ok = bool(_telegram_json(
+                "sendMessage",
+                {"chat_id": os.environ.get("TELEGRAM_CHAT_ID", ""),
+                 "text": legenda}))
+        if not ok:
+            log("CRIAR CARROSSEL: a entrega no Telegram falhou")
+            return 5
+        eventos.append({
+            "chave": chave, "titulo": titulo,
+            "fonte": cand["fonte"], "link": cand.get("link", ""),
+            "data": datetime.now(timezone.utc).isoformat(),
+            "formato": "carrossel-criar"})
+        _gravar_posted(eventos)
+        log(f"CRIAR CARROSSEL entregue: {titulo[:60]}")
+        return 0
+    _avisar_buscar(tema)
+    return 6
+
+
 def main():
     if "--pausa-ritmo" in sys.argv:
         # O loop do fabrica.yml pergunta a pausa do ritmo da
@@ -4545,6 +4705,24 @@ def main():
         tmp.replace(POSTED)
         log(f"evento gravado no posted.json: {pronto_f['chave']}")
         return 0
+
+    # CRIAR POST / CRIAR CARROSSEL sob demanda (bot, 2026-12-10):
+    # fluxo isolado por workflow_dispatch — não mexe no ciclo
+    # automático. O CARROSSEL tem o caminho próprio; o POST segue
+    # pelo fluxo do tema (TEMA) logo abaixo, com as fotos do dono
+    # quando elas vêm (env FOTOS_USUARIO: caminhos no repo, em
+    # uploads/, que o baixar_imagens passa a devolver).
+    modo_criar = os.environ.get("MODO_CRIAR", "").strip().lower()
+    if modo_criar == "carrossel":
+        return _criar_carrossel(eventos)
+    if modo_criar == "post":
+        for _p in os.environ.get("FOTOS_USUARIO", "").split(","):
+            _p = _p.strip()
+            if _p and (RAIZ / _p).exists():
+                _FOTOS_DO_DONO.append(str(RAIZ / _p))
+        if _FOTOS_DO_DONO:
+            log(f"CRIAR POST: {len(_FOTOS_DO_DONO)} foto(s) do "
+                "dono ativas nesta produção")
 
     tema = os.environ.get("TEMA", "").strip()
     # A fila da BBB24H NÃO é mais consumida aqui: desde a

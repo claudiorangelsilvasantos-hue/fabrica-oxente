@@ -1,0 +1,52 @@
+{
+  "fontes": [
+    {
+      "nome": "G1",
+      "fonte": "G1",
+      "capa": "https://g1.globo.com/",
+      "feeds": [
+        "https://g1.globo.com/rss/g1/",
+        "https://g1.globo.com/pop-arte/rss2.xml",
+        "https://g1.globo.com/se/sergipe/rss2.xml"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Hugo Gloss",
+      "fonte": "Hugo Gloss",
+      "capa": "https://hugogloss.uol.com.br/",
+      "feeds": [
+        "https://hugogloss.uol.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Léo Dias",
+      "fonte": "Léo Dias",
+      "capa": "https://portalleodias.com/",
+      "feeds": [
+        "https://portalleodias.com/feed/",
+        "https://www.leodias.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "UOL",
+      "fonte": "UOL",
+      "capa": "https://www.uol.com.br/",
+      "feeds": [
+        "https://rss.uol.com.br/feed/noticias.xml"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Choquei",
+      "fonte": "Choquei",
+      "capa": "https://choquei.com/",
+      "feeds": [
+        "https://choquei.com/feed/"
+      ],
+      "ativa": true
+    }
+  ]
+}
