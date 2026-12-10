@@ -22,6 +22,9 @@ O que ele faz, em ordem:
      Tendo 2 fotos distintas, o vídeo ABRE com a capa "cartão expandido"
      (composta em PIL, ~2,5s sobre a narração da cena 1) e a imagem da
      capa vai junto na entrega, pra ele usar como capa ao postar.
+     Se a página da matéria tiver VÍDEO próprio, as cenas usam cortes
+     MUDOS dele (o áudio original nunca entra — a narração é sempre
+     a TTS); sem vídeo, as cenas são as fotos, como sempre.
   5. Manda a CAPA (se houver), depois o VÍDEO SOZINHO e por fim a
      LEGENDA SOZINHA pro Telegram — cada um na sua mensagem.
   6. Só depois da entrega, grava o evento no posted.json.
@@ -729,6 +732,166 @@ def imagens_amostra(destino):
     return arquivos
 
 
+# ------------------------------------------------------------------ clipes
+CLIPE_MAX_MB = 60  # teto do download do vídeo da matéria
+
+
+def descobrir_video(item):
+    """Procura o vídeo da PRÓPRIA matéria na página dela (o mesmo
+    link de onde saem as fotos): og:video, twitter:player:stream,
+    <video src>/<source src> e JSON-LD VideoObject (contentUrl).
+    Só vale ARQUIVO de vídeo direto (mp4/webm/mov/m4v) — player
+    embedado de outro site não é vídeo da matéria. Devolve a URL
+    ou None."""
+    link = item.get("link")
+    if not link:
+        return None
+    raw = baixar(link, timeout=20)
+    if not raw:
+        return None
+    texto = raw.decode("utf-8", "ignore")
+    achados = []
+
+    def meta(prop):
+        for padrao in (
+                rf'<meta[^>]+(?:property|name)="{re.escape(prop)}"'
+                rf'[^>]+content="([^"]+)"',
+                rf'<meta[^>]+content="([^"]+)"'
+                rf'[^>]+(?:property|name)="{re.escape(prop)}"'):
+            m = re.search(padrao, texto, re.I)
+            if m:
+                return html.unescape(m.group(1))
+        return None
+
+    for prop in ("og:video:secure_url", "og:video:url", "og:video",
+                 "twitter:player:stream"):
+        u = meta(prop)
+        if u:
+            achados.append(u)
+    # JSON-LD: VideoObject com contentUrl (varre @graph e listas)
+    for bloco in re.findall(
+            r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>',
+            texto, re.I | re.S):
+        try:
+            dados = json.loads(bloco.strip())
+        except Exception:
+            continue
+        pilha = dados if isinstance(dados, list) else [dados]
+        while pilha:
+            no = pilha.pop()
+            if isinstance(no, dict):
+                if str(no.get("@type", "")).lower() == "videoobject":
+                    for chave in ("contentUrl", "embedUrl"):
+                        if no.get(chave):
+                            achados.append(str(no[chave]))
+                pilha.extend(no.values())
+            elif isinstance(no, list):
+                pilha.extend(no)
+    for m in re.finditer(r'<video[^>]*\bsrc="([^"]+)"', texto, re.I):
+        achados.append(html.unescape(m.group(1)))
+    for bloco in re.findall(r"<video[^>]*>(.*?)</video>", texto,
+                             re.I | re.S):
+        for m in re.finditer(r'<source[^>]*\bsrc="([^"]+)"', bloco,
+                             re.I):
+            achados.append(html.unescape(m.group(1)))
+    for u in achados:
+        u = urllib.parse.urljoin(link, u.strip())
+        if urllib.parse.urlparse(u).path.lower().endswith(
+                (".mp4", ".webm", ".mov", ".m4v")):
+            log(f"vídeo da matéria encontrado: {u[:90]}")
+            return u
+    return None
+
+
+def _meta_video(arquivo):
+    """Largura/altura/duração do clipe via ffprobe. None se o
+    arquivo não for um vídeo válido com stream de vídeo."""
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0",
+         "-show_entries", "stream=width,height",
+         "-show_entries", "format=duration", "-of", "json",
+         str(arquivo)], capture_output=True, text=True)
+    try:
+        d = json.loads(r.stdout)
+        st = d["streams"][0]
+        return {"largura": int(st["width"]),
+                "altura": int(st["height"]),
+                "dur": float(d["format"]["duration"])}
+    except Exception:
+        return None
+
+
+def baixar_video(url, destino):
+    """Baixa o vídeo da matéria com teto de ~60 MB e valida com
+    ffprobe. Devolve (caminho, meta) ou (None, None): qualquer
+    problema (download, tamanho, arquivo inválido) vira 'sem
+    clipe' e a produção segue com as fotos, sem travar."""
+    limite = CLIPE_MAX_MB * 1024 * 1024
+    total = 0
+    try:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=30) as r, \
+                open(destino, "wb") as f:
+            while True:
+                pedaco = r.read(262144)
+                if not pedaco:
+                    break
+                total += len(pedaco)
+                if total > limite:
+                    log(f"clipe passa de {CLIPE_MAX_MB} MB — "
+                        "abandonado, seguindo com as fotos")
+                    f.close()
+                    destino.unlink(missing_ok=True)
+                    return None, None
+                f.write(pedaco)
+    except Exception as e:
+        log(f"download do clipe falhou: {e} — seguindo com as fotos")
+        return None, None
+    meta = _meta_video(destino)
+    if not meta:
+        log("clipe inválido (ffprobe não leu vídeo) — seguindo "
+            "com as fotos")
+        try:
+            destino.unlink()
+        except Exception:
+            pass
+        return None, None
+    log(f"clipe pronto: {meta['largura']}x{meta['altura']}, "
+        f"{meta['dur']:.1f}s, {total // 1048576} MB")
+    return destino, meta
+
+
+def _filtro_clipe(idx, i, frames, inicio, fx, fy, meta):
+    """O visual da cena i a partir do vídeo da matéria: um corte
+    MUDO de `frames` frames começando em `inicio` segundos (o
+    áudio do clipe NUNCA entra — quem fala é a narração TTS).
+    Enquadramento com a regra da casa: se o cover cortaria mais
+    de 35% da largura (clipe largo 16:9 comendo os rostos das
+    pontas), vai de fit sobre o fundo desfocado do próprio clipe;
+    senão, cover com foco, como nas fotos."""
+    seg = frames / FPS
+    pre = (f"[{idx}:v]trim=start={inicio:.2f}:duration={seg:.3f},"
+           "setpts=PTS-STARTPTS")
+    if _corte_largura_cover(meta["largura"], meta["altura"]) > 0.35:
+        return (
+            f"{pre},split=2[cs{i}][cd{i}];"
+            f"[cs{i}]scale=2160:3840:"
+            "force_original_aspect_ratio=increase,crop=2160:3840,"
+            f"gblur=sigma=50,fps={FPS},setsar=1,format=yuv420p,"
+            f"trim=end_frame={frames}[bg{i}];"
+            f"[cd{i}]scale=1080:1920:"
+            "force_original_aspect_ratio=decrease,"
+            f"fps={FPS},setsar=1,format=rgba,trim=end_frame={frames}"
+            f"[fg{i}];"
+            f"[bg{i}][fg{i}]overlay=(W-w)/2:(H-h)/2,"
+            f"format=yuv420p[b{i}]")
+    return (
+        f"{pre},scale=2160:3840:force_original_aspect_ratio=increase,"
+        f"crop=2160:3840:x='(in_w-2160)*{fx:.3f}':"
+        f"y='(in_h-3840)*{fy:.3f}',fps={FPS},setsar=1,"
+        f"format=yuv420p,trim=end_frame={frames}[b{i}]")
+
+
 # ---------------------------------------------------------------------- TTS
 def gerar_narracao(texto, saida, tentar_tts=True):
     """Narração com edge-tts (voz masculina). 3 tentativas.
@@ -1088,17 +1251,24 @@ def _corte_largura_cover(largura, altura):
     return 1 - alvo / aspecto
 
 
-def renderizar(fotos, audio, titulo, narracao, saida, capa=None):
+def renderizar(fotos, audio, titulo, narracao, saida, capa=None,
+               clipe=None, clipe_meta=None):
     """Monta o Reel 1080x1920. Filtros copiados do render_reel.py da casa
     (zoompan 1,00 -> 1,07) e do build_reel_v8.sh (logo, título, final).
     Com `capa` (a imagem do cartão expandido), o vídeo ABRE com ela:
     a capa é o visual dos primeiros ~2,5s da cena 1 (a narração da
-    cena 1 toca por cima) e a foto da cena 1 entra pelo restante —
-    duração total e sincronia narração↔cenas não mudam."""
+    cena 1 toca por cima) e o visual da cena 1 entra pelo restante —
+    duração total e sincronia narração↔cenas não mudam.
+    Com `clipe` (o vídeo da própria matéria), TODAS as cenas usam
+    cortes MUDOS dele em vez das fotos — o áudio original do clipe
+    nunca entra, quem fala é a narração TTS (regra da casa)."""
     dur_total = duracao_audio(audio)
     n = len(fotos)
     dur_cena = dur_total / n
     logo = logo_transparente()
+    if clipe and not clipe_meta:
+        log("clipe sem metadados — ignorando o clipe")
+        clipe = None
     capa_frames = 0
     if capa:
         # A capa mora DENTRO da cena 1: ela toma os primeiros frames
@@ -1107,6 +1277,11 @@ def renderizar(fotos, audio, titulo, narracao, saida, capa=None):
                           max(1, round(dur_cena * FPS)) - 1)
         if capa_frames < 1:
             capa_frames = 0
+    # Índice da entrada do clipe no ffmpeg: depois de fotos, áudio,
+    # encerramento, silêncio, logo e (se houver) capa.
+    idx_clipe = None
+    if clipe:
+        idx_clipe = n + 4 + (1 if capa_frames else 0)
     trechos = dividir_roteiro(narracao, n)
     textos = [titulo] + [(trechos[i] or titulo) for i in range(1, n)]
 
@@ -1126,7 +1301,14 @@ def renderizar(fotos, audio, titulo, narracao, saida, capa=None):
                 _fw, _fh = _im.size
         except Exception:
             _fw = _fh = 0
-        if _corte_largura_cover(_fw, _fh) > 0.35:
+        if clipe:
+            # Cena com corte do vídeo da matéria: cada cena pega um
+            # trecho novo do clipe (a cena 1 começa depois da capa).
+            inicio = i * dur_cena + (capa_frames / FPS if i == 0
+                                     else 0.0)
+            base = _filtro_clipe(idx_clipe, i, frames, inicio, fx, fy,
+                                 clipe_meta)
+        elif _corte_largura_cover(_fw, _fh) > 0.35:
             # Foto larga demais pro cover: cortaria mais de ~35% da
             # largura e comeria os rostos das pontas (regra da casa:
             # rosto sempre inteiro, com margem). Vai de ENCAIXE: a foto
@@ -1212,6 +1394,10 @@ def renderizar(fotos, audio, titulo, narracao, saida, capa=None):
     if capa_frames:
         cmd += ["-loop", "1", "-t", f"{capa_frames / FPS:.3f}",
                 "-i", str(capa)]
+    if clipe:
+        # Em loop infinito: clipe curto cobre qualquer duração de
+        # cena via os trim por cena. Só o vídeo entra (nunca o áudio).
+        cmd += ["-stream_loop", "-1", "-i", str(clipe)]
     cmd += ["-filter_complex", filtro, "-map", "[v]", "-map", "[a]",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
@@ -1364,6 +1550,7 @@ def main():
         return 4
 
     eventos = carregar_posted()
+    clipe, clipe_meta = None, None
     if seco:
         log("DRY-RUN: assunto de AMOSTRA, sem rede e sem chaves")
         item = dict(AMOSTRA)
@@ -1439,6 +1626,13 @@ def main():
         if len(fotos) < 2:
             log("ERRO: não consegui baixar fotos da matéria")
             return 4
+        # Vídeo da própria matéria? As cenas usam cortes mudos dele.
+        # Sem vídeo (ou com qualquer problema no download), ficam
+        # as fotos como sempre — nunca trava a produção.
+        url_video = descobrir_video(item)
+        if url_video:
+            clipe, clipe_meta = baixar_video(url_video,
+                                             WORK / "clipe.mp4")
 
     if not validar_legenda_final(legenda):
         log("ERRO: legenda fora do padrão da casa — execução parada")
@@ -1456,9 +1650,26 @@ def main():
     capa = gerar_capa(titulo, fotos, WORK / "capa.png")
 
     video = WORK / "video.mp4"
-    if not renderizar(fotos, audio, titulo, narracao, video, capa=capa):
-        log("ERRO: render falhou")
-        return 4
+    if not renderizar(fotos, audio, titulo, narracao, video, capa=capa,
+                      clipe=clipe, clipe_meta=clipe_meta):
+        if clipe or capa:
+            # Trava de segurança: se o render com capa/clipe quebrar,
+            # o post sai do jeito antigo (só fotos) em vez de morrer.
+            log("render com capa/clipe falhou — tentando de novo "
+                "só com as fotos")
+            if not renderizar(fotos, audio, titulo, narracao, video):
+                log("ERRO: render falhou")
+                return 4
+        else:
+            log("ERRO: render falhou")
+            return 4
+    if clipe:
+        # O clipe já está dentro do vídeo: o arquivo baixado era
+        # cache só desta produção e é apagado no fim dela.
+        try:
+            Path(clipe).unlink()
+        except Exception:
+            pass
 
     if seco:
         log("DRY-RUN OK: vídeo + legenda gerados, nada enviado. "
