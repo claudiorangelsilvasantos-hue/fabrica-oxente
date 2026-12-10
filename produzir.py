@@ -32,6 +32,19 @@ O que ele faz, em ordem:
      LEGENDA SOZINHA pro Telegram — cada um na sua mensagem.
   6. Só depois da entrega, grava o evento no posted.json.
 
+  Antes de qualquer envio, o post PRONTO passa pela TRAVA FINAL
+  DE QUALIDADE (trava_final_post): legenda sem crédito de foto no
+  corpo e sem propaganda/CTA do veículo (a limpeza editorial —
+  remover_creditos + remover_propaganda — roda em todos os
+  caminhos de texto, e a trava confere o resultado), sem parágrafo
+  repetido, pergunta final uma vez só, estrutura corpo → Fonte: →
+  pergunta → exatamente 5 hashtags, corpo terminando em frase
+  completa, nenhum caractere que vire □, vídeo 1080x1920 com a
+  duração da narração + 4s, fotos só da própria matéria e capa
+  presente quando há 2+ fotos distintas. Post barrado NÃO é
+  entregue: o candidato é descartado e a produção segue pro
+  próximo assunto (no BUSCAR, barrar tudo = código 6).
+
 NUNCA posta no Instagram — só entrega vídeo + legenda no Telegram.
 NUNCA lê nem escreve nenhuma chave real: tudo vem de variável de ambiente.
 
@@ -158,25 +171,64 @@ def descobrir_feed(capa):
 def limpar_html(s):
     s = re.sub(r"<[^>]+>", " ", s or "")
     s = html.unescape(s)
-    return remover_creditos(re.sub(r"\s+", " ", s).strip())
+    return limpar_texto_editorial(re.sub(r"\s+", " ", s).strip())
+
+
+# Segmento que denuncia crédito de foto numa cadeia com barras:
+# "Jornal Nacional/Reprodução/Arquivo", "Reprodução/G1",
+# "Nome/Arquivo", "G1/Reprodução". O 1º segmento pode ter espaços
+# (é o nome do veículo/agência); os demais são palavras coladas
+# nas barras, e pelo menos um segmento é palavra de crédito.
+_SEG_CREDITO = r"(?:reprodu[çc][ãa]o|arquivo|divulga[çc][ãa]o)"
+_CADEIA_CREDITO = (
+    r"(?:[\wÀ-ÿ'’.&-]+(?:\s+[\wÀ-ÿ'’.&-]+){0,3}\s*/\s*"
+    + _SEG_CREDITO + r"(?:\s*/\s*[\wÀ-ÿ'’.&-]+)*"
+    r"|" + _SEG_CREDITO + r"(?:\s*/\s*[\wÀ-ÿ'’.&-]+)+)")
+
+
+def _tirar_caption_colada(t):
+    """A legenda da foto vem COLADA no começo do resumo do feed,
+    seguida da cadeia de crédito: 'Torneira sem água Jornal
+    Nacional/Reprodução/Arquivo Uma manutenção emergencial...'
+    (matéria de São Cristóvão, G1, 2026-12-10). Se o trecho antes
+    da cadeia, no começo da linha/parágrafo, é um fragmento curto
+    SEM pontuação de frase, ele é a legenda da foto — sai junto
+    com o crédito. Se antes há uma frase de verdade (com ponto),
+    ela fica e só a cadeia é removida (na limpeza geral)."""
+    linhas = t.split("\n")
+    for i, ln in enumerate(linhas):
+        m = re.search(_CADEIA_CREDITO, ln, flags=re.I)
+        if m and m.start() <= 80:
+            antes = ln[:m.start()]
+            if (antes.strip() and not re.search(r"[.!?…]", antes)
+                    and len(antes.split()) <= 8):
+                linhas[i] = ln[m.end():].lstrip(" :;—–-")
+    return "\n".join(linhas)
 
 
 def remover_creditos(texto):
     """Tira o crédito de foto/agência do MEIO do texto — ele vazava do
     resumo do feed pra narração, pras frases de cena e pro corpo da
     legenda (ex.: 'Ascom Arthur Henrique/Divulgação' no meio do corpo,
-    no Reel de Roraima). Crédito na casa é um só: a linha 'Fonte:' da
-    legenda. Preserva as quebras de linha (a legenda é montada com
-    parágrafos); só limpa dentro do texto corrido."""
+    no Reel de Roraima; e 'Jornal Nacional/Reprodução/Arquivo' colado
+    no começo do corpo, na matéria de São Cristóvão). Crédito na casa
+    é um só: a linha 'Fonte:' da legenda. Preserva as quebras de
+    linha (a legenda é montada com parágrafos); só limpa dentro do
+    texto corrido."""
     if not texto:
         return ""
     t = str(texto)
+    # Legenda de foto colada no início + a cadeia de crédito dela.
+    t = _tirar_caption_colada(t)
+    # Cadeias de crédito com barras, em qualquer posição:
+    # "Veículo/Reprodução/Arquivo", "Reprodução/Veículo", "Nome/Arquivo".
+    t = re.sub(_CADEIA_CREDITO, " ", t, flags=re.I)
     # (Foto: ...), (Crédito: ...), (Imagem: ...), (Reprodução...)
     t = re.sub(r"\(\s*(foto|cr[ée]dito|imagem|reprodu[çc][ãa]o)[^)]*\)",
                " ", t, flags=re.I)
-    # Foto: Nome / Crédito: Nome ... (até o fim da frase)
-    t = re.sub(r"\b(foto|cr[ée]ditos?|imagem)\s*:\s*[^.;\n]+", " ", t,
-               flags=re.I)
+    # Foto: Nome / Crédito: Nome / Reprodução: Nome (até o fim da frase)
+    t = re.sub(r"\b(foto|cr[ée]ditos?|imagem|reprodu[çc][ãa]o)\s*:\s*[^.;\n]+",
+               " ", t, flags=re.I)
     # Nome da assessoria/agência terminado em /Divulgação — até 3
     # palavras pra trás, sem atravessar pontuação de fim de frase
     t = re.sub(r"(?:\b[\wÀ-ÿ'’-]+\s+){0,3}[\wÀ-ÿ'’-]+/divulga[çc][ãa]o\b",
@@ -184,6 +236,79 @@ def remover_creditos(texto):
     t = re.sub(r"\s*[/—–-]\s*divulga[çc][ãa]o\b", " ", t, flags=re.I)
     t = re.sub(r" +([.,!?])", r"\1", t)          # espaço órfão antes do ponto
     return re.sub(r"[^\S\n]+", " ", t).strip()
+
+
+# Autopromoção do veículo-fonte no meio do texto é PROPAGANDA —
+# proibida pela regra editorial da casa (o post é completo e seguro
+# por si só; o único crédito permitido é a linha "Fonte:"). Ela vaza
+# do resumo do feed em dois formatos: o boilerplate COLADO no meio
+# do texto, sem pontuação final e grudado na frase seguinte (ex.: o
+# "✅ Clique aqui para seguir o canal do g1 SE no WhatsApp" da
+# matéria de São Cristóvão, 2026-12-10), e a FRASE de CTA solta.
+# Os padrões são genéricos (valem pra qualquer veículo, não só G1)
+# e miram a chamada do veículo — "siga o tratamento", "que o
+# governador assine o decreto" e afins NÃO são CTA e ficam.
+_PROPAGANDA_COLADA = [
+    r"[^\w\s]{0,3}\s*clique\s+aqui\s+para\s+seguir\s+[^.!?…\n]{0,80}?\bwhatsapp\b",
+    r"[^\w\s]{0,3}\s*entre\s+para\s+o\s+canal\s+[^.!?…\n]{0,80}?\bwhatsapp\b",
+    r"[^\w\s]{0,3}\s*siga\s+o\s+canal\s+[^.!?…\n]{0,80}?\bwhatsapp\b",
+    r"[^\w\s]{0,3}\s*fa[çc]a\s+parte\s+do\s+canal\s+[^.!?…\n]{0,80}?\bwhatsapp\b",
+]
+_CTA_FRASE = re.compile(
+    r"(?:clique\s+aqui"
+    r"|clique\s+para\s+(?:seguir|assinar|baixar|entrar|participar)\b"
+    r"|toque\s+aqui"
+    r"|siga\s+(?:o|a|os|as|nosso|nossa)\s+(?:canal|portal|site|perfil|p[áa]gina|@)"
+    r"|siga\s+@"
+    r"|siga-nos\b"
+    r"|seguir\s+o\s+canal"
+    r"|canal\s+no\s+whatsapp"
+    r"|entre\s+para\s+o\s+canal"
+    r"|entrar\s+para\s+o\s+canal"
+    r"|fa[çc]a\s+parte\s+do\s+canal"
+    r"|baixe\s+o\s+(?:app|aplicativo)"
+    r"|baixar\s+o\s+(?:app|aplicativo)"
+    r"|instale\s+o\s+(?:app|aplicativo)"
+    r"|ative\s+(?:as\s+)?notifica[çc]"
+    r"|assine\s+(?:j[áa]|agora)\b"
+    r"|assine\s+(?:o|a|nosso|nossa)\s+(?:canal|plano|premium|clube|jornal|portal|site|app|aplicativo|servi[çc]o|pacote|conte[úu]do)\b"
+    r"|assine\b[^.!?…]{0,60}\b(?:receber|fique|canal|newsletter|gr[áa]tis|premium|clube|alertas)\b"
+    r"|receba\s+(?:as\s+)?(?:not[íi]cias|novidades)\s+(?:em\s+primeira\s+m[ãa]o|no\s+seu|por\s+e-?mail|no\s+whatsapp)"
+    r"|link\s+na\s+bio"
+    r")", re.I)
+
+
+def remover_propaganda(texto):
+    """Tira a autopromoção do veículo-fonte do MEIO do texto:
+    primeiro os boilerplates colados (que não têm pontuação e
+    grudam na frase seguinte — remover a 'frase' inteira levaria
+    junto uma frase de verdade), depois, frase a frase, qualquer
+    frase que seja uma chamada do veículo (seguir canal/perfil,
+    clicar, assinar, baixar app, ativar notificação...). Preserva
+    as quebras de linha, como o remover_creditos."""
+    if not texto:
+        return ""
+    t = str(texto)
+    for padrao in _PROPAGANDA_COLADA:
+        t = re.sub(padrao, " ", t, flags=re.I)
+    linhas = []
+    for ln in t.split("\n"):
+        frases = re.split(r"(?<=[.!?…])\s+", ln.strip())
+        boas = [f for f in frases if f and not _CTA_FRASE.search(f)]
+        linhas.append(" ".join(boas))
+    t = "\n".join(linhas)
+    t = re.sub(r" +([.,!?])", r"\1", t)          # espaço órfão antes do ponto
+    return re.sub(r"[^\S\n]+", " ", t).strip()
+
+
+def limpar_texto_editorial(texto):
+    """A limpeza editorial completa da casa, num ponto só: crédito
+    de foto/agência fora do corpo (remover_creditos) E autopromoção
+    do veículo fora do corpo (remover_propaganda). TODO caminho de
+    texto passa por aqui — o resumo do feed (limpar_html), a
+    legenda e a narração da IA, a legenda e a narração locais —
+    pra nenhum formato de vazamento depender do caminho."""
+    return remover_propaganda(remover_creditos(texto))
 
 
 def cortar_na_frase(texto, limite):
@@ -626,7 +751,7 @@ def montar_legenda_local(item):
         if chave in titulo.lower():
             emoji = e
             break
-    resumo = item.get("resumo", "") or ""
+    resumo = limpar_texto_editorial(item.get("resumo", "") or "")
     resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
     corpo = cortar_na_frase(resumo, 900)
     if len(corpo) < 60:
@@ -672,7 +797,7 @@ def montar_legenda_ia(pacote):
     último parágrafo do corpo for a própria pergunta (comparação
     normalizada), ele é removido e a pergunta entra uma vez só,
     no lugar certo: depois da Fonte:, antes das hashtags."""
-    corpo = remover_creditos(pacote["legenda"]).strip()
+    corpo = limpar_texto_editorial(pacote["legenda"]).strip()
     pergunta = pacote["pergunta"].strip()
     blocos = re.split(r"\n\s*\n", corpo)
     if (len(blocos) > 1
@@ -690,7 +815,7 @@ def montar_narracao_local(item):
     (o resto cortado do feed é descartado). Devolve '' se não houver
     frase completa aproveitável — o candidato é pulado."""
     tema = item["titulo"].strip().rstrip(".!?")
-    resumo = item.get("resumo", "") or ""
+    resumo = limpar_texto_editorial(item.get("resumo", "") or "")
     resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
     resumo = cortar_na_frase(texto_para_fala(resumo), 700)
     if len(resumo) < 40:
@@ -718,6 +843,197 @@ def validar_legenda_final(legenda):
         log("legenda REPROVADA: " + "; ".join(ruins))
         return False
     return True
+
+
+# ------------------------------------------------- trava final de qualidade
+# TRAVA FINAL (Rangel, 2026-12-10 16:10: "não pode acontecer os
+# outros casos também" — nada de corrigir defeito caso a caso).
+# Validação ÚNICA sobre o post PRONTO (legenda final + vídeo +
+# registro da produção), executada imediatamente antes de qualquer
+# envio ao Telegram, nos modos normal e BUSCAR. A trava VERIFICA —
+# não reimplementa: reaproveita as réguas de limpar_texto_tela,
+# remover_creditos, deduplicar_paragrafos, do portão de fotos de
+# baixar_imagens e da regra dura de foto real. Devolve a lista de
+# motivos (cada um nomeando a trava que barrou); lista vazia =
+# post aprovado. Qualquer motivo = o post NÃO é entregue, o
+# candidato é descartado e a produção segue pro próximo assunto.
+_RESIDUO_CREDITO = [
+    r"\(\s*(?:foto|cr[ée]dito|imagem|reprodu[çc][ãa]o)\b",
+    r"\b(?:foto|cr[ée]ditos?|imagem|reprodu[çc][ãa]o)\s*:",
+    r"/\s*(?:divulga[çc][ãa]o|reprodu[çc][ãa]o|arquivo)\b",
+    r"\b(?:divulga[çc][ãa]o|reprodu[çc][ãa]o|arquivo)\s*/",
+]
+
+
+class _TTSForaDoAr(Exception):
+    """O TTS falhou de vez: não é defeito do candidato — a
+    execução para com o código 4, como sempre foi."""
+
+
+def _fora_da_tela(texto):
+    """Caracteres fora do conjunto seguro de tela — a MESMA régua
+    do limpar_texto_tela (o que a DejaVu Sans não desenha, vira □).
+    Vale pros textos que são DESENHADOS no vídeo: o título e a
+    narração (dela saem as frases de cena)."""
+    ruins = []
+    for ch in str(texto or ""):
+        if ch.isspace():
+            continue
+        if unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co", "Cn"):
+            ruins.append(ch)
+        elif not (ord(ch) < 0x250 or 0x300 <= ord(ch) <= 0x36F
+                  or ch in _SIMBOLOS_TELA):
+            ruins.append(ch)
+    return ruins
+
+
+def trava_final_post(registro):
+    """A trava final. `registro` é o retrato da produção do post:
+    legenda, titulo, narracao, video (Path), duracao_audio (float),
+    fotos (arquivos usados), fotos_da_materia (todas vieram de
+    baixar_imagens, da própria matéria), fotos_distintas (int),
+    capa (Path ou None), capa_pulada_motivo (str ou None) e
+    amostra (True só no --dry-run, que não é post de verdade:
+    origem de foto e capa não se aplicam)."""
+    motivos = []
+    legenda = (registro.get("legenda") or "").strip()
+    blocos = [b.strip() for b in re.split(r"\n\s*\n", legenda)
+              if b.strip()]
+
+    # (3) nenhum parágrafo repetido em sequência
+    for a, b in zip(blocos, blocos[1:]):
+        na, nb = _norm_paragrafo(a), _norm_paragrafo(b)
+        if na and na == nb:
+            motivos.append("legenda: parágrafo repetido em sequência")
+            break
+
+    # (5) estrutura: corpo -> Fonte: -> pergunta -> hashtags
+    idx_fonte = [i for i, b in enumerate(blocos)
+                 if re.match(r"Fonte:\s*\S", b)]
+    i_fonte = idx_fonte[0] if len(idx_fonte) == 1 else None
+    if i_fonte is None:
+        motivos.append("legenda: estrutura sem exatamente uma "
+                       "linha 'Fonte:'")
+    else:
+        i_pt = next((i for i, b in enumerate(blocos)
+                     if "PARA TUDO! OXENTE!" in b), None)
+        corpo_blocos = blocos[(i_pt + 1 if i_pt is not None else 1):
+                              i_fonte]
+        pergunta = (blocos[i_fonte + 1]
+                    if i_fonte + 1 < len(blocos) else "")
+        if i_pt is None or i_pt >= i_fonte:
+            motivos.append("legenda: estrutura sem o bloco "
+                           "'PARA TUDO! OXENTE!' antes do corpo")
+        if not corpo_blocos:
+            motivos.append("legenda: corpo vazio entre o "
+                           "'PARA TUDO! OXENTE!' e a 'Fonte:'")
+        if i_fonte + 2 != len(blocos) - 1:
+            motivos.append("legenda: estrutura fora da ordem "
+                           "corpo → Fonte: → pergunta → hashtags")
+        if not pergunta or "?" not in pergunta:
+            motivos.append("legenda: pergunta final ausente depois "
+                           "da linha 'Fonte:'")
+        # (4) a pergunta final aparece UMA vez no post inteiro
+        elif _norm_paragrafo(legenda).count(
+                _norm_paragrafo(pergunta)) != 1:
+            motivos.append("legenda: pergunta final não aparece "
+                           "exatamente uma vez")
+        # (7) o corpo termina em frase completa
+        if corpo_blocos:
+            ultimo = corpo_blocos[-1]
+            fins = list(re.finditer(r"[.!?…]", ultimo))
+            if not fins or re.search(r"[\wÀ-ÿ]",
+                                     ultimo[fins[-1].end():]):
+                motivos.append("legenda: corpo não termina em "
+                               "frase completa")
+
+    # (1) nenhum crédito de foto no corpo (a linha 'Fonte:' é o
+    # único crédito permitido e fica fora da varredura)
+    sem_fonte = "\n\n".join(b for i, b in enumerate(blocos)
+                            if i != i_fonte)
+    for padrao in _RESIDUO_CREDITO:
+        if re.search(padrao, sem_fonte, flags=re.I):
+            motivos.append("legenda: crédito de foto no corpo")
+            break
+
+    # (2) nenhuma propaganda/CTA do veículo no corpo
+    if (_CTA_FRASE.search(sem_fonte)
+            or any(p in legenda.lower() for p in BLOQUEIO)):
+        motivos.append("legenda: propaganda/CTA do veículo no corpo")
+
+    # (6) exatamente 5 hashtags, com #OxenteVisse, no bloco final
+    tags = re.findall(r"#\w+", legenda)
+    if len(tags) != 5 or "#OxenteVisse" not in tags:
+        motivos.append("legenda: hashtags fora do padrão "
+                       "(exatamente 5, com #OxenteVisse)")
+    elif not blocos or re.findall(r"#\w+", blocos[-1]) != tags:
+        motivos.append("legenda: hashtags fora do bloco final")
+
+    # (8) nada que vire □: a legenda não carrega caractere de
+    # controle/formato (NEL, ZWSP e afins — os que a limpeza de
+    # tela remove), e os textos DESENHADOS no vídeo (título e
+    # narração) estão inteiros no conjunto seguro de tela, a mesma
+    # régua do limpar_texto_tela. (O emoji da legenda é do
+    # Telegram e bem-vindo lá — ele nunca é desenhado no vídeo.)
+    if any(ch != "\n" and unicodedata.category(ch)
+           in ("Cc", "Cf", "Cs", "Co") for ch in legenda):
+        motivos.append("legenda: caractere de controle/formato "
+                       "no texto")
+    if (_fora_da_tela(registro.get("titulo"))
+            or _fora_da_tela(registro.get("narracao"))):
+        motivos.append("vídeo: título/narração com caractere fora "
+                       "do conjunto seguro de tela (viraria □)")
+
+    # (9) o vídeo existe, é 1080x1920 e dura narração + 4s do
+    # encerramento (tolerância de 1s)
+    video = registro.get("video")
+    meta = _meta_video(video) if video and Path(video).exists() \
+        else None
+    if not meta:
+        motivos.append("vídeo: arquivo inexistente ou ilegível "
+                       "pro ffprobe")
+    else:
+        if (meta["largura"], meta["altura"]) != (1080, 1920):
+            motivos.append(f"vídeo: resolução "
+                           f"{meta['largura']}x{meta['altura']} "
+                           "fora de 1080x1920")
+        esperado = float(registro.get("duracao_audio") or 0) + 4.0
+        if abs(meta["dur"] - esperado) > 1.0:
+            motivos.append("vídeo: duração incoerente com a "
+                           "narração + 4s do encerramento")
+
+    if not registro.get("amostra"):
+        # (10) todas as fotos vieram da própria matéria e passaram
+        # no portão de tamanho de baixar_imagens (a trava confere
+        # o registro e os arquivos — não rebaixa nada)
+        if not registro.get("fotos_da_materia"):
+            motivos.append("vídeo: foto que não veio da própria "
+                           "matéria (regra dura)")
+        else:
+            from PIL import Image
+            for f in registro.get("fotos") or []:
+                try:
+                    with Image.open(f) as im:
+                        w, h = im.size
+                except Exception:
+                    motivos.append("vídeo: foto usada ilegível")
+                    break
+                if max(w, h) < 1000 or min(w, h) < 560:
+                    motivos.append("vídeo: foto abaixo do portão "
+                                   "de tamanho (1000x560)")
+                    break
+        # (11) com 2+ fotos distintas, a capa está presente — ou
+        # foi pulada por um motivo registrado na produção
+        capa = registro.get("capa")
+        if capa:
+            if not Path(capa).exists():
+                motivos.append("vídeo: capa registrada mas o "
+                               "arquivo não existe")
+        elif (registro.get("fotos_distintas") or 0) >= 2 \
+                and not registro.get("capa_pulada_motivo"):
+            motivos.append("vídeo: havia 2+ fotos distintas e a "
+                           "capa sumiu sem motivo registrado")
+    return motivos
 
 # ------------------------------------------------------------------ imagens
 def baixar_imagens(item, destino, qtd=3):
@@ -1622,163 +1938,226 @@ def main():
         return 4
 
     eventos = carregar_posted()
-    clipe, clipe_meta = None, None
+
+    # REGRA DURA (Rangel, 2026-12-10): foto SÓ da própria
+    # matéria. Candidato sem foto real utilizável é PULADO —
+    # inventar imagem com IA é proibido em qualquer caminho,
+    # e nenhum candidato é "ilustrado" com imagem genérica.
+    sem_foto = set()
+
+    def fotos_do_candidato(cand):
+        """Baixa as fotos do candidato já aplicando a regra
+        dura: sem nenhuma foto real distinta, devolve None e
+        o candidato é pulado (com log), nunca ilustrado."""
+        if cand["chave"] in sem_foto:
+            return None
+        baixadas = baixar_imagens(cand, WORK)
+        if contar_fotos_reais(baixadas) < 1:
+            sem_foto.add(cand["chave"])
+            log("sem foto real — pulado, IA proibida: "
+                + cand["titulo"][:70])
+            return None
+        return baixadas
+
+    falha_render = {"sim": False}
+
+    def produzir_tentativa(cand, pacote_ia, fotos_prontas=None):
+        """Produz o post de UM candidato até o vídeo pronto e o
+        submete à TRAVA FINAL. Devolve o dict do post pronto
+        (item/titulo/legenda/video/capa/chave) ou None —
+        candidato descartado, com o motivo no log: texto sem
+        frase completa, sem foto real, legenda fora do padrão,
+        render, ou a trava final nomeando o defeito. Quem chama
+        segue pro próximo candidato: post defeituoso NÃO é
+        entregue."""
+        if pacote_ia is not None:
+            titulo = pacote_ia["titulo"].strip().upper()
+            narracao = texto_para_fala(
+                limpar_texto_editorial(pacote_ia["narracao"]))
+            legenda = montar_legenda_ia(pacote_ia)
+        else:
+            leg = montar_legenda_local(cand)
+            nar = montar_narracao_local(cand)
+            if not (leg and nar):
+                return None
+            titulo = cand["titulo"].strip().upper()
+            narracao = texto_para_fala(nar)
+            legenda = leg
+        fotos = (fotos_prontas if fotos_prontas is not None
+                 else fotos_do_candidato(cand))
+        if fotos is None:
+            return None
+        legenda = deduplicar_paragrafos(legenda)
+        if not validar_legenda_final(legenda):
+            log("candidato descartado: legenda fora do padrão "
+                "da casa — " + cand["titulo"][:60])
+            return None
+        audio = WORK / "narracao.mp3"
+        if not gerar_narracao(narracao, audio, tentar_tts=not seco):
+            raise _TTSForaDoAr()
+        # Vídeo da própria matéria? As cenas usam cortes mudos
+        # dele. Sem vídeo (ou com qualquer problema no download),
+        # ficam as fotos como sempre — nunca trava a produção.
+        # (No --dry-run não há rede: o clipe nem é procurado.)
+        clipe_t, clipe_meta_t = None, None
+        if not seco:
+            url_video = descobrir_video(cand)
+            if url_video:
+                clipe_t, clipe_meta_t = baixar_video(
+                    url_video, WORK / "clipe.mp4")
+        # Capa "cartão expandido": sem 2 fotos distintas,
+        # gerar_capa devolve None e o vídeo sai como antes —
+        # nunca trava. O motivo da pulada fica registrado pra
+        # trava final conferir (item da capa).
+        capa = gerar_capa(titulo, fotos, WORK / "capa.png")
+        motivo_capa = None
+        if capa is None:
+            motivo_capa = (
+                "menos de 2 fotos distintas utilizáveis"
+                if contar_fotos_reais(fotos) < 2 else
+                "gerar_capa pulou — motivo no log (título longo "
+                "demais ou erro de composição)")
+        video = WORK / "video.mp4"
+        if not renderizar(fotos, audio, titulo, narracao, video,
+                          capa=capa, clipe=clipe_t,
+                          clipe_meta=clipe_meta_t):
+            if clipe_t or capa:
+                # Trava de segurança: se o render com capa/clipe
+                # quebrar, o post sai do jeito antigo (só fotos)
+                # em vez de morrer.
+                log("render com capa/clipe falhou — tentando de "
+                    "novo só com as fotos")
+                if not renderizar(fotos, audio, titulo, narracao,
+                                  video):
+                    falha_render["sim"] = True
+                    return None
+            else:
+                falha_render["sim"] = True
+                return None
+        if clipe_t:
+            # O clipe já está dentro do vídeo: o arquivo baixado
+            # era cache só desta produção e é apagado no fim dela.
+            try:
+                Path(clipe_t).unlink()
+            except Exception:
+                pass
+        # TRAVA FINAL: o post PRONTO (legenda + vídeo + registro
+        # da produção) é verificado inteiro antes de qualquer
+        # envio. Barrado = candidato descartado e a produção
+        # segue pro próximo assunto.
+        registro = {
+            "legenda": legenda, "titulo": titulo,
+            "narracao": narracao, "video": video,
+            "duracao_audio": duracao_audio(audio),
+            "fotos": fotos, "fotos_da_materia": not seco,
+            "fotos_distintas": contar_fotos_reais(fotos),
+            "capa": capa, "capa_pulada_motivo": motivo_capa,
+            "amostra": seco,
+        }
+        motivos = trava_final_post(registro)
+        if motivos:
+            for m in motivos:
+                log("TRAVA FINAL barrou '" + cand["titulo"][:60]
+                    + "': " + m)
+            return None
+        return {"item": cand, "titulo": titulo, "legenda": legenda,
+                "video": video, "capa": capa,
+                "chave": cand["chave"]}
+
     if seco:
         log("DRY-RUN: assunto de AMOSTRA, sem rede e sem chaves")
         item = dict(AMOSTRA)
-        titulo = item["titulo"].upper()
-        narracao = texto_para_fala(montar_narracao_local(item))
-        legenda = montar_legenda_local(item)
-        if not narracao or not legenda:
-            log("ERRO: a AMOSTRA não rendeu narração/legenda completas")
+        item["chave"] = "amostra:teste"
+        try:
+            pronto = produzir_tentativa(
+                item, None, fotos_prontas=imagens_amostra(WORK))
+        except _TTSForaDoAr:
+            pronto = None
+        if pronto is None:
+            log("ERRO: a AMOSTRA não rendeu post aprovado na "
+                "trava final")
             return 4
-        fotos = imagens_amostra(WORK)
-        chave = "amostra:teste"
-    else:
-        tema = os.environ.get("TEMA", "").strip()
-        candidatos = [c for c in coletar_candidatos()
-                      if not eh_propaganda(c)]
-        log(f"{len(candidatos)} candidatos após o filtro de publi")
+        (WORK / "legenda.txt").write_text(pronto["legenda"],
+                                          encoding="utf-8")
+        log("legenda pronta:\n" + pronto["legenda"])
+        log("DRY-RUN OK: vídeo + legenda gerados, nada enviado. "
+            f"Veja {pronto['video']} e {WORK / 'legenda.txt'}")
+        return 0
+
+    tema = os.environ.get("TEMA", "").strip()
+    candidatos = [c for c in coletar_candidatos()
+                  if not eh_propaganda(c)]
+    log(f"{len(candidatos)} candidatos após o filtro de publi")
+    if tema:
+        # Modo BUSCAR: o candidato é FORÇADO pelo tema — só entra
+        # item dos feeds da casa que case com TODAS as palavras do
+        # tema (título+resumo, sem acento/caixa). Sem casamento,
+        # NÃO produz (nada de "item mais próximo"): sai com o
+        # código 6, sem entregar e sem gravar no posted.json.
+        palavras = _palavras_tema(tema)
+        casados = [c for c in candidatos if _tema_casa(c, palavras)]
+        log(f"BUSCAR '{tema}': {len(casados)} item(ns) casando "
+            "nos feeds da casa")
+        if not casados:
+            log(f"BUSCAR: nenhum item fresco sobre o tema '{tema}'")
+            return 6
+        candidatos = casados
+    frescos = []
+    for c in candidatos:
+        c["chave"] = chave_evento(c["titulo"], c["fonte"])
+        if not ja_postado(c["chave"], eventos):
+            frescos.append(c)
+    if not frescos:
         if tema:
-            # Modo BUSCAR: o candidato é FORÇADO pelo tema — só entra
-            # item dos feeds da casa que case com TODAS as palavras do
-            # tema (título+resumo, sem acento/caixa). Sem casamento,
-            # NÃO produz (nada de "item mais próximo"): sai com o
-            # código 6, sem entregar e sem gravar no posted.json.
-            palavras = _palavras_tema(tema)
-            casados = [c for c in candidatos if _tema_casa(c, palavras)]
-            log(f"BUSCAR '{tema}': {len(casados)} item(ns) casando "
-                "nos feeds da casa")
-            if not casados:
-                log(f"BUSCAR: nenhum item fresco sobre o tema '{tema}'")
-                return 6
-            candidatos = casados
-        frescos = []
-        for c in candidatos:
-            c["chave"] = chave_evento(c["titulo"], c["fonte"])
-            if not ja_postado(c["chave"], eventos):
-                frescos.append(c)
-        if not frescos:
-            if tema:
-                log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
-                    "tudo já foi postado — nada novo pra produzir")
-                return 6
-            log("nenhum assunto fresco e novo — nada pra produzir agora")
-            return 3
-        log(f"{len(frescos)} assuntos novos")
-        # REGRA DURA (Rangel, 2026-12-10): foto SÓ da própria
-        # matéria. Candidato sem foto real utilizável é PULADO —
-        # inventar imagem com IA é proibido em qualquer caminho,
-        # e nenhum candidato é "ilustrado" com imagem genérica.
-        sem_foto = set()
+            log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
+                "tudo já foi postado — nada novo pra produzir")
+            return 6
+        log("nenhum assunto fresco e novo — nada pra produzir agora")
+        return 3
+    log(f"{len(frescos)} assuntos novos")
 
-        def fotos_do_candidato(cand):
-            """Baixa as fotos do candidato já aplicando a regra
-            dura: sem nenhuma foto real distinta, devolve None e
-            o candidato é pulado (com log), nunca ilustrado."""
-            if cand["chave"] in sem_foto:
-                return None
-            baixadas = baixar_imagens(cand, WORK)
-            if contar_fotos_reais(baixadas) < 1:
-                sem_foto.add(cand["chave"])
-                log("sem foto real — pulado, IA proibida: "
-                    + cand["titulo"][:70])
-                return None
-            return baixadas
-
-        item, fotos = None, None
-        pacote = chamar_gemini(frescos, tema or None)
-        if pacote:
-            idx = pacote["indice"] - 1
-            cand = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]
-            fotos = fotos_do_candidato(cand)
-            if fotos is not None:
-                item = cand
-                titulo = pacote["titulo"].strip().upper()
-                narracao = texto_para_fala(
-                    remover_creditos(pacote["narracao"]))
-                legenda = montar_legenda_ia(pacote)
-                chave = item["chave"]
-            else:
-                log("a escolha da IA ficou sem foto real — "
-                    "tentando os demais candidatos")
-        if item is None:
-            # Modo RSS (e recuo quando a escolha da IA não tem
-            # foto): usa o primeiro candidato cujo resumo rende
-            # narração e legenda com frases COMPLETAS e que tenha
-            # foto real. Candidato com texto quebrado ou sem foto
-            # é pulado — nunca remendado, nunca ilustrado por IA.
-            for cand in frescos:
-                leg = montar_legenda_local(cand)
-                nar = montar_narracao_local(cand)
-                if not (leg and nar):
-                    continue
-                fotos = fotos_do_candidato(cand)
-                if fotos is None:
-                    continue
-                item, legenda = cand, leg
-                titulo = cand["titulo"].strip().upper()
-                narracao = texto_para_fala(nar)
-                chave = cand["chave"]
+    # Ordem das tentativas: primeiro a escolha da IA (se ela
+    # respondeu); depois TODOS os candidatos pelo caminho local/
+    # RSS, na ordem dos feeds — inclusive a escolha da IA, que
+    # pode render um post limpo pelo caminho local. A primeira
+    # tentativa aprovada na trava final é a que vai pro ar.
+    pacote = chamar_gemini(frescos, tema or None)
+    tentativas = []
+    if pacote:
+        idx = pacote["indice"] - 1
+        esc = frescos[idx] if 0 <= idx < len(frescos) else frescos[0]
+        tentativas.append((esc, pacote))
+    tentativas += [(c, None) for c in frescos]
+    pronto = None
+    try:
+        for cand, pac in tentativas:
+            pronto = produzir_tentativa(cand, pac)
+            if pronto:
                 break
-            if item is None:
-                if tema:
-                    log(f"BUSCAR: tema '{tema}' sem candidato com "
-                        "frase completa E foto real — nada produzido")
-                    return 6
-                log("nenhum candidato com frase completa e foto "
-                    "real — nada pra produzir agora")
-                return 3
-        # Vídeo da própria matéria? As cenas usam cortes mudos dele.
-        # Sem vídeo (ou com qualquer problema no download), ficam
-        # as fotos como sempre — nunca trava a produção.
-        url_video = descobrir_video(item)
-        if url_video:
-            clipe, clipe_meta = baixar_video(url_video,
-                                             WORK / "clipe.mp4")
-
-    legenda = deduplicar_paragrafos(legenda)
-    if not validar_legenda_final(legenda):
-        log("ERRO: legenda fora do padrão da casa — execução parada")
-        return 4
-    (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
-    log("legenda pronta:\n" + legenda)
-
-    audio = WORK / "narracao.mp3"
-    if not gerar_narracao(narracao, audio, tentar_tts=not seco):
+    except _TTSForaDoAr:
         log("ERRO: TTS falhou 3 vezes — sem narração, sem Reel")
         return 4
-
-    # Capa "cartão expandido": sem 2 fotos distintas, gerar_capa
-    # devolve None e o vídeo sai como antes — nunca trava.
-    capa = gerar_capa(titulo, fotos, WORK / "capa.png")
-
-    video = WORK / "video.mp4"
-    if not renderizar(fotos, audio, titulo, narracao, video, capa=capa,
-                      clipe=clipe, clipe_meta=clipe_meta):
-        if clipe or capa:
-            # Trava de segurança: se o render com capa/clipe quebrar,
-            # o post sai do jeito antigo (só fotos) em vez de morrer.
-            log("render com capa/clipe falhou — tentando de novo "
-                "só com as fotos")
-            if not renderizar(fotos, audio, titulo, narracao, video):
-                log("ERRO: render falhou")
-                return 4
-        else:
-            log("ERRO: render falhou")
+    if pronto is None:
+        if tema:
+            log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
+                "nenhum candidato rendeu post válido (frase "
+                "completa, foto real e trava final) — nada "
+                "produzido")
+            return 6
+        if falha_render["sim"]:
+            log("ERRO: render falhou — execução parada")
             return 4
-    if clipe:
-        # O clipe já está dentro do vídeo: o arquivo baixado era
-        # cache só desta produção e é apagado no fim dela.
-        try:
-            Path(clipe).unlink()
-        except Exception:
-            pass
-
-    if seco:
-        log("DRY-RUN OK: vídeo + legenda gerados, nada enviado. "
-            f"Veja {video} e {WORK / 'legenda.txt'}")
-        return 0
+        log("nenhum candidato aprovável (frase completa, foto "
+            "real e trava final) — nada pra produzir agora")
+        return 3
+    item = pronto["item"]
+    titulo = pronto["titulo"]
+    legenda = pronto["legenda"]
+    video = pronto["video"]
+    capa = pronto["capa"]
+    chave = pronto["chave"]
+    (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
+    log("legenda pronta:\n" + legenda)
 
     if not enviar_telegram(video, legenda, capa=capa):
         log("Telegram falhou — vídeo e legenda estão no artefato da execução")
