@@ -1,1 +1,11 @@
-{"eventos":[]}
+{
+  "eventos": [
+    {
+      "chave": "g1:pessoa-morre-duas-ficam-feridas-acidente-deixar-onibus",
+      "titulo": "ACIDENTE GRAVE DEIXA MORTOS E CARBONIZADOS NO TOCANTINS",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/to/tocantins/noticia/2026/12/10/uma-pessoa-morre-e-duas-ficam-feridas-apos-acidente-deixar-onibus-e-carro-carbonizados-no-to.ghtml",
+      "data": "2026-12-10T18:02:36.457662+00:00"
+    }
+  ]
+}
