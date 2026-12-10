@@ -1,0 +1,71 @@
+# Fábrica Oxente Visse — produz 1 Reel por execução e entrega no Telegram.
+# O Rangel só recebe no Telegram e posta na mão no Instagram.
+# NADA aqui posta no Instagram e NENHUMA chave fica no código:
+# as 3 chaves vivem nos Secrets do repositório.
+name: Fabrica Oxente Visse
+
+on:
+  schedule:
+    # Horário de Brasília (UTC-3). O cron do GitHub é em UTC, então
+    # 11h UTC = 8h em Brasília e 1h UTC = 22h em Brasília.
+    # De 30 em 30 min, das 8h às 22h30 em Brasília = 29 Reels por dia.
+    - cron: '*/30 11-23 * * *'
+    - cron: '*/30 0-1 * * *'
+  workflow_dispatch:  # botão "Run workflow" pra testar na hora
+
+# Sem duas execuções ao mesmo tempo (o posted.json agradece).
+concurrency:
+  group: fabrica-oxente
+  cancel-in-progress: false
+
+permissions:
+  contents: write  # só pra gravar o posted.json de volta no repo
+
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar ffmpeg e as ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python3 -m pip install --quiet edge-tts pillow numpy
+
+      - name: Produzir o Reel e entregar no Telegram
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 produzir.py
+
+      # Mesmo se o Telegram falhar, o vídeo e a legenda ficam guardados
+      # aqui por 7 dias pra baixar na mão.
+      - name: Guardar vídeo e legenda
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ github.run_number }}
+          path: |
+            work/video.mp4
+            work/legenda.txt
+          retention-days: 7
+
+      # Grava o evento entregue no posted.json (anti-duplicata).
+      # Só roda quando a entrega deu certo.
+      - name: Gravar o evento no posted.json
+        if: success()
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          git add posted.json
+          git diff --cached --quiet && echo "nada novo pra gravar" || {
+            git commit -m "Reel entregue: $(date -u +%Y-%m-%dT%H:%M)"
+            git pull --rebase || true
+            git push
+          }
