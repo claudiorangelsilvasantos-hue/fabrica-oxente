@@ -1,0 +1,45 @@
+name: Deploy Vigia Worker
+
+# Publica o Worker "vigia-teste" (o olho da BBB24H) na Cloudflare
+# via API REST, sem navegador e sem Wrangler: mexeu no arquivo do
+# olho no main = publicou sozinho. O token NUNCA e impresso —
+# so a resposta JSON da Cloudflare (que nao contem o token).
+# Formato: o vigia-worker.js e ES Modules
+# (export default { async fetch ... }), entao o metadata usa
+# main_module e o campo do arquivo e o nome do arquivo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/vigia-worker.js'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publicar o Worker na Cloudflare (API REST)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' '{"main_module":"vigia-worker.js","compatibility_date":"2026-12-01"}' > /tmp/metadata.json
+          RESP=$(curl -sS -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/workers/scripts/vigia-teste" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -F "metadata=@/tmp/metadata.json;type=application/json" \
+            -F "vigia-worker.js=@worker/vigia-worker.js;type=application/javascript+module")
+          echo "$RESP"
+          if ! printf '%s' "$RESP" | grep -Eq '"success"[[:space:]]*:[[:space:]]*true'; then
+            echo "ERRO: a Cloudflare nao confirmou o deploy (success != true)."
+            exit 1
+          fi
+          echo "Worker vigia-teste publicado com sucesso."
