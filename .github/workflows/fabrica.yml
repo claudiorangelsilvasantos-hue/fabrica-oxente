@@ -1,17 +1,30 @@
+# Fábrica Oxente Visse — produz POST ATRÁS DE POST e entrega no Telegram.
+# O Rangel só recebe no Telegram e posta na mão no Instagram.
+# NADA aqui posta no Instagram e NENHUMA chave fica no código:
+# as 3 chaves vivem nos Secrets do repositório. Existe ainda um 4º
+# Secret OPCIONAL (GROQ_API_KEY): é o plano B, que assume sozinho
+# quando a cota diária do Gemini acaba.
+# Ritmo (pedido do Rangel em 2026-12-10): nada de 30 em 30 min.
+# Cada execução produz sem parar por ~55 min; o gatilho de 5 em 5 min
+# engata a próxima execução assim que a anterior termina.
 name: Fabrica Oxente Visse
 
 on:
   schedule:
+    # Horário de Brasília (UTC-3). O cron do GitHub é em UTC:
+    # 11h UTC = 8h em Brasília e 1h UTC = 22h em Brasília.
+    # Gatilho a cada 5 min só pra engatar a próxima execução.
     - cron: '*/5 11-23 * * *'
     - cron: '*/5 0-1 * * *'
-  workflow_dispatch:
+  workflow_dispatch:  # botão "Run workflow" pra testar na hora
 
+# Sem duas execuções ao mesmo tempo (o posted.json agradece).
 concurrency:
   group: fabrica-oxente
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: write  # só pra gravar o posted.json de volta no repo
 
 jobs:
   produzir:
@@ -29,9 +42,14 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           python3 -m pip install --quiet edge-tts pillow numpy
 
+      # Loop contínuo: produz um Reel, entrega no Telegram, grava o
+      # posted.json e já começa o próximo — por ~55 min seguidos.
+      # Se falhar 5 vezes seguidas, para esta execução (provável cota
+      # do Gemini esgotada) e a próxima tenta de novo.
       - name: Produzir post atrás de post e entregar no Telegram
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -59,6 +77,8 @@ jobs:
             }
           done
 
+      # O vídeo e a legenda da última produção ficam guardados aqui
+      # por 7 dias pra baixar na mão, se precisar.
       - name: Guardar vídeo e legenda
         if: always()
         uses: actions/upload-artifact@v4
