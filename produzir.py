@@ -52,12 +52,18 @@ O que ele faz, em ordem:
   de mídia do X): texto, nome da conta e as fotos/vídeo DO POST
   viram o candidato único, com a Fonte fixada no nome da conta
   (ex.: "Fonte: Central Reality"). Vale tudo igual: regra dura
-  de foto real (post sem foto utilizável é pulado), portão de
-  tamanho das fotos, clipe do post quando ele tem vídeo direto,
-  anti-duplicata (o mesmo post mandado 2x = código 6) e a trava
-  final. Se o post não puder ser lido, o dono é avisado no
-  Telegram pelo próprio produtor — ninguém fica esperando no
-  vazio.
+  de foto real, portão de tamanho das fotos, clipe do post
+  quando ele tem vídeo direto, anti-duplicata (o mesmo post
+  mandado 2x = código 6) e a trava final — com UMA exceção
+  aprovada pelo dono (2026-12-10): se as fotos do post forem
+  pequenas demais pro portão (ou faltarem), a fábrica COMPLETA
+  com fotos REAIS buscadas na web sobre a pessoa/assunto do
+  post (busca de imagens publicadas, medidas uma a uma no
+  mesmo portão — nunca imagem de IA, nunca banco genérico de
+  outra pessoa). Sem nada que passe no portão, o post é pulado
+  como sempre. Se o post não puder ser lido, o dono é avisado
+  no Telegram pelo próprio produtor — ninguém fica esperando
+  no vazio.
 
   A VIGIA da Central Reality (vigia.py) enfileira os posts
   novos da página em fila_central.json; no loop normal, esta
@@ -920,9 +926,14 @@ def trava_final_post(registro):
     legenda, titulo, narracao, video (Path), duracao_audio (float),
     fotos (arquivos usados), fotos_da_materia (todas vieram de
     baixar_imagens, da própria matéria), fotos_distintas (int),
-    capa (Path ou None), capa_pulada_motivo (str ou None) e
-    amostra (True só no --dry-run, que não é post de verdade:
-    origem de foto e capa não se aplicam)."""
+    capa (Path ou None), capa_pulada_motivo (str ou None),
+    fotos_origem (dict arquivo -> "materia"/"post"/"web") e
+    permite_foto_web (True SÓ nos modos FONTE/vigia — a exceção
+    aprovada de 2026-12-10: foto marcada "web" é foto real
+    buscada na web sobre o assunto do post do X, no mesmo
+    portão de tamanho) e amostra (True só no --dry-run, que
+    não é post de verdade: origem de foto e capa não se
+    aplicam)."""
     motivos = []
     legenda = (registro.get("legenda") or "").strip()
     blocos = [b.strip() for b in re.split(r"\n\s*\n", legenda)
@@ -1031,15 +1042,27 @@ def trava_final_post(registro):
                            "narração + 4s do encerramento")
 
     if not registro.get("amostra"):
-        # (10) todas as fotos vieram da própria matéria e passaram
-        # no portão de tamanho de baixar_imagens (a trava confere
-        # o registro e os arquivos — não rebaixa nada)
-        if not registro.get("fotos_da_materia"):
+        # (10) toda foto usada passou no portão de tamanho e tem
+        # origem válida (a trava confere o registro e os arquivos
+        # — não rebaixa nada). Regra dura: nos modos normal e
+        # BUSCAR, foto SÓ da própria matéria (fotos_da_materia).
+        # Nos modos FONTE/vigia (permite_foto_web), vale foto do
+        # próprio post ("post") ou foto REAL da web sobre o
+        # assunto ("web") — a exceção aprovada de 2026-12-10 —
+        # e o portão de tamanho é o mesmo pros dois casos.
+        if not registro.get("permite_foto_web") \
+                and not registro.get("fotos_da_materia"):
             motivos.append("vídeo: foto que não veio da própria "
                            "matéria (regra dura)")
         else:
             from PIL import Image
+            origens = registro.get("fotos_origem") or {}
             for f in registro.get("fotos") or []:
+                if registro.get("permite_foto_web") \
+                        and origens.get(str(f)) not in ("post", "web"):
+                    motivos.append("vídeo: foto sem origem válida "
+                                   "(post do X ou web do assunto)")
+                    break
                 try:
                     with Image.open(f) as im:
                         w, h = im.size
@@ -1135,6 +1158,214 @@ def contar_fotos_reais(arquivos):
     zero foto real utilizável, o candidato é pulado; inventar
     imagem com IA é proibido em qualquer caminho deste arquivo."""
     return len(_fotos_distintas(arquivos))
+
+
+# --------------------------------------- fotos reais da web (só posts do X)
+# EXCEÇÃO APROVADA pelo Rangel (2026-12-10, "Simples"): nos modos
+# FONTE e fila da vigia, quando as fotos do próprio post do X são
+# pequenas demais pro portão (ou faltam), a fábrica COMPLETA com
+# fotos REAIS buscadas na web sobre a pessoa/assunto do post. É
+# busca de fotos PUBLICADAS (páginas de busca de imagens), medidas
+# uma a uma no MESMO portão dos feeds — nunca geração por IA,
+# nunca banco genérico de outra pessoa. Nos modos normal e
+# BUSCAR esta seção NÃO é chamada: foto só da matéria, sempre.
+
+WEB_MAX_BYTES = 10_000_000  # teto do download de cada candidata da web
+
+
+def _baixar_limitado(url, limite, timeout=20):
+    """Baixa até `limite` bytes da URL; None se passar do teto
+    ou falhar. (O baixar() comum não tem teto — e candidata de
+    busca pode apontar pra um arquivo gigante.)"""
+    req = urllib.request.Request(url, headers=UA)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if r.status != 200:
+                return None
+            partes, total = [], 0
+            while True:
+                pedaco = r.read(65536)
+                if not pedaco:
+                    break
+                total += len(pedaco)
+                if total > limite:
+                    return None
+                partes.append(pedaco)
+            return b"".join(partes)
+    except Exception as e:
+        log(f"falhou {url[:80]}: {e}")
+        return None
+
+
+def _urls_busca_bing(consulta):
+    """Candidatas da busca de imagens do Bing (endpoint async:
+    o HTML traz o JSON de cada resultado com a URL original da
+    foto em "murl"). Thumb do próprio Bing (mm.bing.net) é
+    miniatura gerada — fora."""
+    q = urllib.parse.quote_plus(consulta)
+    raw = baixar("https://www.bing.com/images/async?q=" + q
+                 + "&first=0&count=40&adlt=off", timeout=25)
+    if not raw:
+        return []
+    texto = html.unescape(raw.decode("utf-8", "ignore"))
+    urls = []
+    for u in re.findall(r'"murl"\s*:\s*"([^"]+)"', texto):
+        u = u.replace("\\/", "/")
+        if "mm.bing.net" in u or u.lower().endswith(".svg"):
+            continue
+        if u not in urls:
+            urls.append(u)
+    return urls
+
+
+def _urls_busca_ddg(consulta):
+    """Candidatas da busca de imagens do DuckDuckGo: a página
+    de busca entrega o token vqd e o i.js devolve JSON com a
+    URL original de cada foto em "image"."""
+    q = urllib.parse.quote_plus(consulta)
+    raw = baixar("https://duckduckgo.com/?q=" + q
+                     + "&iax=images&ia=images", timeout=25)
+    if not raw:
+        return []
+    m = re.search(r"vqd=([\d-]+)", raw.decode("utf-8", "ignore"))
+    if not m:
+        return []
+    raw = baixar("https://duckduckgo.com/i.js?l=wt-wt&o=json&q=" + q
+                 + "&vqd=" + m.group(1) + "&f=,,,&p=1", timeout=25)
+    if not raw:
+        return []
+    try:
+        dados = json.loads(raw)
+    except Exception:
+        return []
+    urls = []
+    for r in dados.get("results") or []:
+        u = (r.get("image") or "").strip()
+        if u and u not in urls and not u.lower().endswith(".svg"):
+            urls.append(u)
+    return urls
+
+
+def buscar_fotos_web(consulta, quantas, destino=None, existentes=()):
+    """Busca fotos REAIS da web sobre `consulta` e devolve os
+    arquivos (salvos em `destino`) das que passam no MESMO
+    portão dos feeds: lado maior >= 1000, lado menor >= 560,
+    imagem válida, sem repetir nenhuma de `existentes` (md5).
+    Bing primeiro, DuckDuckGo como segunda via; no máximo
+    `quantas` fotos. O log diz quantas candidatas vieram e
+    quantas passaram."""
+    from PIL import Image
+    if destino is None:
+        destino = WORK
+    destino = Path(destino)
+    destino.mkdir(parents=True, exist_ok=True)
+    candidatas = []
+    for rota in (_urls_busca_bing, _urls_busca_ddg):
+        try:
+            for u in rota(consulta):
+                if u not in candidatas:
+                    candidatas.append(u)
+        except Exception as e:
+            log(f"busca web: uma rota falhou pra '{consulta}': {e}")
+        if len(candidatas) >= 6:
+            break
+    vistos = set()
+    for f in existentes:
+        try:
+            vistos.add(hashlib.md5(Path(f).read_bytes()).hexdigest())
+        except Exception:
+            pass
+    ok = []
+    for u in candidatas:
+        if len(ok) >= quantas:
+            break
+        raw = _baixar_limitado(u, WEB_MAX_BYTES, timeout=20)
+        if not raw or len(raw) < 8000:
+            continue
+        try:
+            img = Image.open(__import__("io").BytesIO(raw)).convert("RGB")
+        except Exception:
+            continue
+        if max(img.size) < 1000 or min(img.size) < 560:
+            continue
+        h = hashlib.md5(raw).hexdigest()
+        if h in vistos:
+            continue
+        vistos.add(h)
+        n = len(list(destino.glob("webfoto*.jpg"))) + 1
+        alvo = destino / f"webfoto{n}.jpg"
+        img.save(alvo, "JPEG", quality=92)
+        ok.append(alvo)
+        log(f"foto web {len(ok)}: {img.width}x{img.height} de {u[:70]}")
+    log(f"busca web '{consulta}': {len(candidatas)} candidatas, "
+        f"{len(ok)} no portão")
+    return ok
+
+
+_PARADA_NOME = {"Segundo", "Ele", "Ela", "Isso", "Mas", "Como",
+                "Após", "Apos", "Hoje", "Ontem", "Para", "Com",
+                "Sem", "Não", "Nao", "Uma", "Que", "Quem", "Quando",
+                "Onde", "Sobre", "Entre", "Também", "Tambem", "Já",
+                "Ja", "Diz", "Veja", "Fotos", "Foto", "Vídeo",
+                "Video"}
+
+
+def _nomes_proprios(texto):
+    """Nomes próprios do texto, na ordem em que aparecem:
+    palavras capitalizadas fora da lista de paradas e siglas
+    com dígitos (BBB27). É a matéria-prima das consultas da
+    busca web de fotos."""
+    nomes, vistos = [], set()
+    for tok in re.findall(r"[A-Za-zÀ-ÿ][\wÀ-ÿ]*", texto or ""):
+        proprio = (len(tok) >= 3 and tok[0].isupper()
+                   and tok not in _PARADA_NOME) or \
+                  (len(tok) >= 3 and tok.upper() == tok
+                   and any(c.isdigit() for c in tok))
+        if proprio and tok.lower() not in vistos:
+            vistos.add(tok.lower())
+            nomes.append(tok)
+    return nomes
+
+
+def _consultas_fotos_web(cand, pacote_ia=None):
+    """As consultas da busca web de fotos de um post do X,
+    tiradas do próprio post: a pessoa em destaque, a pessoa +
+    o assunto e o assunto. Ex.: o post da Gkay vira ["Gkay",
+    "Gkay Big Brother Brasil", "Big Brother Brasil"]. As
+    hashtags do pacote da IA (que já resumem pessoa/assunto)
+    entram como reforço no fim."""
+    texto = f"{cand.get('titulo', '')} {cand.get('resumo', '')}"
+    nomes = _nomes_proprios(texto)
+    tags = []
+    if pacote_ia:
+        for t in pacote_ia.get("hashtags") or []:
+            t = str(t).lstrip("#").strip()
+            if t and t.lower() != "oxentevisse" and t not in tags:
+                tags.append(t)
+    assunto = ""
+    if re.search(r"\bBBB\s?\d*\b", texto, re.I):
+        assunto = "Big Brother Brasil"
+    elif re.search(r"fazenda", texto, re.I):
+        assunto = "A Fazenda"
+    pessoa = nomes[0] if nomes else (tags[0] if tags else "")
+    consultas = []
+
+    def add(q):
+        q = " ".join(str(q or "").split())
+        if q and q.lower() not in {c.lower() for c in consultas}:
+            consultas.append(q)
+
+    add(pessoa)
+    if pessoa and assunto:
+        add(f"{pessoa} {assunto}")
+    add(assunto)
+    if len(nomes) > 1:
+        add(nomes[1])
+    for t in tags:
+        if len(consultas) >= 3:
+            break
+        add(t)
+    return consultas[:3]
 
 
 def imagens_amostra(destino):
@@ -2234,19 +2465,62 @@ def main():
     # e nenhum candidato é "ilustrado" com imagem genérica.
     sem_foto = set()
 
-    def fotos_do_candidato(cand):
+    def fotos_do_candidato(cand, pacote_ia=None):
         """Baixa as fotos do candidato já aplicando a regra
         dura: sem nenhuma foto real distinta, devolve None e
-        o candidato é pulado (com log), nunca ilustrado."""
+        o candidato é pulado (com log), nunca ilustrado.
+        Devolve (arquivos, origens): origens diz de onde veio
+        cada arquivo — "materia" (feeds/BUSCAR: sempre a
+        própria matéria), "post" (foto do próprio post do X)
+        ou "web" (foto real da web completando um post do X,
+        a exceção aprovada — SÓ pros itens do X)."""
         if cand["chave"] in sem_foto:
             return None
         baixadas = baixar_imagens(cand, WORK)
-        if contar_fotos_reais(baixadas) < 1:
+        if not cand.get("fonte_fixa"):
+            if contar_fotos_reais(baixadas) < 1:
+                sem_foto.add(cand["chave"])
+                log("sem foto real — pulado, IA proibida: "
+                    + cand["titulo"][:70])
+                return None
+            return baixadas, {str(f): "materia" for f in baixadas}
+        # Item do X (FONTE manual ou fila da vigia): primeiro
+        # as fotos do post que passaram no portão; faltando
+        # foto pras cenas e pra capa (2 distintas), COMPLETA
+        # com fotos reais da web sobre a pessoa/assunto do
+        # post. Foto do post abaixo do portão continua FORA —
+        # a regra não baixa o portão pra ninguém.
+        distintas = _fotos_distintas(baixadas)
+        origens = {str(f): "post" for f in distintas}
+        veio_web = False
+        if len(distintas) < 3:
+            for consulta in _consultas_fotos_web(cand, pacote_ia):
+                if len(distintas) >= 3:
+                    break
+                novas = buscar_fotos_web(
+                    consulta, 3 - len(distintas), WORK,
+                    existentes=distintas)
+                for f in novas:
+                    origens[str(f)] = "web"
+                    veio_web = True
+                distintas += novas
+        if not distintas:
             sem_foto.add(cand["chave"])
             log("sem foto real — pulado, IA proibida: "
                 + cand["titulo"][:70])
             return None
-        return baixadas
+        if not veio_web:
+            # Sem completação: a lista é a de sempre (com as
+            # repetições que o baixar_imagens já monta).
+            return baixadas, {str(f): "post" for f in baixadas}
+        finais = list(distintas)
+        while 0 < len(finais) < 3:
+            primeira = finais[0]
+            alvo = WORK / f"fotoextra{len(finais) + 1}.jpg"
+            alvo.write_bytes(Path(primeira).read_bytes())
+            origens[str(alvo)] = origens[str(primeira)]
+            finais.append(alvo)
+        return finais, origens
 
     falha_render = {"sim": False}
 
@@ -2279,10 +2553,13 @@ def main():
             legenda = re.sub(r"(?im)^[ \t]*Fonte:[ \t]*.*$",
                              "Fonte: " + cand["fonte"], legenda,
                              count=1)
-        fotos = (fotos_prontas if fotos_prontas is not None
-                 else fotos_do_candidato(cand))
-        if fotos is None:
-            return None
+        if fotos_prontas is not None:
+            fotos, fotos_origem = fotos_prontas, {}
+        else:
+            res_fotos = fotos_do_candidato(cand, pacote_ia)
+            if res_fotos is None:
+                return None
+            fotos, fotos_origem = res_fotos
         legenda = deduplicar_paragrafos(legenda)
         if not validar_legenda_final(legenda):
             log("candidato descartado: legenda fora do padrão "
@@ -2345,7 +2622,11 @@ def main():
             "legenda": legenda, "titulo": titulo,
             "narracao": narracao, "video": video,
             "duracao_audio": duracao_audio(audio),
-            "fotos": fotos, "fotos_da_materia": not seco,
+            "fotos": fotos,
+            "fotos_da_materia": not seco and not any(
+                o == "web" for o in fotos_origem.values()),
+            "fotos_origem": fotos_origem,
+            "permite_foto_web": bool(cand.get("fonte_fixa")),
             "fotos_distintas": contar_fotos_reais(fotos),
             "capa": capa, "capa_pulada_motivo": motivo_capa,
             "amostra": seco,
@@ -2390,7 +2671,10 @@ def main():
             post = resolver_post_x(entrada.get("url", ""))
             pronto_x = None
             item_x = None
-            if post is not None and post["fotos"]:
+            # Sem foto no post NÃO é descarte imediato: a
+            # produção tenta completar com fotos reais da web
+            # (a exceção aprovada) antes de desistir do item.
+            if post is not None:
                 item_x = _item_do_post_x(post)
                 pacote_x = chamar_gemini([item_x])
                 tentativas_x = ([(item_x, pacote_x)] if pacote_x
@@ -2493,15 +2777,11 @@ def main():
                 "ℹ️ Esse post do X já foi produzido antes — não "
                 "produzi de novo pra não repetir assunto.")
             return 6
-        if not post["fotos"]:
-            log("sem foto real — pulado, IA proibida: o post do "
-                "X não tem foto utilizável")
-            _avisar_fonte(
-                fonte_url,
-                "ℹ️ Li o post do X, mas ele não tem foto "
-                "aproveitável — e foto inventada é proibida aqui. "
-                "Não produzi esse post.")
-            return 6
+        # Post sem foto (ou com foto pequena demais) NÃO sai
+        # daqui direto: a produção tenta completar com fotos
+        # reais da web sobre o assunto (a exceção aprovada de
+        # 2026-12-10). Só desiste — com o aviso certo abaixo —
+        # se nem a web trouxer foto no portão.
         if eh_propaganda(item):
             log("FONTE: o post do X caiu no filtro de publi — "
                 "pulado")
@@ -2522,12 +2802,22 @@ def main():
             log("FONTE: o post do X não rendeu post válido "
                 "(foto real no portão, frase completa e trava "
                 "final) — nada produzido")
-            _avisar_fonte(
-                fonte_url,
-                "ℹ️ Li o post do X, mas ele não rendeu um post "
-                "válido no padrão da fábrica (foto no tamanho "
-                "certo, texto completo e trava de qualidade). "
-                "Não produzi esse post.")
+            if not post["fotos"]:
+                # O post não tinha foto nenhuma e nem a busca
+                # na web salvou: o aviso é o de foto faltante.
+                _avisar_fonte(
+                    fonte_url,
+                    "ℹ️ Li o post do X, mas ele não tem foto "
+                    "aproveitável — nem no post nem na busca da "
+                    "web sobre o assunto — e foto inventada é "
+                    "proibida aqui. Não produzi esse post.")
+            else:
+                _avisar_fonte(
+                    fonte_url,
+                    "ℹ️ Li o post do X, mas ele não rendeu um post "
+                    "válido no padrão da fábrica (foto no tamanho "
+                    "certo, texto completo e trava de qualidade). "
+                    "Não produzi esse post.")
             return 6
         (WORK / "legenda.txt").write_text(pronto_f["legenda"],
                                           encoding="utf-8")
