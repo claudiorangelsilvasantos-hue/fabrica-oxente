@@ -3816,10 +3816,15 @@ def _enviar_foto(foto):
         return False
 
 
-def _enviar_video(video):
+def _enviar_video(video, teclado=None):
     """Manda UM vídeo SOZINHO (sendVideo, com streaming) — é o
     passo de vídeo de todas as entregas. True se o Telegram
-    aceitou."""
+    aceitou. Com `teclado`, os botões do post vão NO VÍDEO
+    também (pedido do dono, 2026-12-11: o botão de refazer
+    'não aparecia nos posts' porque só vivia na mensagem da
+    legenda, a última da entrega — o vídeo É o post, então
+    ele carrega o mesmo teclado; o estado é único no
+    posted.json, o clique em qualquer mensagem vale)."""
     import io
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat = os.environ.get("TELEGRAM_CHAT_ID", "")
@@ -3828,8 +3833,11 @@ def _enviar_video(video):
     limite = "---------------------------" + hashlib.md5(
         os.urandom(16)).hexdigest()
     corpo = io.BytesIO()
-    for nome, valor in [("chat_id", chat),
-                        ("supports_streaming", "true")]:
+    campos = [("chat_id", chat),
+              ("supports_streaming", "true")]
+    if teclado:
+        campos.append(("reply_markup", json.dumps(teclado)))
+    for nome, valor in campos:
         corpo.write(f"--{limite}\r\nContent-Disposition: form-data; "
                     f'name="{nome}"\r\n\r\n{valor}\r\n'.encode())
     dados = Path(video).read_bytes()
@@ -3939,12 +3947,12 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
         else:
             log("capa NÃO foi enviada — vídeo e legenda seguem "
                 "normalmente")
-    if not _enviar_video(video):
+    teclado = _teclado_post(id_curto)
+    if not _enviar_video(video, teclado):
         log("Telegram recusou o vídeo")
         return False
     log("vídeo entregue no Telegram")
     payload_leg = {"chat_id": chat, "text": legenda}
-    teclado = _teclado_post(id_curto)
     if teclado:
         payload_leg["reply_markup"] = teclado
     if _telegram_json("sendMessage", payload_leg):
@@ -4013,6 +4021,7 @@ def enviar_bbb24h(midia, legenda, formato, id_curto=None,
         else:
             log("BBB24H: selo de origem NÃO foi — a "
                 "entrega segue normalmente")
+    teclado = _teclado_post(id_curto)
     if formato == "carrossel":
         for f in midia:
             if not _enviar_foto(f):
@@ -4021,12 +4030,11 @@ def enviar_bbb24h(midia, legenda, formato, id_curto=None,
                 return False
         log("BBB24H: carrossel entregue no Telegram")
     else:
-        if not _enviar_video(midia):
+        if not _enviar_video(midia, teclado):
             log("BBB24H: o vídeo falhou no envio")
             return False
         log("BBB24H: vídeo entregue no Telegram")
     payload_leg = {"chat_id": chat, "text": legenda}
-    teclado = _teclado_post(id_curto)
     if teclado:
         payload_leg["reply_markup"] = teclado
     if _telegram_json("sendMessage", payload_leg):
