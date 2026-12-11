@@ -106,7 +106,7 @@
       ],
       "marca": "2131223187044106487",
       "inicializado": true,
-      "falhas": 10,
+      "falhas": 11,
       "cega_aviso": true
     },
     "choquei": {
@@ -214,7 +214,7 @@
       ],
       "marca": "1963226222986420314",
       "inicializado": true,
-      "falhas": 10,
+      "falhas": 11,
       "cega_aviso": true
     },
     "bbb": {
@@ -307,8 +307,9 @@
       ],
       "marca": "2127775708566949996",
       "inicializado": true,
-      "falhas": 20,
-      "cega_aviso": false
+      "falhas": 0,
+      "cega_aviso": false,
+      "cega_aviso_pendente": false
     },
     "realitysocial": {
       "vistos": [
@@ -518,10 +519,12 @@
       ],
       "marca": "2130086530056376791",
       "inicializado": true,
-      "falhas": 0,
+      "falhas": 1,
       "cega_aviso": false
     }
   },
   "falhas": 0,
-  "cega": false
+  "cega": false,
+  "cega_desde": null,
+  "ultimo_aviso_cega": 0.0
 }
