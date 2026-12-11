@@ -309,6 +309,15 @@
       "status": "entregue",
       "categoria": "entretenimento",
       "nota": 8.0
+    },
+    {
+      "chave": "hugogloss:justin-timberlake-relembra-namoro-britney-spears-revela-promessa-fez-cantora-nosso-segredo-assista-getty",
+      "titulo": "Justin Timberlake relembra namoro com Britney Spears e revela promessa que fez à cantora: “Nosso segredo”; assista getty",
+      "fonte": "Hugo Gloss",
+      "link": "https://hugogloss.uol.com.br/famosos/justin-timberlake-britney/",
+      "data": "2026-12-11T00:42:44.435326+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T00:42:44.435326+00:00"
     }
   ]
 }
