@@ -1,0 +1,163 @@
+# Sob Demanda Oxente Visse — workflow DEDICADO dos comandos do
+# bot: CRIAR POST, CRIAR CARROSSEL e BUSCAR (pedido do Rangel,
+# 2026-12-10).
+# Por que ele existe: quando esses comandos disparavam pelo
+# fabrica.yml com a fábrica em OFF, o bot precisava habilitar o
+# workflow, disparar e desabilitar rápido demais — e as
+# execuções congelavam na fila do GitHub (3 ficaram presas).
+# Aqui é simples: este workflow fica SEMPRE ATIVO, NÃO tem
+# gatilho de agenda (schedule) e NÃO tem loop contínuo — cada
+# workflow_dispatch produz UM post e termina. O fabrica.yml
+# fica exclusivo do piloto automático (OPEN/OFF).
+# Os inputs são os MESMOS do fabrica.yml (modo, tema,
+# legenda_central, fotos) e os passos de execução são cópia
+# dos passos BUSCAR/FONTE e CRIAR de lá.
+name: Sob Demanda Oxente Visse
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'buscar = produz UM post do tema e termina. fonte = produz UM post do post do X linkado no tema e termina. criar_post/criar_carrossel = cria UM post/carrossel do tema e termina.'
+        required: false
+        default: ''
+        type: string
+      tema:
+        description: 'Tema do BUSCAR/CRIAR ou o link do post do X (modo=fonte)'
+        required: false
+        default: ''
+        type: string
+      legenda_central:
+        description: 'Só no modo=fonte (BBB24H): nova = legenda nova da IA sobre o post; video = legenda sobre o que acontece no vídeo do post; copiar = texto original do post. Vazio = automático (vídeo vira video, resto vira nova).'
+        required: false
+        default: ''
+        type: string
+      fotos:
+        description: 'Só no CRIAR com fotos do dono: caminhos das fotos no repo (uploads/...), separados por vírgula — o bot grava as fotos no repo antes de disparar.'
+        required: false
+        default: ''
+        type: string
+
+# Fila própria, separada da fábrica: um disparo sob demanda
+# nunca espera o loop do piloto automático nem é cancelado
+# por ele.
+concurrency:
+  group: sob-demanda-oxente
+  cancel-in-progress: false
+
+permissions:
+  contents: write  # só pra gravar o posted.json de volta no repo
+
+jobs:
+  produzir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar ffmpeg e as ferramentas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          python3 -m pip install --quiet edge-tts pillow numpy
+
+      # BUSCAR e FONTE: produz UM post e termina — sem loop.
+      # (Cópia do passo de mesmo nome no fabrica.yml.)
+      - name: Buscar um tema ou um post do X e entregar no Telegram (BUSCAR/FONTE)
+        if: ${{ github.event.inputs.modo == 'buscar' || github.event.inputs.modo == 'fonte' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MODO: ${{ github.event.inputs.modo }}
+          TEMA: ${{ github.event.inputs.modo == 'buscar' && github.event.inputs.tema || '' }}
+          FONTE_URL: ${{ github.event.inputs.modo == 'fonte' && github.event.inputs.tema || '' }}
+          LEGENDA_CENTRAL: ${{ github.event.inputs.modo == 'fonte' && github.event.inputs.legenda_central || '' }}
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          set +e
+          python3 produzir.py
+          CODIGO=$?
+          set -e
+          if [ $CODIGO -eq 6 ]; then
+            echo "modo $MODO: nada valido pra entregar ('${{ github.event.inputs.tema }}') - nada entregue, nada gravado"
+            exit 0
+          fi
+          if [ $CODIGO -ne 0 ]; then
+            echo "modo $MODO falhou com o codigo $CODIGO"
+            exit $CODIGO
+          fi
+          if [ "$MODO" = "fonte" ]; then
+            MSG="Post do X entregue: ${{ github.event.inputs.tema }}"
+          else
+            MSG="Busca entregue: ${{ github.event.inputs.tema }}"
+          fi
+          git add posted.json
+          git diff --cached --quiet || git commit -m "$MSG"
+          NET_OK=0
+          for i in 1 2 3; do
+            git pull --rebase || true
+            if git push; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/3) - repetindo"
+            sleep 5
+          done
+          if [ $NET_OK -ne 1 ]; then
+            echo "::error::PUSH do posted.json FALHOU nas 3 tentativas (BUSCAR/FONTE)"
+            exit 1
+          fi
+
+      # CRIAR POST / CRIAR CARROSSEL: produz UM post do assunto
+      # e termina. (Cópia do passo de mesmo nome no fabrica.yml.)
+      - name: Criar post ou carrossel sob demanda (CRIAR)
+        if: ${{ github.event.inputs.modo == 'criar_post' || github.event.inputs.modo == 'criar_carrossel' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MODO_CRIAR: ${{ github.event.inputs.modo == 'criar_carrossel' && 'carrossel' || 'post' }}
+          TEMA: ${{ github.event.inputs.tema }}
+          FOTOS_USUARIO: ${{ github.event.inputs.fotos }}
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          set +e
+          python3 produzir.py
+          CODIGO=$?
+          set -e
+          if [ $CODIGO -eq 6 ]; then
+            echo "CRIAR: nada valido pra entregar ('${{ github.event.inputs.tema }}') - nada entregue, nada gravado"
+            exit 0
+          fi
+          if [ $CODIGO -ne 0 ]; then
+            echo "CRIAR falhou com o codigo $CODIGO"
+            exit $CODIGO
+          fi
+          git add posted.json
+          git diff --cached --quiet || git commit -m "Criar entregue: ${{ github.event.inputs.tema }}"
+          NET_OK=0
+          for i in 1 2 3; do
+            git pull --rebase || true
+            if git push; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/3) - repetindo"
+            sleep 5
+          done
+          if [ $NET_OK -ne 1 ]; then
+            echo "::error::PUSH do posted.json FALHOU nas 3 tentativas (CRIAR)"
+            exit 1
+          fi
+
+      - name: Guardar vídeo e legenda
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sob-demanda-${{ github.run_number }}
+          path: |
+            work/video.mp4
+            work/legenda.txt
+          retention-days: 7
