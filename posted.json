@@ -1240,8 +1240,10 @@
       "entregue_em": "2026-12-11T13:06:14.316959-03:00",
       "tipo": "automatico",
       "id_curto": "328f531e54",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T13:09:03-03:00"
     },
     {
       "chave": "metrópoles:quem-saiu-fazenda-ontem-veja-calendario-reta-final-reality",
