@@ -20,14 +20,10 @@ AS PÁGINAS (pesquisa aprovada por ele em 2026-12-10 18:45):
 legenda de cada post é a página de onde ele veio.
 
 FILTRO DE TEMA (regra dele: BBB desde 2026-12-10; A
-Fazenda incluída em 2026-12-11; e NO MESMO DIA, por
-decisão dele, o filtro SAIU da checagem automática): na
-checagem automática entra post novo de QUALQUER pauta
-das páginas monitoradas — passou na deduplicação e tem
-conteúdo válido (original, com mídia), entra na fila e
-produz na hora. O filtro de BBB e A Fazenda (a lista
-TERMOS_BBB abaixo) sobrevive SÓ no ÚLTIMOS 5, que é o
-comando exclusivo da BBB24H.
+Fazenda incluída por decisão dele em 2026-12-11): das
+páginas, só entra post de BBB ou de A Fazenda — a lista
+de termos é a TERMOS_BBB abaixo, num lugar só, fácil de
+editar. Post de outro tema é ignorado (com log curto).
 
 A LEITURA, em ordem de tentativa por página:
   1. o WORKER DA CLOUDFLARE (worker/vigia-worker.js no repo)
@@ -44,8 +40,8 @@ NENHUMA rota usa login nem a conta dele.
 
 O FLUXO de cada checagem:
   - lê as 5 páginas; post novo (acima da marca d'água da
-    conta e nunca visto), de qualquer pauta, entra na
-    fila (fila_central.json) e a fila DRENA
+    conta e nunca visto) com tema de BBB ou A Fazenda
+    entra na fila (fila_central.json) e a fila DRENA
     INTEIRA na mesma checagem (modo imediato, 2026-12-11):
     vídeo atrás de vídeo, sem teto por rodada.
     Na ESTREIA de cada página, tudo que já existe vira base
@@ -166,12 +162,10 @@ WORKER_URL = ("https://vigia-teste.claudiorangelsilvasantos"
 
 # ---------------------------------------------------------------
 # FILTRO DE TEMA — A LISTA DE TERMOS (lugar único, fácil
-# de editar: é aqui, e só aqui). Desde 2026-12-11 esta
-# lista vale SÓ pro ÚLTIMOS 5 (o comando BBB24H): lá, o
-# post entra se o texto dele (sem acento, minúsculas)
-# contiver QUALQUER um destes termos — os de BBB e os
-# de A Fazenda. Na checagem automática NÃO há filtro de
-# tema (decisão dele, 2026-12-11). Os termos
+# de editar: é aqui, e só aqui). O post entra na BBB24H
+# se o texto dele (sem acento, minúsculas) contiver
+# QUALQUER um destes termos: os de BBB e, desde a
+# decisão dele de 2026-12-11, os de A Fazenda. Os termos
 # da Fazenda são os precisos do programa ("a fazenda",
 # a hashtag "afazenda", "fazendeiro", "na roca",
 # "da roca", "lampiao") — "fazenda" sozinho ficou de
@@ -963,10 +957,10 @@ def checar_conta(conta, est, fila, postados,
             continue
         if int(p["id"]) <= marca:
             continue
-        # SEM filtro de tema na checagem automática
-        # (decisão dele, 2026-12-11): qualquer pauta
-        # das páginas monitoradas entra — o filtro de
-        # BBB e A Fazenda ficou só no ÚLTIMOS 5.
+        if not eh_bbb(p["texto"]):
+            log(f"{NOMES[conta]}: post {p['id']} fora do tema "
+                "BBB/Fazenda — ignorado")
+            continue
         if p["id"] in postados:
             continue
         if entrou >= POR_CONTA_POR_CHECAGEM:
