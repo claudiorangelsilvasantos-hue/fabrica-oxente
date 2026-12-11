@@ -106,7 +106,7 @@
       ],
       "marca": "2131223187044106487",
       "inicializado": true,
-      "falhas": 1,
+      "falhas": 2,
       "cega_aviso": false,
       "cega_aviso_pendente": false
     },
@@ -215,7 +215,7 @@
       ],
       "marca": "1963226222986420314",
       "inicializado": true,
-      "falhas": 1,
+      "falhas": 2,
       "cega_aviso": false,
       "cega_aviso_pendente": false
     },
@@ -309,7 +309,7 @@
       ],
       "marca": "2127775708566949996",
       "inicializado": true,
-      "falhas": 1,
+      "falhas": 2,
       "cega_aviso": false,
       "cega_aviso_pendente": false
     },
@@ -412,7 +412,7 @@
       ],
       "marca": "1617414708394430467",
       "inicializado": true,
-      "falhas": 1,
+      "falhas": 2,
       "cega_aviso": false,
       "cega_aviso_pendente": false
     },
@@ -522,12 +522,12 @@
       ],
       "marca": "2130086530056376791",
       "inicializado": true,
-      "falhas": 1,
+      "falhas": 2,
       "cega_aviso": false,
       "cega_aviso_pendente": false
     }
   },
-  "falhas": 1,
+  "falhas": 2,
   "cega": false,
   "cega_desde": null,
   "ultimo_aviso_cega": 1797024694.1065068
