@@ -1369,12 +1369,18 @@
     },
     {
       "chave": "metropoles:justin-timberlake-quebra-silencio-livro-britney-spears-traicao",
-      "titulo": "Justin Timberlake quebra silêncio sobre livro de Britney Spears e traição",
+      "titulo": "JUSTIN TIMBERLAKE QUEBRA SILÊNCIO SOBRE LIVRO DE BRITNEY SPEARS E TRAIÇÃO",
       "fonte": "Metropoles",
       "link": "https://www.metropoles.com/entretenimento/justin-timberlake-quebra-silencio-sobre-livro-de-britney-spears-e-traicao",
-      "data": "2026-12-11T16:12:45.761800+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:12:45.761800+00:00"
+      "data": "2026-12-11T16:13:04.282497+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.0,
+      "entregue_em": "2026-12-11T13:13:04.284225-03:00",
+      "tipo": "automatico",
+      "id_curto": "500ba5fbc4",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
