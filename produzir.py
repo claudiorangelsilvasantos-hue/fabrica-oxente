@@ -5262,6 +5262,30 @@ def _preco_txt(valor):
         .replace(".", ",").replace("X", ".")
 
 
+
+def _resolver_shopid(itemid):
+    """Acha a loja (shopid) de um produto pelo código
+    (itemid), na busca pública da Shopee. Devolve o
+    shopid (str) ou None."""
+    try:
+        _, txt = _http_texto(
+            "https://shopee.com.br/api/v4/search/"
+            "search_items?by=relevancy"
+            f"&keyword={itemid}&limit=5&newest=0"
+            "&order=desc&page_type=search"
+            "&scenario=PAGE_GLOBAL_SEARCH&version=2")
+        if not txt:
+            return None
+        for it in (json.loads(txt).get("items")
+                   or []):
+            bas = (it or {}).get("item_basic") or {}
+            if str(bas.get("itemid")) == str(itemid) \
+                    and bas.get("shopid"):
+                return str(bas["shopid"])
+    except Exception as e:
+        log(f"achadinho: busca do shopid falhou ({e})")
+    return None
+
 def _extrair_produto_shopee(link):
     """Título, preço, descrição e imagens de um produto
     da Shopee. Caminho principal: a API pública do item
@@ -5269,6 +5293,21 @@ def _extrair_produto_shopee(link):
     já resolvida). Reserva: as meta tags og: da página.
     Devolve dict ou None (sem título ou sem imagem não
     tem achadinho)."""
+    link_canonico = None
+    if link.startswith("id:"):
+        # Só o código do produto (pedido dele,
+        # 2026-12-11): resolve a loja pela busca e
+        # monta o link canônico; sem loja, devolve
+        # None e o chamador avisa o motivo.
+        iid0 = link[3:].strip()
+        sid0 = _resolver_shopid(iid0)
+        if not sid0:
+            log("achadinho: não achei a loja do "
+                f"produto {iid0} só pelo código")
+            return None
+        link = (f"https://shopee.com.br/product/"
+                f"{sid0}/{iid0}")
+        link_canonico = link
     final, _ = _http_texto(link)
     alvo = final or link
     m = re.search(r"i\.(\d+)\.(\d+)", alvo) or \
@@ -5300,7 +5339,8 @@ def _extrair_produto_shopee(link):
                             str(d.get("description")
                                 or "").strip(),
                         "imagens": imgs[:6],
-                        "itemid": iid}
+                        "itemid": iid,
+                        "link": link_canonico}
     # Reserva: meta tags og: da página do produto.
     _, html = _http_texto(alvo)
     if html:
@@ -5323,7 +5363,8 @@ def _extrair_produto_shopee(link):
                     if mp else "",
                     "descricao": _og("description"),
                     "imagens": [imagem],
-                    "itemid": ""}
+                    "itemid": "",
+                    "link": link_canonico}
     return None
 
 
@@ -5540,11 +5581,20 @@ def _produzir_achadinho(link, eventos):
         _VERSAO_REF.append(_v)
     prod = _extrair_produto_shopee(link)
     if not prod:
-        _avisar_achadinho(
-            link, "não consegui extrair o produto desse "
-                  "link — a Shopee não respondeu ou o "
-                  "link não é de um produto.")
+        if link.startswith("id:"):
+            _avisar_achadinho(
+                link, "não achei a loja desse produto "
+                      "só pelo código — manda o link "
+                      "completo ou no formato ACHADINHO "
+                      "<loja>.<produto>.")
+        else:
+            _avisar_achadinho(
+                link, "não consegui extrair o produto "
+                      "desse link — a Shopee não "
+                      "respondeu ou o link não é de um "
+                      "produto.")
         return 6
+    link_final = prod.get("link") or link
     fotos = _baixar_fotos_produto(prod["imagens"])
     if not fotos:
         _avisar_achadinho(link, "o produto veio sem foto "
@@ -5582,7 +5632,7 @@ def _produzir_achadinho(link, eventos):
         f"🛍️ {titulo} 🛍️\n\n"
         "PARA TUDO! OXENTE! 😱\n\n"
         f"{pacote['corpo']}\n\n"
-        f"🛒 Garanta o seu aqui: {link}\n\n"
+        f"🛒 Garanta o seu aqui: {link_final}\n\n"
         f"{pacote['pergunta']}\n\n"
         "#OxenteVisse #Achadinhos #Shopee #Ofertas "
         "#Promocao")
@@ -5591,7 +5641,7 @@ def _produzir_achadinho(link, eventos):
         or re.sub(r"[^a-z0-9]+", "-",
                   prod["titulo"].lower()).strip("-")[:40])
     evento = {"chave": chave, "titulo": titulo,
-              "fonte": "Shopee", "link": link,
+              "fonte": "Shopee", "link": link_final,
               "data": datetime.now(
                   timezone.utc).isoformat()}
     _carimbar_entrega(evento, "achadinho")

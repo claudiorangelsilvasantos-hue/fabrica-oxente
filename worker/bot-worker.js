@@ -827,19 +827,89 @@ async function comandoZerarConfirmar(env, chat_id) {
 }
 
 
+async function disparoAchadinhoVerificado(env, inputs) {
+  // Dispara o sob-demanda e confere se a execução
+  // nasceu com tarefas (jobs ≥ 1). Casca fantasma
+  // (0 jobs com a fila livre) = redispara UMA vez.
+  // Se outra execução está produzindo ou esperando
+  // na frente, a espera da nossa é legítima — não
+  // julga nem redispara. Leitura falhou = não julga.
+  // Só o ACHADINHO usa (correção 2026-12-11).
+  let st = await dispararSobDemanda(env, inputs);
+  if (st !== 204) return st;
+  let alvo = null;
+  for (let i = 0; i < 3 && !alvo; i++) {
+    const r = await gh(env, "GET",
+      api(`${WF_SOBDEMANDA}/runs?per_page=5`));
+    if (r.status === 200 && r.dados) {
+      const runs = (r.dados.workflow_runs || [])
+        .filter((x) => x.event === "workflow_dispatch");
+      if (runs.length &&
+          Date.now() - (Date.parse(runs[0].created_at)
+            || 0) < 180000) {
+        alvo = runs[0];
+      }
+    }
+    if (!alvo) {
+      await new Promise((res) => setTimeout(res, 4000));
+    }
+  }
+  if (!alvo) return st;
+  const producao = await gh(env, "GET",
+    api(`${WF_SOBDEMANDA}/runs?status=in_progress`
+      + "&per_page=5"));
+  if (producao.status === 200 && producao.dados &&
+      (producao.dados.workflow_runs || [])
+        .some((x) => x.id !== alvo.id)) {
+    return st;
+  }
+  const fila = await gh(env, "GET",
+    api(`${WF_SOBDEMANDA}/runs?status=queued`
+      + "&per_page=10"));
+  if (fila.status === 200 && fila.dados &&
+      (fila.dados.workflow_runs || []).some((x) =>
+        x.id !== alvo.id &&
+        (Date.parse(x.created_at) || 0)
+          <= (Date.parse(alvo.created_at) || 0))) {
+    return st;
+  }
+  for (let i = 0; i < 3; i++) {
+    const j = await gh(env, "GET",
+      `/repos/${REPO}/actions/runs/${alvo.id}`
+      + "/jobs?per_page=1");
+    const total = j.dados
+      && typeof j.dados.total_count === "number"
+      ? j.dados.total_count : null;
+    if (total === null || total >= 1) return st;
+    if (i < 2) {
+      await new Promise((res) => setTimeout(res, 4000));
+    }
+  }
+  // Nasceu fantasma: redispara uma vez.
+  st = await dispararSobDemanda(env, inputs);
+  return st;
+}
+
 async function comandoAchadinho(env, chatId, link) {
+  // Confirmação IMEDIATA no chat (correção
+  // 2026-12-11): ele sabe na hora que o comando
+  // chegou, antes de qualquer disparo.
+  await enviar(env, chatId, "⏳ Gerando achadinho...");
   let host = "";
   try { host = new URL(link).hostname.toLowerCase(); }
   catch (e) { /* link inválido cai na orientação */ }
   const ehShopee = /(^|\.)shopee\.[a-z.]+$/.test(host)
     || host === "shope.ee";
-  if (!ehShopee) {
+  const ehId = /^id:\d{6,}$/.test(link || "");
+  if (!ehShopee && !ehId) {
     await enviar(env, chatId,
       "🛍️ Esse link não parece ser da Shopee. "
-      + "Manda assim: ACHADINHO <link do produto>");
+      + "Manda assim: ACHADINHO <link do produto> "
+      + "— vale o link completo, o encurtado, ou o "
+      + "código no formato <loja>.<produto>");
     return;
   }
-  const st = await dispararSobDemanda(env,
+  const st = await disparoAchadinhoVerificado(env,
     { modo: "achadinho", tema: link });
   if (st === 204) {
     await enviar(env, chatId,
@@ -1435,8 +1505,35 @@ function interpretar(texto) {
   const mlote = /^\/?(?:gerar|quero|lote)(?:\s+de)?\s+(\d{1,2})(?:\s+posts?)?$/.exec(min)
     || /^(\d{1,2})\s+posts?$/.exec(min);
   if (mlote) return ["lote", [parseInt(mlote[1], 10)]];
-  const mach = limpo.match(/^achadinho\s+(\S+)$/i);
-  if (mach) return ["achadinho", [mach[1]]];
+  // ACHADINHO (correção 2026-12-11): aceita com ou
+  // sem a barra do menu (/achadinho), em qualquer
+  // caixa, e extrai o PRIMEIRO link da mensagem — o
+  // app da Shopee costuma mandar texto de
+  // compartilhamento em volta do link. Sem link,
+  // cai na orientação (nunca no silêncio).
+  if (/^\/?achadinho\b/i.test(limpo)) {
+    const mlink = limpo.match(/https?:\/\/\S+/i);
+    if (mlink) {
+      return ["achadinho",
+        [mlink[0].replace(/[)\]>,.!?;]+$/, "")]];
+    }
+    // Pelo ID (pedido dele, 2026-12-11):
+    // <loja>.<produto> monta o link canônico;
+    // só o código vai como "id:<código>" e a
+    // fábrica resolve a loja (ou avisa o motivo).
+    const resto = limpo.replace(/^\/?achadinho\s*/i,
+      "");
+    const mIds = resto.match(/^(\d{3,})\.(\d{3,})$/);
+    if (mIds) {
+      return ["achadinho",
+        [`https://shopee.com.br/product/${mIds[1]}`
+         + `/${mIds[2]}`]];
+    }
+    if (/^\d{6,}$/.test(resto)) {
+      return ["achadinho", [`id:${resto}`]];
+    }
+    return ["achadinho_sem_link", []];
+  }
   if (["menu", "inicio", "início", "ajuda", "comandos",
        "/menu", "/inicio", "/comandos"].includes(min)) {
     return ["ajuda", []];
@@ -1880,6 +1977,9 @@ async function processar(update, env) {
     case "bbb24h": await comandoBbb24h(env, chat_id); break;
     case "lote": await comandoGerarLote(env, chat_id, args[0]); break;
     case "achadinho": await comandoAchadinho(env, chat_id, args[0]); break;
+    case "achadinho_sem_link":
+      await enviar(env, chat_id, "🛍️ Manda junto o link do produto (completo ou encurtado shope.ee), ou o código: ACHADINHO <loja>.<produto> ou ACHADINHO <código do produto>");
+      break;
     case "juntar": await comandoJuntar(env, chat_id); break;
     case "status_remoto": await comandoStatusRemoto(env, chat_id); break;
     case "destravar": await comandoDestravar(env, chat_id); break;
