@@ -697,6 +697,15 @@
       "id_curto": "0b88ffa456",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "tvpop:deu-ruim-polemicas-belo-levam-globo-substituir-cantor-proxima-novela-sete",
+      "titulo": "Deu ruim! Polêmicas de Belo levam Globo a substituir cantor na próxima novela das sete",
+      "fonte": "TVPop",
+      "link": "https://www.tvpop.com.br/408741/deu-ruim-polemicas-de-belo-levam-globo-a-substituir-cantor-na-proxima-novela-das-sete/",
+      "data": "2026-12-11T10:47:01.749962+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T10:47:01.749962+00:00"
     }
   ]
 }
