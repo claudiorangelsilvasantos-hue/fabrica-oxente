@@ -1897,12 +1897,18 @@
     },
     {
       "chave": "contigo:luciano-huck-desbanca-neymar-virginia-fonseca-lidera-ranking-piores-brasileiros",
-      "titulo": "Luciano Huck desbanca Neymar e Virginia Fonseca e lidera ranking dos ‘piores brasileiros de 2026’",
+      "titulo": "LUCIANO HUCK DESBANCA NEYMAR E VIRGINIA FONSECA E LIDERA RANKING DOS ‘PIORES BRASILEIROS DE 2026’",
       "fonte": "Contigo",
       "link": "https://contigo.com.br/noticias/famosos/luciano-huck-desbanca-neymar-e-virginia-fonseca-e-lidera-ranking-dos-piores-brasileiros-de-2026.phtml",
-      "data": "2026-12-11T23:07:14.976137+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T23:07:14.976137+00:00"
+      "data": "2026-12-11T23:07:56.311230+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.0,
+      "entregue_em": "2026-12-11T20:07:56.313338-03:00",
+      "tipo": "automatico",
+      "id_curto": "64505a5ffe",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
