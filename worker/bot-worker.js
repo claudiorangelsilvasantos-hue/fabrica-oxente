@@ -55,6 +55,13 @@ const AJUDA = (
   "vídeo do post) ou nova (uma legenda nova sobre o post) — " +
   "sem nada, o jeito é automático: vídeo vira video, o resto " +
   "vira nova\n" +
+  "• link de Reel do Instagram ou de vídeo do TikTok com a " +
+  "palavra video no fim — entra na mesma produção dos links " +
+  "(o post é montado a partir daquele vídeo)\n" +
+  "• JUNTAR — junta dois vídeos num só e devolve o vídeo " +
+  "unido aqui: manda os dois vídeos um atrás do outro e " +
+  "depois manda JUNTAR, ou responde um vídeo com outro " +
+  "vídeo com a legenda JUNTAR (cada vídeo até 20 MB)\n" +
   "• ACESSOS — lista quem pode usar o bot (só o dono); " +
   "ADD ID <numero> [nome] libera uma pessoa na hora; " +
   "TIRAR ID <numero> revoga (o ID do dono nunca sai); " +
@@ -351,7 +358,10 @@ async function lerEstado(env) {
     try {
       const p = JSON.parse(texto);
       if (p && typeof p === "object") {
-        dados = { zerar: p.zerar || null,
+        // Preserva as demais chaves do estado (video/vídeos
+        // do CRIAR e do JUNTAR) — só normaliza zerar/fotos.
+        dados = { ...p,
+                  zerar: p.zerar || null,
                   fotos: Array.isArray(p.fotos) ? p.fotos : [] };
       }
     } catch { /* estado padrão */ }
@@ -871,6 +881,11 @@ async function guardarVideo(env, chat_id, fileId) {
   const { dados, sha } = await lerEstado(env);
   dados.video = { file_id: fileId,
                   quando: Math.floor(Date.now() / 1000) };
+  const agoraV = Math.floor(Date.now() / 1000);
+  dados.videos = (dados.videos || [])
+    .filter((v) => agoraV - Number(v.quando || 0) < 600);
+  dados.videos.push({ file_id: fileId, quando: agoraV });
+  dados.videos = dados.videos.slice(-3);
   await gravarEstado(env, dados, sha);
   await enviar(env, chat_id,
     "🎬 Vídeo guardado! Agora manda CRIAR POST <assunto> " +
@@ -888,6 +903,47 @@ async function videoGuardado(env) {
   const agora = Math.floor(Date.now() / 1000);
   return agora - Number(v.quando || 0) < 600
     ? (v.file_id || "") : "";
+}
+
+async function videosRecentesIds(env) {
+  const { dados } = await lerEstado(env);
+  const agora = Math.floor(Date.now() / 1000);
+  return (dados.videos || [])
+    .filter((v) => agora - Number(v.quando || 0) < 600)
+    .map((v) => v.file_id)
+    .filter(Boolean);
+}
+
+async function dispararJuntar(env, chat_id, fid1, fid2) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const status = await dispararSobDemanda(env, {
+    modo: "juntar", video_file_id: fid1, video_file_id_2: fid2,
+  });
+  if (status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui disparar a junção: " + erroGithub(status));
+    return;
+  }
+  const { dados, sha } = await lerEstado(env);
+  delete dados.videos;
+  await gravarEstado(env, dados, sha);
+  await enviar(env, chat_id,
+    "🎬 JUNTAR disparado: vou baixar os dois vídeos, unir " +
+    "em sequência e devolver o vídeo unido aqui nesta " +
+    "conversa.");
+}
+
+async function comandoJuntar(env, chat_id) {
+  const ids = await videosRecentesIds(env);
+  if (ids.length < 2) {
+    await enviar(env, chat_id,
+      "🎬 Pra JUNTAR eu preciso dos dois vídeos: manda um, " +
+      "manda o outro logo em seguida e depois manda JUNTAR " +
+      "— ou responde um vídeo com outro vídeo com a legenda " +
+      "JUNTAR. Os vídeos valem por 10 min.");
+    return;
+  }
+  await dispararJuntar(env, chat_id,
+                        ids[ids.length - 2], ids[ids.length - 1]);
 }
 
 async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminhos, videoFileId = "") {
@@ -1040,6 +1096,13 @@ function urlPostX(texto) {
   return m ? `https://x.com/${m[1]}/status/${m[2]}` : null;
 }
 
+const RE_REEL_TT = /(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/(?:reel|reels)\/[A-Za-z0-9_-]+|(?:www\.|m\.)?tiktok\.com\/[^\s]+|vm\.tiktok\.com\/[A-Za-z0-9]+)/i;
+
+function urlReelOuTiktok(texto) {
+  const m = RE_REEL_TT.exec(texto || "");
+  return m ? m[0] : null;
+}
+
 function interpretar(texto) {
   const limpo = (texto || "").trim();
   const min = limpo.toLowerCase();
@@ -1049,6 +1112,7 @@ function interpretar(texto) {
   if (min === "zerar sim" || min === "/zerar sim") return ["zerar_sim", []];
   if (min === "zerar" || min === "/zerar") return ["zerar", []];
   if (min === "bbb24h" || min === "/bbb24h") return ["bbb24h", []];
+  if (min === "juntar" || min === "/juntar") return ["juntar", []];
   if (min === "status") return ["status_remoto", []];
   if (min.startsWith("/status")) return ["status", []];
   if (min.startsWith("/ajuda") || min.startsWith("/help")) return ["ajuda", []];
@@ -1059,6 +1123,13 @@ function interpretar(texto) {
       if (new RegExp("\\b" + palavra + "\\s*$", "i").test(limpo)) { modo = palavra; break; }
     }
     return ["fonte", modo ? [linkX, modo] : [linkX]];
+  }
+  // Reel do Instagram ou vídeo do TikTok com o sufixo
+  // "video": mesma rota dos links do X — dispara o
+  // sob-demanda.yml (funciona com a fábrica em OFF).
+  const linkMidia = urlReelOuTiktok(limpo);
+  if (linkMidia && /\bvideo\s*$/i.test(limpo)) {
+    return ["fonte", [linkMidia, "video"]];
   }
   if (min.startsWith("http://") || min.startsWith("https://")) {
     return ["gera", ["--url", limpo.split(/\s+/)[0]]];
@@ -1181,6 +1252,31 @@ async function processar(update, env) {
   if (videoMsg && videoMsg.file_id) {
     const legenda = (mensagem.caption || "").trim();
     const [acaoVid, argsVid] = interpretar(legenda);
+    if (acaoVid === "juntar") {
+      // JUNTAR: (1) respondendo outro vídeo, os dois são o
+      // par (o respondido é o primeiro); (2) sem resposta,
+      // o par é o vídeo anterior recente + este.
+      const resp = mensagem.reply_to_message || {};
+      const vidResp = resp.video ||
+        (resp.document &&
+         ((resp.document.mime_type || "").startsWith("video/") ||
+          /\.(mp4|mov|m4v|webm)$/i.test(resp.document.file_name || ""))
+          ? resp.document : null);
+      if (vidResp && vidResp.file_id) {
+        await dispararJuntar(env, chat_id, vidResp.file_id,
+                             videoMsg.file_id);
+        return;
+      }
+      const recentes = await videosRecentesIds(env);
+      const anterior = recentes.length
+        ? recentes[recentes.length - 1] : "";
+      await guardarVideo(env, chat_id, videoMsg.file_id);
+      if (anterior && anterior !== videoMsg.file_id) {
+        await dispararJuntar(env, chat_id, anterior,
+                             videoMsg.file_id);
+      }
+      return;
+    }
     if (acaoVid === "criar_post" && argsVid[0]) {
       await comandoCriar(env, chat_id, "post", argsVid[0], [], [],
                          videoMsg.file_id);
@@ -1234,6 +1330,7 @@ async function processar(update, env) {
     case "zerar": await comandoZerar(env, chat_id); break;
     case "zerar_sim": await comandoZerarConfirmar(env, chat_id); break;
     case "bbb24h": await comandoBbb24h(env, chat_id); break;
+    case "juntar": await comandoJuntar(env, chat_id); break;
     case "status_remoto": await comandoStatusRemoto(env, chat_id); break;
     case "status": await comandoStatusNuvem(env, chat_id); break;
     case "tema": await comandoBuscar(env, chat_id, args[0] || ""); break;
