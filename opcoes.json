@@ -1,6 +1,47 @@
 {
-  "batch": "",
-  "origem": "",
-  "gerado_em": "",
-  "opcoes": []
+  "batch": "1796996064",
+  "origem": "fabrica",
+  "gerado_em": "2026-12-11T13:34:24.675589+00:00",
+  "opcoes": [
+    {
+      "n": 1,
+      "titulo": "Jottapê revela prejuízo após desistir de A Fazenda 18 e devolução de cachê",
+      "fonte": "AreaVIP",
+      "link": "https://www.areavip.com.br/famosos/jottape-revela-prejuizo-apos-desistir-de-a-fazenda-18-e-devolucao-de-cache/",
+      "resumo": "O cantor desistiu do reality show da Record!",
+      "escolhida": false
+    },
+    {
+      "n": 2,
+      "titulo": "Shakira, Xuxa e quem mais? Veja as 10 celebridades mais pesquisadas no Brasil em 2026",
+      "fonte": "Léo Dias",
+      "link": "https://portalleodias.com/famosos/shakira-xuxa-e-quem-mais-veja-as-10-celebridades-mais-pesquisadas-no-brasil-em-2026",
+      "resumo": "Dos cantores aos ex-BBBs, a retrospectiva do Google listou os nomes mais pesquisados buscados ao longo de 2026",
+      "escolhida": false
+    },
+    {
+      "n": 3,
+      "titulo": "‘BBB 27’: Confirmou? Mari Menezes fala sobre entrar no reality",
+      "fonte": "Contigo",
+      "link": "https://contigo.com.br/noticias/bbb/bbb-27-confirmou-mari-menezes-fala-sobre-entrar-no-reality.phtml",
+      "resumo": "Mari Menezes no BBB 27? Influenciadora quebra o silêncio e faz revelação",
+      "escolhida": false
+    },
+    {
+      "n": 4,
+      "titulo": "A Fazenda 18: Ana Bruna é a décima segunda eliminada do reality show",
+      "fonte": "AreaVIP",
+      "link": "https://www.areavip.com.br/a-fazenda-18/a-fazenda-18-ana-bruna-e-a-decima-segunda-eliminada-do-reality-show/",
+      "resumo": "Ela recebeu a menor quantidade de votos",
+      "escolhida": false
+    },
+    {
+      "n": 5,
+      "titulo": "A Fazenda 18: veja o calendário da última semana do reality show",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/a-fazenda-18-veja-o-calendario-da-ultima-semana-do-reality-show",
+      "resumo": "Grande final de A Fazenda 18 será na próxima quinta-feira, dia 17 de dezembro",
+      "escolhida": false
+    }
+  ]
 }
