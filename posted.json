@@ -546,12 +546,18 @@
     },
     {
       "chave": "g1:refit-ficou-fora-listas-fiscalizacao-fazenda-aponta-corregedoria",
-      "titulo": "Refit ficou fora de listas de fiscalização da Fazenda do RJ entre 2024 e 2026, aponta corregedoria",
+      "titulo": "REFIT FICOU FORA DE LISTAS DE FISCALIZAÇÃO DA FAZENDA DO RJ ENTRE 2024 E 2026, APONTA CORREGEDORIA",
       "fonte": "G1",
       "link": "https://g1.globo.com/rj/rio-de-janeiro/noticia/2026/12/11/refit-fiscalizacao-corregedoria.ghtml",
-      "data": "2026-12-11T09:24:39.403847+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T09:24:39.403847+00:00"
+      "data": "2026-12-11T09:25:31.160240+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 14.0,
+      "entregue_em": "2026-12-11T06:25:31.169891-03:00",
+      "tipo": "automatico",
+      "id_curto": "ac9a1398cf",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
