@@ -105,14 +105,14 @@
       ],
       "marca": "2130856479133507785",
       "inicializado": true,
-      "falhas": 16,
+      "falhas": 17,
       "cega_aviso": true
     },
     "choquei": {
       "vistos": [],
       "marca": null,
       "inicializado": false,
-      "falhas": 16,
+      "falhas": 17,
       "cega_aviso": true
     },
     "bbb": {
@@ -205,7 +205,7 @@
       ],
       "marca": "2127775708566949996",
       "inicializado": true,
-      "falhas": 7,
+      "falhas": 8,
       "cega_aviso": false
     },
     "realitysocial": {
@@ -307,7 +307,7 @@
       ],
       "marca": "1617414708394430467",
       "inicializado": true,
-      "falhas": 4,
+      "falhas": 0,
       "cega_aviso": false
     },
     "hugogloss": {
@@ -416,10 +416,10 @@
       ],
       "marca": "2130086530056376791",
       "inicializado": true,
-      "falhas": 4,
+      "falhas": 0,
       "cega_aviso": false
     }
   },
-  "falhas": 4,
+  "falhas": 0,
   "cega": false
 }
