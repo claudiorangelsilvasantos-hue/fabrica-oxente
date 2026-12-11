@@ -30,7 +30,7 @@ const NOMES_BBB24H = {
 };
 
 const AJUDA = (
-  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] — libera uma pessoa na hora\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (só o dono)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
+  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] — libera uma pessoa na hora\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (só o dono)\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
 );
 
 const MSG_SEM_TOKEN_NUVEM = (
@@ -523,6 +523,83 @@ async function apagarMemoria(env, arq, chave, textoVazio, mensagem) {
     if (status !== 409) return { status, quantidade };
   }
   return { status, quantidade };
+}
+
+async function comandoDestravar(env, chat_id) {
+  // DESTRAVAR (pedido dele, 2026-12-10): tenta limpar as
+  // execuções PRESAS na fila da fábrica — as "cascas
+  // fantasmas": entraram na fila com a fábrica desligada,
+  // têm 0 tarefas, nunca rodaram e a API do GitHub costuma
+  // recusar o cancelamento delas (409). Quem tá esperando
+  // de verdade (entrou DEPOIS da execução que tá rodando)
+  // NÃO é tocado. Não mexe no posted.json, nas métricas,
+  // nas fontes nem nos acessos — é só a fila.
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  if (chat_id !== DONO_FIXO) {
+    await enviar(env, chat_id, "🔒 Só o dono pode destravar a fila.");
+    return;
+  }
+  const rod = await gh(env, "GET",
+    `/repos/${REPO}/actions/workflows/${WF_FABRICA}/runs?status=in_progress&per_page=10`);
+  const rodando = rod.status === 200 && rod.dados
+    ? (rod.dados.workflow_runs || []) : [];
+  const marco = rodando.length
+    ? Math.min(...rodando.map((r) => Date.parse(r.created_at) || Infinity))
+    : null;
+  const presas = [];
+  for (const stt of ["queued", "pending"]) {
+    const r = await gh(env, "GET",
+      `/repos/${REPO}/actions/workflows/${WF_FABRICA}/runs?status=${stt}&per_page=30`);
+    if (r.status !== 200 || !r.dados) {
+      await enviar(env, chat_id,
+        "❌ Não consegui ler a fila da fábrica: " + erroGithub(r.status));
+      return;
+    }
+    for (const run of r.dados.workflow_runs || []) {
+      const criada = Date.parse(run.created_at) || 0;
+      // Presa = entrou ANTES da execução que tá rodando
+      // (foi pulada pela fila) ou tá esperando há mais de
+      // 30 min sem nada rodando. Mais nova que a rodando =
+      // espera legítima, não toca.
+      const pulada = marco !== null && criada < marco;
+      const orfa = marco === null && criada < Date.now() - 30 * 60000;
+      if (pulada || orfa) presas.push(run);
+    }
+  }
+  if (!presas.length) {
+    await enviar(env, chat_id,
+      "✅ Fila limpa: nenhuma execução presa. " +
+      "(Quem tá esperando atrás da que tá rodando é espera normal, não mexi.)");
+    return;
+  }
+  let canceladas = 0;
+  const recusadas = [];
+  for (const run of presas) {
+    let ok = false;
+    for (const rota of ["cancel", "force-cancel"]) {
+      const r = await gh(env, "POST",
+        `/repos/${REPO}/actions/runs/${run.id}/${rota}`);
+      if (r.status === 202 || r.status === 200) { ok = true; break; }
+    }
+    if (ok) canceladas++;
+    else recusadas.push(run.id);
+  }
+  if (!recusadas.length) {
+    await enviar(env, chat_id,
+      `✅ DESTRAVAR feito: cancelei ${canceladas} ` +
+      "execução(ões) presa(s) — a fila zerou.");
+    return;
+  }
+  let msg = "🧹 DESTRAVAR: ";
+  if (canceladas) msg += `cancelei ${canceladas} presa(s), mas `;
+  msg += `o GitHub recusou apagar ${recusadas.length} ` +
+    "casca(s) fantasma (" + recusadas.join(", ") + "). " +
+    "Elas têm 0 tarefas, nunca rodaram e NÃO bloqueiam nada " +
+    "— a fábrica produz normalmente com elas lá. A API não " +
+    "apaga essas: elas só somem pela tela do GitHub " +
+    "(Actions → a execução → cancelar) ou expiram sozinhas. " +
+    "Enquanto existirem, o STATUS mostra a fila contando elas.";
+  await enviar(env, chat_id, msg);
 }
 
 async function comandoZerar(env, chat_id) {
@@ -1141,6 +1218,10 @@ function interpretar(texto) {
        "/menu", "/inicio", "/comandos"].includes(min)) {
     return ["ajuda", []];
   }
+  if (min === "destravar" || min === "limpar fila" ||
+      min === "/destravar") {
+    return ["destravar", []];
+  }
   if (min === "status") return ["status_remoto", []];
   if (min.startsWith("/status")) return ["status", []];
   if (min.startsWith("/ajuda") || min.startsWith("/help")) return ["ajuda", []];
@@ -1501,6 +1582,7 @@ async function processar(update, env) {
     case "bbb24h": await comandoBbb24h(env, chat_id); break;
     case "juntar": await comandoJuntar(env, chat_id); break;
     case "status_remoto": await comandoStatusRemoto(env, chat_id); break;
+    case "destravar": await comandoDestravar(env, chat_id); break;
     case "status": await comandoStatusNuvem(env, chat_id); break;
     case "tema": await comandoBuscar(env, chat_id, args[0] || ""); break;
     case "tema_vazio":
