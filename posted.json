@@ -832,12 +832,18 @@
     },
     {
       "chave": "popline:minha-primeira-vez-menina-conta-diego-martins",
-      "titulo": "“Minha primeira vez foi com uma menina”, conta Diego Martins",
+      "titulo": "“MINHA PRIMEIRA VEZ FOI COM UMA MENINA”, CONTA DIEGO MARTINS",
       "fonte": "POPline",
       "link": "https://portalpopline.com.br/minha-primeira-com-menina-conta-diego-martins/",
-      "data": "2026-12-11T12:54:52.654388+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T12:54:52.654388+00:00"
+      "data": "2026-12-11T12:55:08.557214+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 2.5,
+      "entregue_em": "2026-12-11T09:55:08.565333-03:00",
+      "tipo": "automatico",
+      "id_curto": "0aa45379b2",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
