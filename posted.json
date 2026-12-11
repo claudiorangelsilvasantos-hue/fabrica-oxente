@@ -849,12 +849,18 @@
     },
     {
       "chave": "tvpop:fiuk-revela-ate-pretende-conteudo-intenso-vai-mostrar-varinha-desnutrida",
-      "titulo": "Fiuk revela até onde pretende ir no conteúdo intenso e se vai mostrar a varinha desnutrida",
+      "titulo": "FIUK REVELA ATÉ ONDE PRETENDE IR NO CONTEÚDO INTENSO E SE VAI MOSTRAR A VARINHA DESNUTRIDA",
       "fonte": "TVPop",
       "link": "https://www.tvpop.com.br/408775/fiuk-revela-ate-onde-pretende-ir-no-conteudo-intenso-e-se-vai-mostrar-a-varinha-desnutrida/",
-      "data": "2026-12-11T13:07:33.259133+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T13:07:33.259133+00:00"
+      "data": "2026-12-11T13:07:54.168545+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 2.5,
+      "entregue_em": "2026-12-11T10:07:54.176718-03:00",
+      "tipo": "automatico",
+      "id_curto": "5acaf35006",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
