@@ -188,6 +188,15 @@
       "acao": "add_fonte",
       "qtd": 0,
       "resumo": "fonte: G1"
+    },
+    {
+      "ts": "2026-12-11T19:54:55-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "tirar_fonte",
+      "qtd": 0,
+      "resumo": "fonte: G1"
     }
   ]
 }
