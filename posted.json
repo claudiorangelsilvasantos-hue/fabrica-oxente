@@ -1152,12 +1152,14 @@
       "data": "2026-12-11T15:24:30.843917+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 14.0,
+      "nota": 14,
       "entregue_em": "2026-12-11T12:24:30.886199-03:00",
       "tipo": "automatico",
       "id_curto": "88cfa3a5f6",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "descartado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T12:29:21-03:00"
     },
     {
       "chave": "léodias:virginia-fonseca-diverte-homenagem-inusitada-equipe-piloto-cesar-ramos",
@@ -1167,7 +1169,7 @@
       "data": "2026-12-11T15:26:49.797967+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 6.0,
+      "nota": 6,
       "entregue_em": "2026-12-11T12:26:49.799948-03:00",
       "tipo": "automatico",
       "id_curto": "ab1970c267",
