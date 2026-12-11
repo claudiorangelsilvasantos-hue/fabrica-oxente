@@ -1010,8 +1010,10 @@
       "entregue_em": "2026-12-11T10:37:24.888756-03:00",
       "tipo": "automatico",
       "id_curto": "f0f7fda575",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T10:40:07-03:00"
     },
     {
       "chave": "léodias:power-couple-volta-record-superar-prejuizo-deixado-casa-patrao",
