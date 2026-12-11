@@ -242,6 +242,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "descartado: APÓS GRAVAR CONTEÚDO ADULTO COM ANDRESSA URACH E E"
+    },
+    {
+      "ts": "2026-12-11T20:10:27-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "off",
+      "qtd": 0,
+      "resumo": "desligou a fábrica"
     }
   ]
 }
