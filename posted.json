@@ -373,6 +373,18 @@
       "quem_clicou": "Rangel Silva (@iamrangelsilva)",
       "quem_id": 5020739718,
       "clicado_em": "2026-12-10T23:13:44-03:00"
+    },
+    {
+      "chave": "tracklist|:enquete-fazenda-quem-deve-sair-roca",
+      "titulo": "ENQUETE QUENTE DA ROÇA EM A FAZENDA",
+      "fonte": "Tracklist |",
+      "link": "https://tracklist.com.br/enquete-a-fazenda-18-quem-deve-sair-na-12a-roca/",
+      "data": "2026-12-11T02:22:02.925026+00:00",
+      "entregue_em": "2026-12-10T23:22:02.929179-03:00",
+      "tipo": "sob-demanda",
+      "id_curto": "86c839db53",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
