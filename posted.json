@@ -397,8 +397,10 @@
       "entregue_em": "2026-12-10T23:24:59.312793-03:00",
       "tipo": "sob-demanda",
       "id_curto": "d1627f6e3c",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-10T23:25:35-03:00"
     }
   ]
 }
