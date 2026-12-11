@@ -1504,6 +1504,15 @@
       "id_curto": "6a798ff727",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "popline:justin-timberlake-diz-autobiografia-britney-spears-nao-fiel-realidade",
+      "titulo": "Justin Timberlake diz que autobiografia de Britney Spears não é fiel à realidade",
+      "fonte": "POPline",
+      "link": "https://portalpopline.com.br/justin-timberlake-autobiografia-britney-spears-nao-fiel-realidade/",
+      "data": "2026-12-11T18:18:15.649571+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T18:18:15.649571+00:00"
     }
   ]
 }
