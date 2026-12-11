@@ -182,6 +182,15 @@
         "https://contigo.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "Caras",
+      "fonte": "Caras",
+      "capa": "https://caras.com.br/",
+      "feeds": [
+        "https://caras.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
