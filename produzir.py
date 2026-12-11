@@ -272,6 +272,12 @@ _FOTOS_DO_DONO = []
 # MESMO pipeline dos vídeos de matéria. Vazio = sem vídeo.
 _VIDEO_DO_DONO = []
 
+# CRIAR POST com "som original" ou "clipe" no assunto (e
+# vídeo do dono ativo): o produzir_tentativa monta o vídeo
+# INTACTO no template, com o áudio original, sem narração.
+# Marcado pelo main a partir do TEMA; vazio = padrão.
+_SOM_ORIGINAL = []
+
 # Google Notícias como rede de segurança: se nenhum portal responder,
 # o assunto vem daqui (o crédito "Fonte:" continua sendo o veículo original).
 GOOGLE_NEWS = ("https://news.google.com/rss/search?"
@@ -4611,7 +4617,7 @@ def _criar_livre(tema):
     return cand, pacote
 
 
-def _baixar_video_telegram(file_id):
+def _baixar_video_telegram(file_id, nome="video_dono.mp4"):
     """Baixa o vídeo que o dono anexou no CRIAR POST: o bot
     repassa só o file_id (env VIDEO_FILE_ID); aqui o getFile
     resolve o caminho e o arquivo vem do servidor do
@@ -4632,7 +4638,7 @@ def _baixar_video_telegram(file_id):
         if not caminho:
             log("CRIAR POST: getFile do Telegram sem file_path")
             return None
-        destino = WORK / "video_dono.mp4"
+        destino = WORK / nome
         with urllib.request.urlopen(
                 "https://api.telegram.org/file/bot" + token
                 + "/" + caminho, timeout=180) as r, \
@@ -4652,6 +4658,116 @@ def _baixar_video_telegram(file_id):
         log(f"CRIAR POST: baixar o vídeo do Telegram "
             f"falhou: {e}")
         return None
+
+
+def _avisar_juntar(motivo):
+    """Aviso de falha do JUNTAR no Telegram — nunca silêncio
+    (regra da casa)."""
+    _avisar_fonte("", f"⚠️ JUNTAR: {motivo} Manda os "
+                      "vídeos de novo que eu tento outra vez.")
+
+
+def _concatenar_videos(clipes, saida):
+    """Une os clipes em sequência, um atrás do outro, com a
+    trilha de áudio contínua. Caminho leve primeiro: concat
+    com CÓPIA de stream (sem reencode — memória mínima), que
+    funciona quando os clipes têm o mesmo formato. Se não
+    validar, normaliza cada clipe pro formato do primeiro
+    (encode leve, veryfast; quem não tem áudio ganha silêncio)
+    e junta por cópia. A saída só vale se a duração for ~a
+    soma dos dois."""
+    def _dur(p):
+        m = _meta_video(p)
+        return float(m["dur"]) if m else 0.0
+
+    esperado = sum(_dur(c) for c in clipes)
+    if esperado <= 0:
+        return False
+
+    def _ok():
+        d = _dur(saida)
+        return d > 0 and abs(d - esperado) <= max(2.0,
+                                                 esperado * 0.1)
+
+    lista = WORK / "concat.txt"
+
+    def _juntar_copy(arquivos):
+        lista.write_text(
+            "".join(f"file '{c}'\n" for c in arquivos),
+            encoding="utf-8")
+        r = subprocess.run(
+            ["ffmpeg", "-y", "-f", "concat", "-safe", "0",
+             "-i", str(lista), "-c", "copy", str(saida)],
+            capture_output=True, timeout=600)
+        return r.returncode == 0 and saida.exists() and _ok()
+
+    if _juntar_copy(clipes):
+        log("JUNTAR: união por cópia de stream (sem reencode)")
+        return True
+    m0 = _meta_video(clipes[0])
+    if not m0:
+        return False
+    larg, alt = int(m0["largura"]), int(m0["altura"])
+    vf = (f"scale={larg}:{alt}:"
+          "force_original_aspect_ratio=decrease,"
+          f"pad={larg}:{alt}:(ow-iw)/2:(oh-ih)/2,"
+          "fps=30,format=yuv420p")
+    norm = []
+    for i, c in enumerate(clipes):
+        destino = WORK / f"juntar_norm_{i}.mp4"
+        if _tem_audio(c):
+            cmd = ["ffmpeg", "-y", "-i", str(c), "-vf", vf,
+                   "-c:v", "libx264", "-preset", "veryfast",
+                   "-c:a", "aac", "-ar", "48000", "-ac", "2",
+                   str(destino)]
+        else:
+            cmd = ["ffmpeg", "-y", "-i", str(c),
+                   "-f", "lavfi", "-i",
+                   "anullsrc=r=48000:cl=stereo",
+                   "-vf", vf, "-map", "0:v", "-map", "1:a",
+                   "-c:v", "libx264", "-preset", "veryfast",
+                   "-c:a", "aac", "-shortest", str(destino)]
+        r = subprocess.run(cmd, capture_output=True,
+                           timeout=900)
+        if r.returncode != 0 or not destino.exists():
+            return False
+        norm.append(destino)
+    if _juntar_copy(norm):
+        log("JUNTAR: união após normalização leve dos clipes")
+        return True
+    return False
+
+
+def _juntar_videos():
+    """JUNTAR (bot, 2026-12-10): baixa os dois vídeos do
+    dono (envs VIDEO_FILE_ID e VIDEO_FILE_ID_2 — o limite da
+    API do Telegram é 20 MB por arquivo), une em sequência e
+    devolve o MP4 unido no chat. Não é post: não entra no
+    posted.json nem passa pela trava de post."""
+    fid1 = os.environ.get("VIDEO_FILE_ID", "").strip()
+    fid2 = os.environ.get("VIDEO_FILE_ID_2", "").strip()
+    if not fid1 or not fid2:
+        _avisar_juntar("faltou um dos dois vídeos no disparo.")
+        return 6
+    v1 = _baixar_video_telegram(fid1, "juntar_1.mp4")
+    v2 = _baixar_video_telegram(fid2, "juntar_2.mp4")
+    if not v1 or not v2:
+        _avisar_juntar("não consegui baixar um dos vídeos — "
+                       "o limite da API do Telegram é de "
+                       "20 MB por arquivo.")
+        return 6
+    saida = WORK / "video.mp4"
+    if not _concatenar_videos([v1, v2], saida):
+        _avisar_juntar("não consegui unir os vídeos dessa vez.")
+        return 6
+    if _enviar_video(saida):
+        _avisar_fonte("", "🎬 JUNTAR pronto: os dois vídeos "
+                          "viraram um só 👆")
+        log("JUNTAR: vídeo unido entregue no Telegram")
+        return 0
+    _avisar_juntar("uni os vídeos, mas o envio pro Telegram "
+                   "falhou.")
+    return 6
 
 
 def _criar_carrossel(eventos):
@@ -4902,14 +5018,35 @@ def main():
                 "da casa — " + cand["titulo"][:60])
             return None
         audio = WORK / "narracao.mp3"
-        if not gerar_narracao(narracao, audio, tentar_tts=not seco):
+        # CRIAR POST com vídeo do dono + "som original"/
+        # "clipe" no assunto: o vídeo vai INTACTO no template
+        # (renderizar_video_pagina, o mesmo da BBB24H), com o
+        # áudio original — sem narração TTS. A trava confere
+        # no formato "video-intacto". Sem as palavras, o
+        # padrão segue: cortes mudos + narração.
+        som_original = bool(_VIDEO_DO_DONO) and bool(_SOM_ORIGINAL)
+        meta_dono = None
+        if som_original:
+            meta_dono = _meta_video(Path(_VIDEO_DO_DONO[0]))
+            if not (meta_dono and renderizar_video_pagina(
+                    Path(_VIDEO_DO_DONO[0]), meta_dono,
+                    WORK / "video.mp4")):
+                log("CRIAR POST: montar com o som original "
+                    "falhou — caindo pro padrão (cortes "
+                    "mudos + narração)")
+                som_original = False
+            else:
+                log("CRIAR POST: vídeo do dono no template "
+                    "com o SOM ORIGINAL")
+        if not som_original and not gerar_narracao(
+                narracao, audio, tentar_tts=not seco):
             raise _TTSForaDoAr()
         # Vídeo da própria matéria? As cenas usam cortes mudos
         # dele. Sem vídeo (ou com qualquer problema no download),
         # ficam as fotos como sempre — nunca trava a produção.
         # (No --dry-run não há rede: o clipe nem é procurado.)
         clipe_t, clipe_meta_t = None, None
-        if not seco:
+        if not seco and not som_original:
             # BBB24H, modo "video": o vídeo já foi baixado pra
             # extrair os frames — reaproveita, sem baixar de novo.
             cache_video = cand.get("_video_arquivo") or (
@@ -4940,7 +5077,8 @@ def main():
                 "gerar_capa pulou — motivo no log (título longo "
                 "demais ou erro de composição)")
         video = WORK / "video.mp4"
-        if not renderizar(fotos, audio, titulo, narracao, video,
+        if not som_original and not renderizar(
+                fotos, audio, titulo, narracao, video,
                           capa=capa, clipe=clipe_t,
                           clipe_meta=clipe_meta_t):
             if clipe_t or capa:
@@ -4978,6 +5116,14 @@ def main():
             "permite_foto_web": bool(cand.get("fonte_fixa")),
             "fotos_distintas": contar_fotos_reais(fotos),
             "capa": capa, "capa_pulada_motivo": motivo_capa,
+            "formato": ("video-intacto" if som_original
+                        else "reel"),
+            "duracao_esperada": (
+                float(meta_dono["dur"]) + 4.0
+                if som_original else None),
+            "audio_original": (
+                _tem_audio(_VIDEO_DO_DONO[0])
+                if som_original else None),
             "amostra": seco,
         }
         motivos = trava_final_post(registro)
@@ -5159,6 +5305,8 @@ def main():
     # quando elas vêm (env FOTOS_USUARIO: caminhos no repo, em
     # uploads/, que o baixar_imagens passa a devolver).
     modo_criar = os.environ.get("MODO_CRIAR", "").strip().lower()
+    if modo_criar == "juntar":
+        return _juntar_videos()
     if modo_criar == "carrossel":
         return _criar_carrossel(eventos)
     if modo_criar == "post":
@@ -5177,6 +5325,13 @@ def main():
                 log("CRIAR POST: vídeo do dono ativo — as "
                     "cenas usam os cortes mudos dele, com a "
                     "narração e a legenda do assunto")
+        _tema_min = os.environ.get("TEMA", "").lower()
+        if _VIDEO_DO_DONO and ("som original" in _tema_min
+                               or "clipe" in _tema_min):
+            _SOM_ORIGINAL.append(1)
+            log("CRIAR POST: o assunto pede SOM ORIGINAL — "
+                "o vídeo do dono vai intacto no template, "
+                "com o áudio dele, sem narração")
 
     tema = os.environ.get("TEMA", "").strip()
     # A fila da BBB24H NÃO é mais consumida aqui: desde a
