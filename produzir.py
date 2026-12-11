@@ -264,6 +264,14 @@ if _fontes_do_json:
 # matéria. Lista vazia = comportamento de sempre.
 _FOTOS_DO_DONO = []
 
+# CRIAR POST com VÍDEO do dono: quando o bot repassa o
+# file_id do vídeo anexado (env VIDEO_FILE_ID), o main baixa
+# o vídeo pela API do Telegram e o caminho local fica aqui —
+# o produzir_tentativa usa ele como o clipe da produção (os
+# cortes mudos nas cenas, com a narração por cima), pelo
+# MESMO pipeline dos vídeos de matéria. Vazio = sem vídeo.
+_VIDEO_DO_DONO = []
+
 # Google Notícias como rede de segurança: se nenhum portal responder,
 # o assunto vem daqui (o crédito "Fonte:" continua sendo o veículo original).
 GOOGLE_NEWS = ("https://news.google.com/rss/search?"
@@ -4603,6 +4611,49 @@ def _criar_livre(tema):
     return cand, pacote
 
 
+def _baixar_video_telegram(file_id):
+    """Baixa o vídeo que o dono anexou no CRIAR POST: o bot
+    repassa só o file_id (env VIDEO_FILE_ID); aqui o getFile
+    resolve o caminho e o arquivo vem do servidor do
+    Telegram, com o token do bot das envs do workflow.
+    Devolve o Path local ou None (a produção segue com as
+    fotos, como sempre — nunca trava)."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token or not file_id:
+        return None
+    try:
+        with urllib.request.urlopen(
+                "https://api.telegram.org/bot" + token
+                + "/getFile?"
+                + urllib.parse.urlencode({"file_id": file_id}),
+                timeout=30) as r:
+            dados = json.loads(r.read())
+        caminho = (dados.get("result") or {}).get("file_path")
+        if not caminho:
+            log("CRIAR POST: getFile do Telegram sem file_path")
+            return None
+        destino = WORK / "video_dono.mp4"
+        with urllib.request.urlopen(
+                "https://api.telegram.org/file/bot" + token
+                + "/" + caminho, timeout=180) as r, \
+                open(destino, "wb") as f:
+            while True:
+                bloco = r.read(1 << 20)
+                if not bloco:
+                    break
+                f.write(bloco)
+        if destino.stat().st_size < 10000:
+            log("CRIAR POST: o vídeo do Telegram veio vazio")
+            return None
+        log(f"CRIAR POST: vídeo do dono baixado "
+            f"({destino.stat().st_size // 1024} KB)")
+        return destino
+    except Exception as e:
+        log(f"CRIAR POST: baixar o vídeo do Telegram "
+            f"falhou: {e}")
+        return None
+
+
 def _criar_carrossel(eventos):
     """CRIAR CARROSSEL <assunto> (pedido do dono, 2026-12-10):
     fluxo isolado, disparado pelo bot via workflow_dispatch.
@@ -4861,7 +4912,8 @@ def main():
         if not seco:
             # BBB24H, modo "video": o vídeo já foi baixado pra
             # extrair os frames — reaproveita, sem baixar de novo.
-            cache_video = cand.get("_video_arquivo")
+            cache_video = cand.get("_video_arquivo") or (
+                _VIDEO_DO_DONO[0] if _VIDEO_DO_DONO else None)
             if cache_video and Path(cache_video).exists():
                 clipe_t = Path(cache_video)
                 clipe_meta_t = _meta_video(clipe_t)
@@ -5117,6 +5169,14 @@ def main():
         if _FOTOS_DO_DONO:
             log(f"CRIAR POST: {len(_FOTOS_DO_DONO)} foto(s) do "
                 "dono ativas nesta produção")
+        _vid_id = os.environ.get("VIDEO_FILE_ID", "").strip()
+        if _vid_id:
+            _vid = _baixar_video_telegram(_vid_id)
+            if _vid:
+                _VIDEO_DO_DONO.append(str(_vid))
+                log("CRIAR POST: vídeo do dono ativo — as "
+                    "cenas usam os cortes mudos dele, com a "
+                    "narração e a legenda do assunto")
 
     tema = os.environ.get("TEMA", "").strip()
     # A fila da BBB24H NÃO é mais consumida aqui: desde a
