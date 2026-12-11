@@ -17,6 +17,15 @@
       "acao": "definir_senha",
       "qtd": 0,
       "resumo": "senha do cargo CEO"
+    },
+    {
+      "ts": "2026-12-11T19:18:06-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "status_remoto",
+      "qtd": 0,
+      "resumo": "consultou o STATUS"
     }
   ]
 }
