@@ -1134,12 +1134,18 @@
     },
     {
       "chave": "metropoles:integrante-corrida-blogueiras-acusa-aysha-pink-assedio-camarim",
-      "titulo": "Integrante do Corrida das Blogueiras acusa Aysha Pink de assédio no camarim",
+      "titulo": "ACUSAÇÃO DE ASSÉDIO NOS BASTIDORES DE REALITY",
       "fonte": "Metropoles",
       "link": "https://www.metropoles.com/entretenimento/integrante-do-corrida-das-blogueiras-acusa-aysha-pink-de-assedio-no-camarim",
-      "data": "2026-12-11T13:58:04.652327+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T13:58:04.652327+00:00"
+      "data": "2026-12-11T13:58:23.668072+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.5,
+      "entregue_em": "2026-12-11T10:58:23.669836-03:00",
+      "tipo": "automatico",
+      "id_curto": "7643377f94",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
