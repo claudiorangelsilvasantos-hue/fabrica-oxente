@@ -48,6 +48,24 @@ jobs:
           fi
           echo "Worker bot-oxente publicado com sucesso."
 
+      - name: Ativar a rota workers.dev do Worker
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          RESP=$(curl -sS -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/workers/scripts/bot-oxente/subdomain" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"enabled":true}')
+          echo "$RESP"
+          if ! printf '%s' "$RESP" | grep -Eq '"success"[[:space:]]*:[[:space:]]*true'; then
+            echo "ERRO: a Cloudflare nao ativou a rota workers.dev."
+            exit 1
+          fi
+          echo "Rota workers.dev ativa: bot-oxente.claudiorangelsilvasantos.workers.dev"
+
       - name: Gravar os segredos do Worker (Telegram + GitHub)
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
