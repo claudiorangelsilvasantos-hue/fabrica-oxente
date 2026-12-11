@@ -930,12 +930,18 @@
     },
     {
       "chave": "metropoles:fazenda-enquete-revela-qual-peao-tem-chances-sair-roca",
-      "titulo": "A Fazenda 18: enquete revela qual peão tem mais chances de sair na 12ª Roça",
+      "titulo": "A FAZENDA 18: ENQUETE REVELA QUAL PEÃO TEM MAIS CHANCES DE SAIR NA 12ª ROÇA",
       "fonte": "Metropoles",
       "link": "https://www.metropoles.com/entretenimento/televisao/a-fazenda-18-enquete-revela-qual-peao-tem-mais-chances-de-sair-na-12a-roca",
-      "data": "2026-12-11T13:54:30.134253+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T13:54:30.134253+00:00"
+      "data": "2026-12-11T13:54:49.834259+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.0,
+      "entregue_em": "2026-12-11T10:54:49.836183-03:00",
+      "tipo": "automatico",
+      "id_curto": "6678d59c05",
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "ofuxico:maya-massafera-quebra-silencio-resposta-bbb",
