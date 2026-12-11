@@ -1287,12 +1287,18 @@
     },
     {
       "chave": "léodias:presidente-gavioes-fiel-ameaca-familiares-jogadores-corinthians",
-      "titulo": "Ex-presidente da Gaviões da Fiel ameaça familiares de jogadores do Corinthians",
+      "titulo": "EX-PRESIDENTE DA GAVIÕES AMEAÇA FAMILIARES DE JOGADORES DO CORINTHIANS",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/esportes/ex-presidente-da-gavioes-da-fiel-ameaca-familiares-de-jogadores-do-corinthians",
-      "data": "2026-12-11T16:08:33.508866+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:08:33.508866+00:00"
+      "data": "2026-12-11T16:08:51.290214+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.0,
+      "entregue_em": "2026-12-11T13:08:51.292024-03:00",
+      "tipo": "automatico",
+      "id_curto": "8678fafd20",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
