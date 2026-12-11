@@ -710,10 +710,8 @@
       "entregue_em": "2026-12-11T07:47:32.401323-03:00",
       "tipo": "automatico",
       "id_curto": "4101f83721",
-      "pub_status": "descartado",
-      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
-      "quem_id": 5020739718,
-      "clicado_em": "2026-12-11T09:22:13-03:00"
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "areavip:andressa-urach-rebate-criticas-video-fiuk-cita-cleo-pires",
@@ -745,6 +743,18 @@
       "quem_clicou": "Rangel Silva (@iamrangelsilva)",
       "quem_id": 5020739718,
       "clicado_em": "2026-12-11T09:21:19-03:00"
+    },
+    {
+      "chave": "achadinho:shopee-brasil-ofertas-incr-veis-melhores",
+      "titulo": "ACHEI ESSA PLATAFORMA DE COMPRAS PRÁTICA DEMAIS!",
+      "fonte": "Shopee",
+      "link": "https://s.shopee.com.br/115B75AvaW",
+      "data": "2026-12-11T12:22:09.120582+00:00",
+      "entregue_em": "2026-12-11T09:22:09.129869-03:00",
+      "tipo": "achadinho",
+      "id_curto": "b9220de029",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
