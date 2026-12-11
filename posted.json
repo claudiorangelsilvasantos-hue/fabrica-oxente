@@ -1307,6 +1307,15 @@
       "id_curto": "8678fafd20",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "metropoles:enquete-fazenda-quem-deve-ficar-ana-ariela-maira",
+      "titulo": "Enquete A Fazenda 18: quem deve ficar entre Ana, Ariela e Maíra",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/enquete-a-fazenda-18-quem-deve-ficar-entre-ana-ariela-e-maira",
+      "data": "2026-12-11T16:09:13.270566+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T16:09:13.270566+00:00"
     }
   ]
 }
