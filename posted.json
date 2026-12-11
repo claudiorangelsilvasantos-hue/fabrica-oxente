@@ -897,14 +897,12 @@
       "data": "2026-12-11T13:51:44.721619+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 13,
+      "nota": 13.0,
       "entregue_em": "2026-12-11T10:51:44.755817-03:00",
       "tipo": "automatico",
       "id_curto": "3d44a2a9ae",
-      "pub_status": "postado",
-      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
-      "quem_id": 5020739718,
-      "clicado_em": "2026-12-11T10:55:21-03:00"
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "areavip:fazenda-ana-bruna-decima-segunda-eliminada-reality-show",
@@ -938,14 +936,12 @@
       "data": "2026-12-11T13:54:49.834259+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 9,
+      "nota": 9.0,
       "entregue_em": "2026-12-11T10:54:49.836183-03:00",
       "tipo": "automatico",
       "id_curto": "6678d59c05",
-      "pub_status": "postado",
-      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
-      "quem_id": 5020739718,
-      "clicado_em": "2026-12-11T10:55:19-03:00"
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "ofuxico:maya-massafera-quebra-silencio-resposta-bbb",
@@ -964,11 +960,18 @@
     },
     {
       "chave": "caras:anos-cantora-mantem-fazenda-mil-hectares-criacao-cavalos-lago-refugio",
-      "titulo": "Aos 42 anos, cantora mantém fazenda de 2 mil hectares com criação de cavalos e lago como refúgio em SP",
+      "titulo": "AOS 42 ANOS, CANTORA MANTÉM FAZENDA DE 2 MIL HECTARES COM CRIAÇÃO DE CAVALOS E LAGO COMO REFÚGIO EM SP",
       "fonte": "Caras",
       "link": "https://caras.com.br/casa-dos-famosos/aos-42-anos-cantora-mantem-fazenda-de-2-mil-hectares-com-criacao-de-cavalos-e-lago-como-refugio-em-sp.phtml",
-      "data": "2026-12-11T13:35:02.406246+00:00",
-      "status": "oferecido"
+      "data": "2026-12-11T13:57:30.788770+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 8.5,
+      "entregue_em": "2026-12-11T10:57:30.790816-03:00",
+      "tipo": "automatico",
+      "id_curto": "9327328fc6",
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "areavip:bbb-tadeu-schmidt-anuncia-natureza-inspiracao-decoracao-casa",
