@@ -35,6 +35,15 @@
       "acao": "pagamentos",
       "qtd": 0,
       "resumo": "abriu a tela de pagamentos"
+    },
+    {
+      "ts": "2026-12-11T19:19:27-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "carteira",
+      "qtd": 0,
+      "resumo": "consultou a carteira"
     }
   ]
 }
