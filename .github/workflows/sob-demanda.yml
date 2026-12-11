@@ -131,6 +131,54 @@ jobs:
             exit 1
           fi
 
+      # LOTE (2026-12-11): o dono dita a quantidade no bot
+      # (GERAR 5 POSTS) e o bot dispara UMA execução desta
+      # por post — cada uma produz UM post do ciclo normal
+      # (o mesmo produzir.py do piloto automático, sem
+      # MODO nenhum) e termina. A fábrica NÃO é ligada:
+      # o lote vive só aqui e acaba sozinho.
+      - name: Gerar UM post do ciclo normal (LOTE)
+        if: ${{ github.event.inputs.modo == 'lote' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          set +e
+          python3 produzir.py
+          CODIGO=$?
+          set -e
+          if [ $CODIGO -eq 6 ]; then
+            echo "LOTE: nada valido pra entregar agora - nada entregue, nada gravado"
+            exit 0
+          fi
+          if [ $CODIGO -ne 0 ]; then
+            echo "LOTE: a producao falhou com o codigo $CODIGO"
+            exit $CODIGO
+          fi
+          MSG="Lote: post do ciclo normal entregue"
+          git add posted.json
+          git diff --cached --quiet || git commit -m "$MSG"
+          NET_OK=0
+          for i in 1 2 3 4 5 6 7 8; do
+            git rebase --abort 2>/dev/null || true
+            git fetch origin main
+            python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
+            git reset --soft origin/main
+            git add posted.json
+            git diff --cached --quiet || git commit -m "$MSG"
+            if git push origin main; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/8) - repetindo"
+            sleep $((i * 5))
+          done
+          if [ $NET_OK -ne 1 ]; then
+            echo "::error::PUSH do posted.json FALHOU nas 8 tentativas (LOTE)"
+            exit 1
+          fi
+
       # CRIAR POST / CRIAR CARROSSEL: produz UM post do assunto
       # e termina. (Cópia do passo de mesmo nome no fabrica.yml.)
       - name: Criar post ou carrossel sob demanda (CRIAR)
