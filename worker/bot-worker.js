@@ -387,6 +387,46 @@ function soDono(env, chat_id) {
 // Comandos
 // ----------------------------------------------------------------
 
+async function disparoVirouProducao(env, tentativas = 4) {
+  // Confere se o disparo mais recente da fábrica virou
+  // produção de verdade: a execução nova ganha tarefas
+  // (jobs ≥ 1) em segundos; a casca fantasma fica em 0
+  // pra sempre. É a rede de segurança do OPEN (pedido
+  // dele, 2026-12-10): fantasma nenhuma — nova ou
+  // antiga — pode travar o automático. Devolve true se
+  // confirmou; se não deu pra identificar a execução
+  // nova (leitura falhou), devolve true também — falha
+  // de leitura não pode travar o OPEN.
+  let alvo = null;
+  for (let i = 0; i < 3 && !alvo; i++) {
+    const r = await gh(env, "GET",
+      api(`${WF_FABRICA}/runs?per_page=5`));
+    if (r.status === 200 && r.dados) {
+      const runs = (r.dados.workflow_runs || [])
+        .filter((x) => x.event === "workflow_dispatch");
+      if (runs.length &&
+          Date.now() - (Date.parse(runs[0].created_at) || 0) < 180000) {
+        alvo = runs[0];
+      }
+    }
+    if (!alvo) {
+      await new Promise((res) => setTimeout(res, 4000));
+    }
+  }
+  if (!alvo) return true;
+  for (let i = 0; i < tentativas; i++) {
+    const j = await gh(env, "GET",
+      `/repos/${REPO}/actions/runs/${alvo.id}/jobs?per_page=1`);
+    const total = j.dados && typeof j.dados.total_count === "number"
+      ? j.dados.total_count : null;
+    if (total === null || total >= 1) return true;
+    if (i < tentativas - 1) {
+      await new Promise((res) => setTimeout(res, 4000));
+    }
+  }
+  return false;
+}
+
 async function comandoOpen(env, chat_id) {
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
   const h = await habilitarFabrica(env);
@@ -407,14 +447,48 @@ async function comandoOpen(env, chat_id) {
       "execuções-fantasma na fila.");
     return;
   }
+  // Já tem produção rodando? Então o disparo novo é
+  // espera legítima atrás dela — não é fantasma e não
+  // se julga. Sem nada rodando, o disparo TEM que virar
+  // produção: confere as tarefas da execução nova.
+  const jaRodando = await execucoesFabrica(env, "in_progress");
+  const produzindo = jaRodando.status === 200 &&
+    jaRodando.ids.length > 0;
   const d = await dispararFabrica(env);
   if (d.status !== 204) {
     await enviar(env, chat_id, "⚠️ A fábrica foi habilitada, mas o disparo da produção falhou: " + erroGithub(d.status));
     return;
   }
+  let nota = "";
+  if (!produzindo) {
+    let confirmado = await disparoVirouProducao(env);
+    if (!confirmado) {
+      // Nasceu fantasma: redispara UMA vez (a fábrica já
+      // assentou faz tempo — o redisparo nasce sadio) e
+      // confere de novo.
+      const d2 = await dispararFabrica(env);
+      if (d2.status === 204) {
+        confirmado = await disparoVirouProducao(env);
+        if (confirmado) {
+          nota = "\n\n⚠️ A primeira tentativa nasceu " +
+            "fantasma (0 tarefas) — disparei de novo e " +
+            "confirmei: a produção tá rodando.";
+        }
+      }
+    }
+    if (!confirmado) {
+      await enviar(env, chat_id,
+        "🟢 A fábrica tá habilitada, mas o disparo não " +
+        "virou produção (nasceu fantasma). As fantasmas " +
+        "antigas não bloqueiam nada — manda OPEN de novo " +
+        "em 1 minutinho que ele redispara.");
+      return;
+    }
+  }
   await enviar(env, chat_id,
     "🟢 Fábrica LIGADA — habilitei no GitHub e já disparei a " +
-    "produção. Os posts chegam aqui, um atrás do outro.\n\n" +
+    "produção. Os posts chegam aqui, um atrás do outro." +
+    nota + "\n\n" +
     "Pra desligar: OFF");
 }
 
