@@ -595,12 +595,18 @@
     },
     {
       "chave": "papelpop|:plot-twist-vanessa-descobre-bela-pode-ser-irma-arma-esconder-verdade-voce",
-      "titulo": "PLOT TWIST! Vanessa descobre que Bela pode ser sua irmã e arma para esconder a verdade em “Por Você”",
+      "titulo": "PLOT TWIST! VANESSA DESCOBRE QUE BELA PODE SER SUA IRMÃ E ARMA PARA ESCONDER A VERDADE EM “POR VOCÊ”",
       "fonte": "Papelpop |",
       "link": "https://www.papelpop.com/2026/12/plot-twist-vanessa-descobre-que-bela-pode-ser-sua-irma-e-arma-para-esconder-a-verdade-em-por-voce/",
-      "data": "2026-12-11T09:49:05.044185+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T09:49:05.044185+00:00"
+      "data": "2026-12-11T09:49:34.690056+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 3.5,
+      "entregue_em": "2026-12-11T06:49:34.691883-03:00",
+      "tipo": "automatico",
+      "id_curto": "96514f49f4",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
