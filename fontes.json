@@ -191,6 +191,15 @@
         "https://caras.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "G1 Sergipe",
+      "fonte": "G1 Sergipe",
+      "capa": "https://g1.globo.com/",
+      "feeds": [
+        "https://g1.globo.com/rss/g1/se/sergipe/"
+      ],
+      "ativa": true
     }
   ]
 }
