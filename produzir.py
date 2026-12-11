@@ -856,6 +856,22 @@ def remover_reserva(cand, eventos):
         + cand["chave"])
 
 
+def _carimbar_entrega(evento, tipo):
+    """O carimbo do STATUS (bot, 2026-12-10): todo post
+    ENTREGUE ganha a data/hora ISO da entrega (entregue_em),
+    o tipo (automatico / sob-demanda / bbb24h) e a fonte
+    garantida. É o que alimenta o bloco de resumo do comando
+    STATUS no Telegram. Registros antigos não têm os campos
+    novos: o STATUS conta eles no total geral e usa o campo
+    'data' como reserva pras janelas de dias."""
+    evento["entregue_em"] = datetime.now(
+        timezone.utc).isoformat()
+    evento["tipo"] = tipo
+    if not evento.get("fonte"):
+        evento["fonte"] = "Oxente Visse"
+    return evento
+
+
 def marcar_entregue(evento, eventos):
     """Vira a RESERVA do evento no registro definitivo
     ('entregue'), com a gravação protegida. Se a reserva não
@@ -4866,6 +4882,9 @@ def _criar_carrossel(eventos):
             "chave": chave, "titulo": titulo,
             "fonte": cand["fonte"], "link": cand.get("link", ""),
             "data": datetime.now(timezone.utc).isoformat(),
+            "entregue_em": datetime.now(
+                timezone.utc).isoformat(),
+            "tipo": "sob-demanda",
             "formato": "carrossel-criar"})
         _gravar_posted(eventos)
         log(f"CRIAR CARROSSEL entregue: {titulo[:60]}")
@@ -5195,6 +5214,7 @@ def main():
         codigo, evento = produzir_bbb24h(post, item,
                                          fotos_do_candidato)
         if codigo == 0 and evento:
+            _carimbar_entrega(evento, "bbb24h")
             eventos.append(evento)
             tmp = POSTED.with_suffix(".json.tmp")
             tmp.write_text(json.dumps({"eventos": eventos},
@@ -5291,7 +5311,10 @@ def main():
                         "titulo": pronto_f["titulo"],
                         "fonte": item["fonte"],
                         "link": item["link"],
-                        "data": datetime.now(timezone.utc).isoformat()})
+                        "data": datetime.now(timezone.utc).isoformat(),
+                        "entregue_em": datetime.now(
+                            timezone.utc).isoformat(),
+                        "tipo": "sob-demanda"})
         tmp = POSTED.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"eventos": eventos},
                                   ensure_ascii=False, indent=2),
@@ -5522,6 +5545,8 @@ def main():
         evento["categoria"] = item["_categoria"]
     if item.get("_nota") is not None:
         evento["nota"] = round(float(item["_nota"]), 1)
+    _carimbar_entrega(evento, "automatico" if not tema
+                      else "sob-demanda")
     if not tema:
         # MODO NORMAL: quem produziu foi a RESERVA feita antes
         # do render — ela vira o registro definitivo aqui
