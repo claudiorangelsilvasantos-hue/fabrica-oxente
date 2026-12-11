@@ -37,6 +37,11 @@ on:
         required: false
         default: ''
         type: string
+      video_file_id:
+        description: 'Só no CRIAR POST com vídeo do dono: o file_id do vídeo anexado no Telegram — o bot repassa e o produzir.py baixa o vídeo pela API do Telegram.'
+        required: false
+        default: ''
+        type: string
 
 # Fila própria, separada da fábrica: um disparo sob demanda
 # nunca espera o loop do piloto automático nem é cancelado
@@ -123,6 +128,7 @@ jobs:
           MODO_CRIAR: ${{ github.event.inputs.modo == 'criar_carrossel' && 'carrossel' || 'post' }}
           TEMA: ${{ github.event.inputs.tema }}
           FOTOS_USUARIO: ${{ github.event.inputs.fotos }}
+          VIDEO_FILE_ID: ${{ github.event.inputs.video_file_id }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"
