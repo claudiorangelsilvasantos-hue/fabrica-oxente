@@ -1882,12 +1882,18 @@
     },
     {
       "chave": "tvpop:campeonato-portugues-veja-direto-gratuitamente-jogo-academico-viseu-arouca",
-      "titulo": "Campeonato Português: Veja em direto e gratuitamente o jogo Académico Viseu x Arouca",
+      "titulo": "CAMPEONATO PORTUGUÊS: VEJA EM DIRETO E GRATUITAMENTE O JOGO ACADÉMICO VISEU X AROUCA",
       "fonte": "TVPop",
       "link": "https://www.tvpop.com.br/408746/campeonato-portugues-veja-em-direto-e-gratuitamente-o-jogo-academico-viseu-x-arouca/",
-      "data": "2026-12-11T23:05:52.811019+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T23:05:52.811019+00:00"
+      "data": "2026-12-11T23:06:28.808869+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.0,
+      "entregue_em": "2026-12-11T20:06:28.810990-03:00",
+      "tipo": "automatico",
+      "id_curto": "584e39f22f",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
