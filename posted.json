@@ -575,6 +575,15 @@
       "id_curto": "06cf99f048",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "tvpop:campeonato-mexicano-assista-vivo-graca-jogo-cruz-azul-guadalajara",
+      "titulo": "Campeonato Mexicano: Assista ao vivo e de graça ao jogo Cruz Azul x Guadalajara",
+      "fonte": "TVPop",
+      "link": "https://www.tvpop.com.br/408442/campeonato-mexicano-assista-ao-vivo-e-de-graca-ao-jogo-cruz-azul-x-guadalajara/",
+      "data": "2026-12-11T09:46:30.914084+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T09:46:30.914084+00:00"
     }
   ]
 }
