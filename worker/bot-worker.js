@@ -1964,23 +1964,34 @@ async function guardarFoto(env, chat_id, bruto) {
   const { dados, sha } = await lerEstado(env);
   const agora = Math.floor(Date.now() / 1000);
   dados.fotos = (dados.fotos || []).filter((f) => agora - Number(f.quando || 0) < 600);
-  dados.fotos.push({ caminho, quando: agora });
+  dados.fotos.push({ caminho, quando: agora, de: String(chat_id) });
   await gravarEstado(env, dados, sha);
+  const minhasFotos = dados.fotos
+    .filter((f) => String(f.de || "") === String(chat_id)).length;
   await enviar(env, chat_id,
-    `📷 Foto guardada (${dados.fotos.length})! Agora manda CRIAR ` +
+    `📷 Foto guardada (${minhasFotos})! Agora manda CRIAR ` +
     "POST <assunto> ou CRIAR CARROSSEL <assunto> que eu uso ela " +
     "— vale por 10 min. Pra gravar a logo do anunciante, manda " +
     "a foto com a legenda LOGO ANUNCIANTE.");
 }
 
-async function fotosGuardadas(env) {
+async function fotosGuardadas(env, chat_id) {
+  // POR PESSOA (2026-12-11): com vários agentes e
+  // administradores, o CRIAR de um só consome as fotos
+  // que ELE guardou — a foto de um colega nunca entra
+  // no post de outro. O consumo limpa só as fotos de
+  // quem chamou (e qualquer foto vencida).
   const { dados, sha } = await lerEstado(env);
   const agora = Math.floor(Date.now() / 1000);
+  const tid = String(chat_id);
   const validas = (dados.fotos || [])
-    .filter((f) => agora - Number(f.quando || 0) < 600)
+    .filter((f) => String(f.de || "") === tid &&
+      agora - Number(f.quando || 0) < 600)
     .map((f) => f.caminho);
   if ((dados.fotos || []).length) {
-    dados.fotos = [];
+    dados.fotos = (dados.fotos || [])
+      .filter((f) => String(f.de || "") !== tid &&
+        agora - Number(f.quando || 0) < 600);
     await gravarEstado(env, dados, sha);
   }
   return validas;
@@ -1991,12 +2002,18 @@ async function guardarVideo(env, chat_id, fileId) {
   // 10 min — quem baixa é o produzir.py, pela API do
   // Telegram, quando o CRIAR POST disparar.
   const { dados, sha } = await lerEstado(env);
-  dados.video = { file_id: fileId,
-                  quando: Math.floor(Date.now() / 1000) };
   const agoraV = Math.floor(Date.now() / 1000);
+  // Vídeo guardado POR PESSOA (2026-12-11): o slot e a
+  // lista do JUNTAR são de quem mandou — o vídeo de um
+  // nunca cai no CRIAR nem no JUNTAR de outro.
+  dados.video_por = dados.video_por || {};
+  dados.video_por[String(chat_id)] = { file_id: fileId,
+                                       quando: agoraV };
+  delete dados.video;
   dados.videos = (dados.videos || [])
     .filter((v) => agoraV - Number(v.quando || 0) < 600);
-  dados.videos.push({ file_id: fileId, quando: agoraV });
+  dados.videos.push({ file_id: fileId, quando: agoraV,
+                      de: String(chat_id) });
   dados.videos = dados.videos.slice(-3);
   await gravarEstado(env, dados, sha);
   await enviar(env, chat_id,
@@ -2006,22 +2023,27 @@ async function guardarVideo(env, chat_id, fileId) {
     "vale por 10 min.");
 }
 
-async function videoGuardado(env) {
+async function videoGuardado(env, chat_id) {
   const { dados, sha } = await lerEstado(env);
-  const v = dados.video;
+  const tid = String(chat_id);
+  const por = dados.video_por || {};
+  const v = por[tid];
   if (!v) return "";
-  delete dados.video;
+  delete por[tid];
+  dados.video_por = por;
   await gravarEstado(env, dados, sha);
   const agora = Math.floor(Date.now() / 1000);
   return agora - Number(v.quando || 0) < 600
     ? (v.file_id || "") : "";
 }
 
-async function videosRecentesIds(env) {
+async function videosRecentesIds(env, chat_id) {
   const { dados } = await lerEstado(env);
   const agora = Math.floor(Date.now() / 1000);
+  const tid = String(chat_id);
   return (dados.videos || [])
-    .filter((v) => agora - Number(v.quando || 0) < 600)
+    .filter((v) => String(v.de || "") === tid &&
+      agora - Number(v.quando || 0) < 600)
     .map((v) => v.file_id)
     .filter(Boolean);
 }
@@ -2036,7 +2058,8 @@ async function dispararJuntar(env, chat_id, fid1, fid2) {
     return;
   }
   const { dados, sha } = await lerEstado(env);
-  delete dados.videos;
+  dados.videos = (dados.videos || [])
+    .filter((v) => String(v.de || "") !== String(chat_id));
   await gravarEstado(env, dados, sha);
   await enviar(env, chat_id,
     "🎬 JUNTAR disparado: vou baixar os dois vídeos, unir " +
@@ -2045,7 +2068,7 @@ async function dispararJuntar(env, chat_id, fid1, fid2) {
 }
 
 async function comandoJuntar(env, chat_id) {
-  const ids = await videosRecentesIds(env);
+  const ids = await videosRecentesIds(env, chat_id);
   if (ids.length < 2) {
     await enviar(env, chat_id,
       "🎬 Pra JUNTAR eu preciso dos dois vídeos: manda um, " +
@@ -2335,7 +2358,7 @@ function audRender(eventos, identidades, periodo, usuario, pagina) {
   const botoesUsuarios = [{ text:
     (usuario === "todos" ? "• " : "") + "👥 Todos",
     callback_data: `aud:${periodo}:todos:0` }];
-  for (const id of Object.keys(identidades).slice(0, 7)) {
+  for (const id of Object.keys(identidades).slice(0, 14)) {
     const idn = identidades[id] || {};
     botoesUsuarios.push({
       text: (String(usuario) === id ? "• " : "")
@@ -3237,7 +3260,7 @@ async function processar(update, env) {
         await auditarAcao(env, chat_id, sessao, "juntar", []);
         return;
       }
-      const recentes = await videosRecentesIds(env);
+      const recentes = await videosRecentesIds(env, chat_id);
       const anterior = recentes.length
         ? recentes[recentes.length - 1] : "";
       await guardarVideo(env, chat_id, videoMsg.file_id);
@@ -3476,10 +3499,10 @@ async function processar(update, env) {
       await enviar(env, chat_id, "🖼️ Manda a FOTO do anunciante com a legenda LOGO ANUNCIANTE que eu gravo ela no lugar do 'SUA LOGO AQUI'.");
       break;
     case "criar_post":
-      await comandoCriar(env, chat_id, "post", args[0] || "", [], await fotosGuardadas(env), await videoGuardado(env));
+      await comandoCriar(env, chat_id, "post", args[0] || "", [], await fotosGuardadas(env, chat_id), await videoGuardado(env, chat_id));
       break;
     case "criar_carrossel":
-      await comandoCriar(env, chat_id, "carrossel", args[0] || "", [], await fotosGuardadas(env));
+      await comandoCriar(env, chat_id, "carrossel", args[0] || "", [], await fotosGuardadas(env, chat_id));
       break;
     case "criar_vazio":
       await enviar(env, chat_id, "✍️ Manda o assunto junto, assim: CRIAR POST gkay bbb ou CRIAR CARROSSEL gkay bbb");
