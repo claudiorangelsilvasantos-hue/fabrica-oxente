@@ -1267,8 +1267,10 @@
       "entregue_em": "2026-12-11T13:07:27.333857-03:00",
       "tipo": "automatico",
       "id_curto": "a03d5f2a47",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T13:09:00-03:00"
     },
     {
       "chave": "ofuxico:fazenda-peoes-comemoram-definitivo-baia",
