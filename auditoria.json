@@ -44,6 +44,15 @@
       "acao": "carteira",
       "qtd": 0,
       "resumo": "consultou a carteira"
+    },
+    {
+      "ts": "2026-12-11T19:33:01-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "definir_senha",
+      "qtd": 0,
+      "resumo": "senha do cargo AGENTE"
     }
   ]
 }
