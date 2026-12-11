@@ -53,6 +53,15 @@
       "acao": "definir_senha",
       "qtd": 0,
       "resumo": "senha do cargo AGENTE"
+    },
+    {
+      "ts": "2026-12-11T19:36:09-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "open",
+      "qtd": 0,
+      "resumo": "ligou a fábrica"
     }
   ]
 }
