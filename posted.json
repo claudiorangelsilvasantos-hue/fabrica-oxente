@@ -1912,12 +1912,18 @@
     },
     {
       "chave": "contigo:malvino-salvador-revela-sentiu-interpretar-personagem-gay-dona-pedaco",
-      "titulo": "Malvino Salvador revela o que sentiu ao interpretar personagem gay em ‘A Dona do Pedaço’",
+      "titulo": "MALVINO SALVADOR REVELA O QUE SENTIU AO INTERPRETAR PERSONAGEM GAY EM ‘A DONA DO PEDAÇO’",
       "fonte": "Contigo",
       "link": "https://contigo.com.br/noticias/famosos/malvino-salvador-revela-o-que-sentiu-ao-interpretar-personagem-gay-em-a-dona-do-pedaco.phtml",
-      "data": "2026-12-11T23:08:31.874189+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T23:08:31.874189+00:00"
+      "data": "2026-12-11T23:08:59.233747+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.0,
+      "entregue_em": "2026-12-11T20:08:59.235809-03:00",
+      "tipo": "automatico",
+      "id_curto": "a8f6e62ad0",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
