@@ -1272,12 +1272,18 @@
     },
     {
       "chave": "ofuxico:fazenda-peoes-comemoram-definitivo-baia",
-      "titulo": "A Fazenda 18: Peões comemoram fim definitivo da Baia",
+      "titulo": "A FAZENDA 18: PEÕES COMEMORAM FIM DEFINITIVO DA BAIA",
       "fonte": "OFuxico",
       "link": "https://ofuxico.com.br/reality-show/a-fazenda-18-peoes-comemoram-fim-definitivo-da-baia/",
-      "data": "2026-12-11T16:07:49.456249+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:07:49.456249+00:00"
+      "data": "2026-12-11T16:08:10.540217+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 11.0,
+      "entregue_em": "2026-12-11T13:08:10.542172-03:00",
+      "tipo": "automatico",
+      "id_curto": "b916ce7b1c",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
