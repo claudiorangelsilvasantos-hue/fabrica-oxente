@@ -685,12 +685,18 @@
     },
     {
       "chave": "hugogloss:kim-kardashian-abre-jogo-suposto-envolvimento-travis-barker-antes-casamento-kourtney-kim-falou-rumores-acerca-vida-amorosa",
-      "titulo": "Kim Kardashian abre o jogo sobre suposto envolvimento com Travis Barker antes de casamento com Kourtney Kim falou sobre rumores acerca de sua vida amorosa.",
+      "titulo": "KIM KARDASHIAN ABRE O JOGO SOBRE SUPOSTO ENVOLVIMENTO COM TRAVIS BARKER ANTES DE CASAMENTO COM KOURTNEY KIM FALOU SOBRE RUMORES ACERCA DE SUA VIDA AMOROSA.",
       "fonte": "Hugo Gloss",
       "link": "https://hugogloss.uol.com.br/famosos/kardashians/kim-kardashian-abre-o-jogo-sobre-suposto-envolvimento-com-travis-barker-antes-de-casamento-com-kourtney/",
-      "data": "2026-12-11T10:14:05.939230+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T10:14:05.939230+00:00"
+      "data": "2026-12-11T10:14:35.812750+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 2.5,
+      "entregue_em": "2026-12-11T07:14:35.814574-03:00",
+      "tipo": "automatico",
+      "id_curto": "0b88ffa456",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
