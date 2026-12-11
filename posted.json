@@ -963,12 +963,16 @@
     },
     {
       "chave": "ofuxico:maya-massafera-quebra-silencio-resposta-bbb",
-      "titulo": "Maya Massafera quebra o silêncio e dá resposta sobre o BBB 27",
+      "titulo": "MAYA MASSAFERA NO BBB VINTE E SETE",
       "fonte": "OFuxico",
       "link": "https://ofuxico.com.br/reality-show/bbb/maya-massafera-quebra-o-silencio-e-da-resposta-sobre-o-bbb-27/",
-      "data": "2026-12-11T13:35:52.702442+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T13:35:52.702442+00:00"
+      "data": "2026-12-11T13:36:16.262112+00:00",
+      "status": "entregue",
+      "entregue_em": "2026-12-11T10:36:16.270584-03:00",
+      "tipo": "automatico",
+      "id_curto": "f1e749f0fa",
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "caras:anos-cantora-mantem-fazenda-mil-hectares-criacao-cavalos-lago-refugio",
