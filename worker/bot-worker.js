@@ -168,6 +168,27 @@ async function dispararFabrica(env, inputs) {
   if (inputs) corpo.inputs = inputs;
   return gh(env, "POST", api(`${WF_FABRICA}/dispatches`), corpo);
 }
+async function esperarWorkflowAtivo(env, wf, tentativas = 5) {
+  // Depois do enable, o GitHub leva uns segundos pra
+  // assentar. Disparar NO MESMO INSTANTE do enable é o
+  // que cria as execuções-fantasma (investigação de
+  // 2026-12-10: as 4 cascas — 00:30 x2, 00:54 e 02:43 —
+  // nasceram todas assim: a execução é criada, mas as
+  // tarefas dela nunca são inicializadas; 0 jobs e
+  // queued pra sempre). Espera a leitura confirmar
+  // "active" antes de qualquer dispatch. Devolve true
+  // se confirmou a tempo.
+  for (let i = 0; i < tentativas; i++) {
+    const r = await gh(env, "GET", api(wf));
+    if (r.status === 200 && r.dados &&
+        String(r.dados.state || "") === "active") return true;
+    if (i < tentativas - 1) {
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+  }
+  return false;
+}
+
 async function estadoFabrica(env) {
   const { status, dados } = await gh(env, "GET", api(WF_FABRICA));
   if (status !== 200 || !dados) return { status, estado: null };
@@ -215,7 +236,12 @@ async function dispararBbb24h(env, inputs) {
   let r = await dispararVigia(env, inputs);
   if (r.status === 422) {
     const h = await habilitarVigia(env);
-    if (h.status === 204) r = await dispararVigia(env, inputs);
+    if (h.status === 204) {
+      // Mesma regra do OPEN: nada de disparar no mesmo
+      // instante do enable (é a origem das fantasmas).
+      await esperarWorkflowAtivo(env, WF_VIGIA);
+      r = await dispararVigia(env, inputs);
+    }
   }
   return r.status;
 }
@@ -235,6 +261,9 @@ async function dispararSobDemanda(env, inputs) {
   let d = await disp();
   if (d.status === 422) {
     await gh(env, "PUT", api(`${WF_SOBDEMANDA}/enable`));
+    // Mesma regra do OPEN: espera assentar antes de
+    // redisparar, pra não nascer fantasma aqui também.
+    await esperarWorkflowAtivo(env, WF_SOBDEMANDA);
     d = await disp();
   }
   return d.status;
@@ -363,6 +392,19 @@ async function comandoOpen(env, chat_id) {
   const h = await habilitarFabrica(env);
   if (h.status !== 204) {
     await enviar(env, chat_id, "❌ Não consegui LIGAR a fábrica: " + erroGithub(h.status));
+    return;
+  }
+  // NÃO disparar no mesmo instante do enable: é essa
+  // pressa que cria as execuções-fantasma (0 tarefas).
+  // Espera o GitHub confirmar a fábrica ativa.
+  const assentou = await esperarWorkflowAtivo(env, WF_FABRICA);
+  if (!assentou) {
+    await enviar(env, chat_id,
+      "🟢 Habilitei a fábrica, mas o GitHub ainda tá " +
+      "assentando a ligação. Espera uns segundos e manda " +
+      "OPEN de novo pra disparar — disparar no mesmo " +
+      "instante do enable é o que criava as " +
+      "execuções-fantasma na fila.");
     return;
   }
   const d = await dispararFabrica(env);
