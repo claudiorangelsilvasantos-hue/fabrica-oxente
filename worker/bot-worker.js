@@ -2658,10 +2658,35 @@ async function enviarTelaInicial(env, chat_id, cargo) {
   botoes.push([
     { text: "🟢 Ligar Fábrica", callback_data: "menu:open" },
     { text: "🔴 Desligar Fábrica", callback_data: "menu:off" }]);
-  await tg(env, "sendMessage", {
-    chat_id, text: ajudaPara(c),
-    reply_markup: { inline_keyboard: botoes },
-  });
+  // A Tela do CEO passou de 5.000 caracteres (com as
+  // seções de Acessos, Auditoria e Pagamentos) e o
+  // Telegram RECUSA mensagem com mais de 4.096 — a tela
+  // não chegava pra ele (/ajuda, /start e /menu mudos,
+  // 2026-12-11). Agora a tela vai em pedaços de até
+  // 3.800 caracteres, cortados nas quebras de linha,
+  // com os botões no último pedaço.
+  const textoTela = ajudaPara(c);
+  const pedacos = [];
+  let atual = "";
+  for (const linha of textoTela.split("\n")) {
+    if (atual &&
+        (atual.length + 1 + linha.length) > 3800) {
+      pedacos.push(atual);
+      atual = linha;
+    } else {
+      atual = atual ? atual + "\n" + linha : linha;
+    }
+  }
+  if (atual) pedacos.push(atual);
+  for (let i = 0; i < pedacos.length; i++) {
+    const ultimo = i === pedacos.length - 1;
+    await tg(env, "sendMessage", {
+      chat_id, text: pedacos[i],
+      ...(ultimo
+        ? { reply_markup: { inline_keyboard: botoes } }
+        : {}),
+    });
+  }
 }
 
 function nomeQuemClicou(de) {
