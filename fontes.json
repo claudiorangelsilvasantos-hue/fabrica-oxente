@@ -1,160 +1,160 @@
 {
- "fontes": [
-  {
-   "nome": "G1",
-   "fonte": "G1",
-   "capa": "https://g1.globo.com/",
-   "feeds": [
-    "https://g1.globo.com/rss/g1/",
-    "https://g1.globo.com/pop-arte/rss2.xml",
-    "https://g1.globo.com/se/sergipe/rss2.xml"
-   ],
-   "ativa": false
-  },
-  {
-   "nome": "Hugo Gloss",
-   "fonte": "Hugo Gloss",
-   "capa": "https://hugogloss.uol.com.br/",
-   "feeds": [
-    "https://hugogloss.uol.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "Léo Dias",
-   "fonte": "Léo Dias",
-   "capa": "https://portalleodias.com/",
-   "feeds": [
-    "https://portalleodias.com/feed/",
-    "https://www.leodias.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "UOL",
-   "fonte": "UOL",
-   "capa": "https://www.uol.com.br/",
-   "feeds": [
-    "https://rss.uol.com.br/feed/noticias.xml"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "Choquei",
-   "fonte": "Choquei",
-   "capa": "https://choquei.com/",
-   "feeds": [
-    "https://choquei.com/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "Papelpop",
-   "fonte": "Papelpop",
-   "capa": "https://www.papelpop.com/",
-   "feeds": [
-    "https://www.papelpop.com/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "Tracklist",
-   "fonte": "Tracklist",
-   "capa": "https://tracklist.com.br/",
-   "feeds": [
-    "https://tracklist.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "POPline",
-   "fonte": "POPline",
-   "capa": "https://portalpopline.com.br/",
-   "feeds": [
-    "https://portalpopline.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "ObservatorioTV",
-   "fonte": "ObservatorioTV",
-   "capa": "https://observatoriodatv.com.br/",
-   "feeds": [
-    "https://observatoriodatv.com.br/feed"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "AreaVIP",
-   "fonte": "AreaVIP",
-   "capa": "https://www.areavip.com.br/",
-   "feeds": [
-    "https://www.areavip.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "NaTelinha",
-   "fonte": "NaTelinha",
-   "capa": "https://natelinha.uol.com.br/",
-   "feeds": [
-    "https://natelinha.uol.com.br/rss/noticias.xml"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "TVPop",
-   "fonte": "TVPop",
-   "capa": "https://www.tvpop.com.br/",
-   "feeds": [
-    "https://www.tvpop.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "RD1",
-   "fonte": "RD1",
-   "capa": "https://rd1.com.br/",
-   "feeds": [
-    "https://rd1.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "Purepeople",
-   "fonte": "Purepeople",
-   "capa": "https://www.purepeople.com.br/",
-   "feeds": [
-    "https://www.purepeople.com.br/rss/noticias.xml"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "Infonet",
-   "fonte": "Infonet",
-   "capa": "https://infonet.com.br/",
-   "feeds": [
-    "https://infonet.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "FanF1",
-   "fonte": "FanF1",
-   "capa": "https://fanf1.com.br/",
-   "feeds": [
-    "https://fanf1.com.br/feed/"
-   ],
-   "ativa": true
-  },
-  {
-   "nome": "NE9",
-   "fonte": "NE9",
-   "capa": "https://ne9.com.br/",
-   "feeds": [
-    "https://ne9.com.br/feed/"
-   ],
-   "ativa": true
-  }
- ]
+  "fontes": [
+    {
+      "nome": "G1",
+      "fonte": "G1",
+      "capa": "https://g1.globo.com/",
+      "feeds": [
+        "https://g1.globo.com/rss/g1/",
+        "https://g1.globo.com/pop-arte/rss2.xml",
+        "https://g1.globo.com/se/sergipe/rss2.xml"
+      ],
+      "ativa": false
+    },
+    {
+      "nome": "Hugo Gloss",
+      "fonte": "Hugo Gloss",
+      "capa": "https://hugogloss.uol.com.br/",
+      "feeds": [
+        "https://hugogloss.uol.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Léo Dias",
+      "fonte": "Léo Dias",
+      "capa": "https://portalleodias.com/",
+      "feeds": [
+        "https://portalleodias.com/feed/",
+        "https://www.leodias.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "UOL",
+      "fonte": "UOL",
+      "capa": "https://www.uol.com.br/",
+      "feeds": [
+        "https://rss.uol.com.br/feed/noticias.xml"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Choquei",
+      "fonte": "Choquei",
+      "capa": "https://choquei.com/",
+      "feeds": [
+        "https://choquei.com/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Papelpop |",
+      "fonte": "Papelpop |",
+      "capa": "https://www.papelpop.com/",
+      "feeds": [
+        "https://www.papelpop.com/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Tracklist |",
+      "fonte": "Tracklist |",
+      "capa": "https://tracklist.com.br/",
+      "feeds": [
+        "https://tracklist.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "POPline |",
+      "fonte": "POPline |",
+      "capa": "https://portalpopline.com.br/",
+      "feeds": [
+        "https://portalpopline.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "ObservatorioTV",
+      "fonte": "ObservatorioTV",
+      "capa": "https://observatoriodatv.com.br/",
+      "feeds": [
+        "https://observatoriodatv.com.br/feed"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "AreaVIP",
+      "fonte": "AreaVIP",
+      "capa": "https://www.areavip.com.br/",
+      "feeds": [
+        "https://www.areavip.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "NaTelinha",
+      "fonte": "NaTelinha",
+      "capa": "https://natelinha.uol.com.br/",
+      "feeds": [
+        "https://natelinha.uol.com.br/rss/noticias.xml"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "TVPop",
+      "fonte": "TVPop",
+      "capa": "https://www.tvpop.com.br/",
+      "feeds": [
+        "https://www.tvpop.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "RD1",
+      "fonte": "RD1",
+      "capa": "https://rd1.com.br/",
+      "feeds": [
+        "https://rd1.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Purepeople",
+      "fonte": "Purepeople",
+      "capa": "https://www.purepeople.com.br/",
+      "feeds": [
+        "https://www.purepeople.com.br/rss/noticias.xml"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "Infonet",
+      "fonte": "Infonet",
+      "capa": "https://infonet.com.br/",
+      "feeds": [
+        "https://infonet.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "FanF1",
+      "fonte": "FanF1",
+      "capa": "https://fanf1.com.br/",
+      "feeds": [
+        "https://fanf1.com.br/feed/"
+      ],
+      "ativa": true
+    },
+    {
+      "nome": "NE9",
+      "fonte": "NE9",
+      "capa": "https://ne9.com.br/",
+      "feeds": [
+        "https://ne9.com.br/feed/"
+      ],
+      "ativa": true
+    }
+  ]
 }
