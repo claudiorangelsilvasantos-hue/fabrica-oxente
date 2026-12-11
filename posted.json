@@ -758,12 +758,18 @@
     },
     {
       "chave": "areavip:thiago-lacerda-rompe-silencio-separacao-periodo-duro",
-      "titulo": "Thiago Lacerda rompe o silêncio sobre separação: “Período duro”",
+      "titulo": "THIAGO LACERDA ROMPE O SILÊNCIO SOBRE SEPARAÇÃO: “PERÍODO DURO”",
       "fonte": "AreaVIP",
       "link": "https://www.areavip.com.br/famosos/thiago-lacerda-rompe-o-silencio-sobre-separacao-periodo-duro/",
-      "data": "2026-12-11T12:30:55.593264+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T12:30:55.593264+00:00"
+      "data": "2026-12-11T12:31:12.808569+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 3.5,
+      "entregue_em": "2026-12-11T09:31:12.817006-03:00",
+      "tipo": "automatico",
+      "id_curto": "956c8f1c13",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
