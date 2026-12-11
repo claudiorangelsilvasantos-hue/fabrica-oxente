@@ -206,6 +206,15 @@
       "acao": "refazer",
       "qtd": 1,
       "resumo": "versão mais longa: FAZENDA 18: RECORD IGNORA ACUSAÇÕES DE ANA BRUNA C"
+    },
+    {
+      "ts": "2026-12-11T19:58:10-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "post_status",
+      "qtd": 0,
+      "resumo": "postado: FIUK E URACH ALCANÇAM FORTUNA COM VÍDEO, E CANTOR "
     }
   ]
 }
