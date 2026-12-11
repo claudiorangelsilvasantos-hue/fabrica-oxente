@@ -1650,12 +1650,18 @@
     },
     {
       "chave": "caras:anos-ator-comanda-fazenda-criacao-porcos-cabras-demolir-casa-assombrada-local",
-      "titulo": "Aos 68 anos, ator comanda fazenda com criação de porcos e cabras após demolir ‘casa assombrada’ do local",
+      "titulo": "AOS 68 ANOS, ATOR COMANDA FAZENDA COM CRIAÇÃO DE PORCOS E CABRAS APÓS DEMOLIR ‘CASA ASSOMBRADA’ DO LOCAL",
       "fonte": "Caras",
       "link": "https://caras.com.br/atualidades/68-anos-ator-fazenda-porcos-cabras-casa-assombrada.phtml",
-      "data": "2026-12-11T22:44:45.500636+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T22:44:45.500636+00:00"
+      "data": "2026-12-11T22:45:29.347525+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 8.5,
+      "entregue_em": "2026-12-11T19:45:29.349722-03:00",
+      "tipo": "automatico",
+      "id_curto": "b8721899e5",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
