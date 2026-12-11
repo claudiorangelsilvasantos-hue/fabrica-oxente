@@ -269,6 +269,15 @@
       "status": "entregue",
       "categoria": "entretenimento",
       "nota": 11.5
+    },
+    {
+      "chave": "g1:pai-jogador-elias-morre-caminhao-tombar-serra-ubatuba",
+      "titulo": "Pai do ex-jogador Zé Elias morre após caminhão tombar na Serra de Ubatuba",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/sp/vale-do-paraiba-regiao/noticia/2026/12/10/pai-do-ex-jogador-ze-elias-morre-apos-caminhao-tombar-na-serra-de-ubatuba.ghtml",
+      "data": "2026-12-11T00:38:33.359639+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T00:38:33.359639+00:00"
     }
   ]
 }
