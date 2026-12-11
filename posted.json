@@ -710,8 +710,10 @@
       "entregue_em": "2026-12-11T07:47:32.401323-03:00",
       "tipo": "automatico",
       "id_curto": "4101f83721",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "descartado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T09:22:13-03:00"
     },
     {
       "chave": "areavip:andressa-urach-rebate-criticas-video-fiuk-cita-cleo-pires",
