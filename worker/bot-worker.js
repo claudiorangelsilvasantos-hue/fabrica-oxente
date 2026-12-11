@@ -483,6 +483,31 @@ async function resumoPosts(env) {
   return linhas.join("\n");
 }
 
+async function filaReal(env) {
+  // A contagem REAL da fila (pedido dele, 2026-12-10): as
+  // "cascas fantasmas" — execuções em queued com 0 tarefas
+  // (jobs) — são IGNORADAS na contagem: nunca rodaram, não
+  // vão rodar e a API do GitHub não apaga elas. NADA é
+  // apagado nem cancelado aqui — é só leitura. Execução
+  // de verdade tem ≥1 tarefa desde que entra na fila; se
+  // a leitura das tarefas de uma execução falhar, ela
+  // conta como real (não esconde o que não deu pra
+  // conferir). Devolve { reais, fantasmas } ou null.
+  const r = await gh(env, "GET",
+    `/repos/${REPO}/actions/workflows/${WF_FABRICA}/runs?status=queued&per_page=30`);
+  if (r.status !== 200 || !r.dados) return null;
+  let reais = 0, fantasmas = 0;
+  for (const run of r.dados.workflow_runs || []) {
+    const j = await gh(env, "GET",
+      `/repos/${REPO}/actions/runs/${run.id}/jobs?per_page=1`);
+    const total = j.dados && typeof j.dados.total_count === "number"
+      ? j.dados.total_count : null;
+    if (total === 0) fantasmas++;
+    else reais++;
+  }
+  return { reais, fantasmas };
+}
+
 async function comandoStatusRemoto(env, chat_id) {
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
   const { status, estado } = await estadoFabrica(env);
@@ -493,8 +518,12 @@ async function comandoStatusRemoto(env, chat_id) {
   let rodando = "?", fila = "?";
   const e1 = await execucoesFabrica(env, "in_progress");
   if (e1.status === 200) rodando = String(e1.ids.length);
-  const e2 = await execucoesFabrica(env, "queued");
-  if (e2.status === 200) fila = String(e2.ids.length);
+  const fq = await filaReal(env);
+  if (fq) {
+    fila = String(fq.reais) + (fq.fantasmas
+      ? ` (${fq.fantasmas} fantasma${fq.fantasmas > 1 ? "s" : ""} ignorada${fq.fantasmas > 1 ? "s" : ""})`
+      : "");
+  }
   const ligada = estado === "active";
   let resumo = null;
   try { resumo = await resumoPosts(env); } catch { resumo = null; }
