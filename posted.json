@@ -1327,12 +1327,18 @@
     },
     {
       "chave": "contigo:producao-reality-corta-cenas-participante-graves-acusacoes-veja",
-      "titulo": "Produção de reality corta cenas de participante após graves acusações; veja",
+      "titulo": "PRODUÇÃO DE REALITY CORTA CENAS DE PARTICIPANTE APÓS GRAVES ACUSAÇÕES; VEJA",
       "fonte": "Contigo",
       "link": "https://contigo.com.br/noticias/famosos/producao-de-reality-corta-cenas-de-participante-apos-graves-acusacoes-veja.phtml",
-      "data": "2026-12-11T16:10:44.840623+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:10:44.840623+00:00"
+      "data": "2026-12-11T16:11:06.864097+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.0,
+      "entregue_em": "2026-12-11T13:11:06.865860-03:00",
+      "tipo": "automatico",
+      "id_curto": "01964cbf48",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
