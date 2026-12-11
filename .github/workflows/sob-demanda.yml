@@ -57,6 +57,11 @@ on:
         required: false
         default: ''
         type: string
+      qtd:
+        description: 'Só no modo=lote (GERAR N POSTS): quantos posts o lote produz em sequência, numa execução só (1 a 10). Vazio = 1.'
+        required: false
+        default: ''
+        type: string
 
 # Fila própria, separada da fábrica: um disparo sob demanda
 # nunca espera o loop do piloto automático nem é cancelado
@@ -139,10 +144,15 @@ jobs:
           fi
 
       # LOTE (2026-12-11): o dono dita a quantidade no bot
-      # (GERAR 5 POSTS) e o bot dispara UMA execução desta
-      # por post — cada uma produz UM post do ciclo normal
-      # (o mesmo produzir.py do piloto automático, sem
-      # MODO nenhum) e termina. A fábrica NÃO é ligada:
+      # (GERAR 5 POSTS) e o bot dispara UMA execução só,
+      # com a quantidade no input qtd — a execução produz
+      # os posts EM SEQUÊNCIA, no mesmo espaço de
+      # trabalho (a dedup vale de um post pro outro: o
+      # posted.json local já carrega cada entrega), e no
+      # fim manda o RESUMO do lote no Telegram. (O desenho
+      # anterior — N disparos, um por post — morria no
+      # grupo de concorrência: de 10 disparos, o GitHub
+      # cancelava 8 na fila.) A fábrica NÃO é ligada:
       # o lote vive só aqui e acaba sozinho.
       - name: Gerar UM post do ciclo normal (LOTE)
         if: ${{ github.event.inputs.modo == 'lote' }}
@@ -155,19 +165,36 @@ jobs:
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"
-          set +e
-          python3 produzir.py
-          CODIGO=$?
-          set -e
-          if [ $CODIGO -eq 6 ]; then
-            echo "LOTE: nada valido pra entregar agora - nada entregue, nada gravado"
-            exit 0
-          fi
-          if [ $CODIGO -ne 0 ]; then
-            echo "LOTE: a producao falhou com o codigo $CODIGO"
-            exit $CODIGO
-          fi
-          MSG="Lote: post do ciclo normal entregue"
+          QTD="${{ github.event.inputs.qtd }}"
+          case "$QTD" in ''|*[!0-9]*) QTD=1 ;; esac
+          if [ "$QTD" -gt 10 ]; then QTD=10; fi
+          if [ "$QTD" -lt 1 ]; then QTD=1; fi
+          ENTREGUES=0
+          MOTIVO=""
+          for i in $(seq 1 "$QTD"); do
+            echo "=== LOTE: post $i de $QTD ==="
+            set +e
+            python3 produzir.py
+            CODIGO=$?
+            set -e
+            if [ $CODIGO -eq 0 ]; then
+              ENTREGUES=$((ENTREGUES + 1))
+              continue
+            fi
+            if [ $CODIGO -eq 6 ] || [ $CODIGO -eq 3 ]; then
+              MOTIVO="acabaram as pautas inéditas válidas no momento"
+            elif [ $CODIGO -eq 4 ]; then
+              MOTIVO="a produção falhou (voz ou renderização)"
+            elif [ $CODIGO -eq 5 ]; then
+              MOTIVO="a entrega pelo Telegram falhou"
+            else
+              MOTIVO="falha inesperada na produção (código $CODIGO)"
+            fi
+            echo "LOTE: parando no post $i de $QTD — $MOTIVO"
+            break
+          done
+          echo "LOTE: $ENTREGUES de $QTD post(s) entregues"
+          MSG="Lote: ${ENTREGUES} post(s) do ciclo normal entregues"
           git add posted.json
           git diff --cached --quiet || git commit -m "$MSG"
           NET_OK=0
@@ -187,6 +214,11 @@ jobs:
             echo "::error::PUSH do posted.json FALHOU nas 8 tentativas (LOTE)"
             exit 1
           fi
+          RESUMO="🏭 Lote pronto: ${ENTREGUES} de ${QTD} post(s) entregues."
+          if [ "$ENTREGUES" -lt "$QTD" ] && [ -n "$MOTIVO" ]; then
+            RESUMO="${RESUMO} O restante foi pulado porque ${MOTIVO}."
+          fi
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${RESUMO}" > /dev/null || true
 
       # CRIAR POST / CRIAR CARROSSEL: produz UM post do assunto
       # e termina. (Cópia do passo de mesmo nome no fabrica.yml.)

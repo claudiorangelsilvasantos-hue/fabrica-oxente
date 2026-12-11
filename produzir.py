@@ -589,13 +589,54 @@ def cortar_na_frase(texto, limite):
     return pedaco[:cortes[-1].end()].strip()
 
 
+_ENTIDADES_HTML = {
+    "nbsp": "#160", "hellip": "#8230", "mdash": "#8212",
+    "ndash": "#8211", "ldquo": "#8220", "rdquo": "#8221",
+    "lsquo": "#8216", "rsquo": "#8217", "laquo": "#171",
+    "raquo": "#187", "copy": "#169", "reg": "#174",
+    "trade": "#8482", "bull": "#8226", "middot": "#183",
+    "ccedil": "#231", "atilde": "#227", "otilde": "#245",
+    "aacute": "#225", "eacute": "#233", "iacute": "#237",
+    "oacute": "#243", "uacute": "#250", "acirc": "#226",
+    "ecirc": "#234", "ocirc": "#244", "agrave": "#224",
+    "ordm": "#186", "ordf": "#170", "deg": "#176",
+    "plusmn": "#177", "times": "#215", "divide": "#247",
+    "euro": "#8364", "pound": "#163", "yen": "#165",
+    "cent": "#162", "sup2": "#178", "sup3": "#179",
+}
+
+
+def _sanear_xml(raw):
+    """Feeds de vários portais trazem entidades HTML
+    (&nbsp;, &hellip;, &ccedil;...) dentro do XML — o
+    parser estrito morre com 'undefined entity' e a
+    fonte INTEIRA some da rodada (visto no areavip em
+    2026-12-11). Troca as entidades HTML conhecidas por
+    referências numéricas (válidas em XML) e as
+    desconhecidas por um espaço, sem tocar nas 5
+    entidades próprias do XML."""
+    if not raw:
+        return raw
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8", "replace")
+
+    def _troca(m):
+        nome = m.group(1).decode("ascii", "ignore")
+        if nome in ("amp", "lt", "gt", "quot", "apos"):
+            return m.group(0)
+        ref = _ENTIDADES_HTML.get(nome)
+        return ("&" + ref + ";").encode() if ref else b" "
+
+    return re.sub(rb"&([a-zA-Z][a-zA-Z0-9]+);", _troca, raw)
+
+
 def ler_feed(url):
     """Lê um feed RSS/Atom e devolve a lista de itens (dicts)."""
     raw = baixar(url, timeout=20)
     if not raw:
         return []
     try:
-        raiz = ET.fromstring(raw)
+        raiz = ET.fromstring(_sanear_xml(raw))
     except Exception as e:
         log(f"feed inválido {url[:60]}: {e}")
         return []
@@ -1251,7 +1292,22 @@ def chamar_gemini(candidatos, tema=None):
                 return chamar_groq(candidatos, tema)
             log(f"Gemini/{modelo} falhou: {e} — tentando o próximo modelo")
             continue
-        return _interpretar_pacote(texto, "Gemini")
+        pacote = _interpretar_pacote(texto, "Gemini")
+        if pacote:
+            return pacote
+        # O modelo RESPONDEU, mas sem pacote aproveitável
+        # (JSON quebrado, resposta vazia, bloqueio): isso
+        # é falha DESTE modelo, não da cadeia inteira —
+        # segue pro próximo modelo e, no fim, pro Groq e
+        # pro Claude, como o desenho promete. (Era o furo
+        # de 2026-12-11: a primeira resposta ruim matava
+        # a IA da execução inteira e sobrava só o caminho
+        # local, que descarta a maioria das pautas de
+        # vários portais — o lote repetiu o único post
+        # que o caminho local aprovou.)
+        log(f"Gemini/{modelo} respondeu sem pacote "
+            "aproveitável — tentando o próximo modelo")
+        continue
     log("Gemini falhou em todos os modelos da cadeia — "
         "tentando o Groq (plano B) e o Claude (plano C)")
     return chamar_groq(candidatos, tema)
@@ -6134,6 +6190,69 @@ def _criar_carrossel(eventos):
     return 6
 
 
+def _texto_da_pagina(html_bruto):
+    """O texto corrido de uma página de matéria: a
+    og:description + os primeiros parágrafos de verdade
+    (tags removidas). Matéria-prima do resgate de
+    resumo. Devolve '' se nada prestar."""
+    if not html_bruto:
+        return ""
+    if isinstance(html_bruto, bytes):
+        html_bruto = html_bruto.decode("utf-8", "replace")
+    og = ""
+    m = re.search(r'property="og:description"\s+content="([^"]+)"',
+                  html_bruto) or re.search(
+        r'content="([^"]+)"\s+property="og:description"',
+        html_bruto)
+    if m:
+        og = html.unescape(m.group(1)).strip()
+    paras = []
+    for pm in re.finditer(r"<p[^>]*>(.*?)</p>", html_bruto,
+                          re.S | re.I):
+        t = html.unescape(re.sub(r"<[^>]+>", " ", pm.group(1)))
+        t = re.sub(r"\s+", " ", t).strip()
+        if len(t) >= 60:
+            paras.append(t)
+        if sum(len(p) for p in paras) >= 1200:
+            break
+    corpo = " ".join(paras)
+    if og and og not in corpo:
+        corpo = (og + " " + corpo).strip()
+    return corpo[:1500]
+
+
+def _resgatar_resumo(cand):
+    """RESGATE DO TEXTO (2026-12-11): o resumo que vem
+    no feed de vários portais é um teaser SEM frase
+    completa — o pacote local (legenda/narração a
+    partir do resumo) devolvia vazio e o candidato era
+    descartado EM SILÊNCIO, mesmo a matéria sendo
+    válida. Aqui a matéria ganha uma segunda chance
+    com o texto da PRÓPRIA página (og:description +
+    parágrafos), passando pelas MESMAS travas de
+    frase completa de sempre. Uma vez por candidato;
+    só vale se o texto da página for maior que o
+    resumo do feed. Post do X fica fora (a página dele
+    não é a matéria)."""
+    if cand.get("_resumo_resgatado"):
+        return False
+    link = cand.get("link") or ""
+    if not link.startswith("http"):
+        return False
+    host = urllib.parse.urlparse(link).netloc.lower()
+    if "x.com" in host or "twitter.com" in host:
+        return False
+    cand["_resumo_resgatado"] = True
+    texto = _texto_da_pagina(baixar(link, timeout=20))
+    if not texto or len(texto) <= len(cand.get("resumo") or ""):
+        return False
+    cand["resumo"] = texto
+    log("texto resgatado da página da matéria ("
+        + str(len(texto)) + " chars): "
+        + cand["titulo"][:50])
+    return True
+
+
 def main():
     if "--pausa-ritmo" in sys.argv:
         # O loop do fabrica.yml pergunta a pausa do ritmo da
@@ -6238,6 +6357,9 @@ def main():
             leg = montar_legenda_copiada(cand)
             nar = montar_narracao_local(cand)
             if not (leg and nar):
+                log("candidato descartado: o texto "
+                    "original não rendeu legenda/narração "
+                    "completa — " + cand["titulo"][:60])
                 return None
             titulo = cand["titulo"].strip().upper()
             narracao = texto_para_fala(nar)
@@ -6245,7 +6367,14 @@ def main():
         else:
             leg = montar_legenda_local(cand)
             nar = montar_narracao_local(cand)
+            if not (leg and nar) and _resgatar_resumo(cand):
+                leg = montar_legenda_local(cand)
+                nar = montar_narracao_local(cand)
             if not (leg and nar):
+                log("candidato descartado: sem texto "
+                    "completo aproveitável (nem o resumo "
+                    "do feed nem a página da matéria) — "
+                    + cand["titulo"][:60])
                 return None
             titulo = cand["titulo"].strip().upper()
             narracao = texto_para_fala(nar)

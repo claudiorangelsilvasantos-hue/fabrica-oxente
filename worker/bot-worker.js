@@ -1036,24 +1036,29 @@ async function comandoGerarLote(env, chat_id, qtd) {
     n = 10;
     limitado = " (limitei a 10, que é o máximo por lote)";
   }
-  let ok = 0;
-  for (let i = 0; i < n; i++) {
-    const st = await dispararSobDemanda(env, { modo: "lote" });
-    if (st === 204) ok++;
-  }
-  if (ok === 0) {
+  // UM disparo só, com a quantidade no input qtd
+  // (2026-12-11): o desenho antigo disparava N
+  // execuções e o grupo de concorrência do GitHub
+  // cancelava quase todas na fila (de 10, sobravam
+  // 2) — agora a execução única produz o lote
+  // inteiro em sequência, com a dedup valendo entre
+  // um post e outro, e manda o resumo no fim.
+  const st = await dispararSobDemanda(env,
+    { modo: "lote", qtd: String(n) });
+  if (st !== 204) {
     await enviar(env, chat_id,
       "⚠️ Não consegui disparar o lote agora — o GitHub "
-      + "não aceitou os disparos. Tenta de novo daqui a "
+      + "não aceitou o disparo. Tenta de novo daqui a "
       + "pouco.");
     return;
   }
   await enviar(env, chat_id,
-    `🏭 Lote de ${ok} post(s) disparado!${limitado}\n\n`
+    `🏭 Lote de ${n} post(s) disparado!${limitado}\n\n`
     + "Eles vão chegando um por um aqui, com os botões, "
-    + "no padrão do ciclo normal. A fábrica continua "
-    + "como está — o lote roda avulso, pelo sob demanda, "
-    + "e acaba sozinho quando terminar.");
+    + "no padrão do ciclo normal — e no fim eu te mando "
+    + "o resumo do lote. A fábrica continua como está "
+    + "— o lote roda avulso, pelo sob demanda, e acaba "
+    + "sozinho quando terminar.");
 }
 
 async function comandoBbb24h(env, chat_id) {
