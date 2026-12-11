@@ -14,6 +14,7 @@ const DONO_FIXO = 5020739718;
 const REPO = "claudiorangelsilvasantos-hue/fabrica-oxente";
 const WF_FABRICA = "fabrica.yml";
 const WF_VIGIA = "vigia.yml";
+const WF_SOBDEMANDA = "sob-demanda.yml";
 const POSTED_VAZIO = '{"eventos":[]}';
 const FILA_VAZIA = '{"fila":[]}';
 const ZERAR_VALIDADE_S = 300;
@@ -275,35 +276,21 @@ async function dispararBbb24h(env, inputs) {
 }
 
 async function dispararSobDemanda(env, inputs) {
-  // CRIAR POST/CARROSSEL e BUSCAR com a fábrica em OFF (pedido
-  // do dono, 2026-12-10): igual à BBB24H — se o workflow
-  // estiver desabilitado, habilita SÓ pra este disparo, dispara
-  // e desabilita de novo em seguida. O loop contínuo do OPEN
-  // NÃO fica ligado: a execução sob demanda já criada continua
-  // até o fim, e qualquer execução de AGENDA (schedule) que
-  // nasça na janelinha de segundos entre habilitar e
-  // desabilitar é cancelada na hora.
-  const { estado } = await estadoFabrica(env);
-  if (estado === "active") {
-    const d = await dispararFabrica(env, inputs);
-    return d.status;
-  }
-  const h = await habilitarFabrica(env);
-  if (h.status !== 204) return h.status;
-  const d = await dispararFabrica(env, inputs);
-  await desabilitarFabrica(env);
-  if (d.status === 204) {
-    const r = await gh(env, "GET",
-      api(`${WF_FABRICA}/runs?event=schedule&per_page=10`));
-    const agora = Date.now();
-    for (const run of (r.dados && r.dados.workflow_runs) || []) {
-      const fresca = agora - new Date(run.created_at).getTime()
-                     < 5 * 60 * 1000;
-      if (fresca && (run.status === "queued" ||
-                     run.status === "in_progress")) {
-        await cancelarExecucao(env, run.id);
-      }
-    }
+  // CRIAR POST/CARROSSEL e BUSCAR rodam no workflow DEDICADO
+  // sob-demanda.yml (pedido do dono, 2026-12-10): ele fica
+  // SEMPRE ativo, sem agenda e sem loop — um disparo = uma
+  // produção. NADA de habilitar/desabilitar o fabrica.yml: o
+  // desenho anterior (habilita → dispara → desabilita rápido)
+  // CONGELOU execuções na fila do GitHub. O fabrica.yml fica
+  // exclusivo do piloto automático (OPEN/OFF). Se um dia o
+  // sob-demanda.yml estiver desabilitado (422), o bot
+  // reabilita ELE (só ele) e tenta de novo.
+  const disp = () => gh(env, "POST",
+    api(`${WF_SOBDEMANDA}/dispatches`), { ref: "main", inputs });
+  let d = await disp();
+  if (d.status === 422) {
+    await gh(env, "PUT", api(`${WF_SOBDEMANDA}/enable`));
+    d = await disp();
   }
   return d.status;
 }
