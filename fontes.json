@@ -119,6 +119,15 @@
         "https://rd1.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "Purepeople",
+      "fonte": "Purepeople",
+      "capa": "https://www.purepeople.com.br/",
+      "feeds": [
+        "https://www.purepeople.com.br/rss/noticias.xml"
+      ],
+      "ativa": true
     }
   ]
 }
