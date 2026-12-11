@@ -1305,8 +1305,10 @@
       "entregue_em": "2026-12-11T13:08:51.292024-03:00",
       "tipo": "automatico",
       "id_curto": "8678fafd20",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T13:11:04-03:00"
     },
     {
       "chave": "caras:tom-holland-revela-rivalidade-inusitada-familia-zendaya-causa-futebol-americano",
