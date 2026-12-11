@@ -463,6 +463,70 @@ async function comandoOff(env, chat_id) {
   await enviar(env, chat_id, texto);
 }
 
+async function resumoPosts(env) {
+  // Resumo do posted.json pro STATUS: total entregue,
+  // hoje / últimos 7 / últimos 30 dias (fuso
+  // America/Maceio), top 3 fontes e divisão por tipo.
+  // Registro antigo sem data/tipo entra no total geral e
+  // é ignorado nas outras contas — nunca dá erro.
+  const { status, texto } = await lerArquivoRepo(env, "posted.json");
+  if (status !== 200 || !texto) return null;
+  let eventos = [];
+  try {
+    const p = JSON.parse(texto);
+    eventos = Array.isArray(p) ? p
+      : (Array.isArray(p.eventos) ? p.eventos : []);
+  } catch { return null; }
+  const fmt = new Intl.DateTimeFormat("en-CA",
+    { timeZone: "America/Maceio", year: "numeric",
+      month: "2-digit", day: "2-digit" });
+  const diaDe = (ms) => fmt.format(new Date(ms));
+  const agora = Date.now();
+  const hoje = diaDe(agora);
+  const corte7 = diaDe(agora - 6 * 86400000);
+  const corte30 = diaDe(agora - 29 * 86400000);
+  let total = 0, nHoje = 0, n7 = 0, n30 = 0;
+  const fontes = new Map();
+  let tAuto = 0, tSob = 0, tBbb = 0, temTipo = false;
+  for (const ev of eventos) {
+    if (!ev || typeof ev !== "object") continue;
+    const st = String(ev.status || "entregue");
+    if (!st.startsWith("entregue")) continue;
+    total++;
+    const fonte = String(ev.fonte || "").trim();
+    if (fonte) fontes.set(fonte, (fontes.get(fonte) || 0) + 1);
+    if (ev.tipo) {
+      temTipo = true;
+      if (ev.tipo === "automatico") tAuto++;
+      else if (ev.tipo === "sob-demanda") tSob++;
+      else if (ev.tipo === "bbb24h") tBbb++;
+    }
+    const bruto = ev.entregue_em || ev.data || ev.reservado_em;
+    const ms = bruto ? Date.parse(bruto) : NaN;
+    if (Number.isFinite(ms)) {
+      const dia = diaDe(ms);
+      if (dia === hoje) nHoje++;
+      if (dia >= corte7) n7++;
+      if (dia >= corte30) n30++;
+    }
+  }
+  const top = [...fontes.entries()]
+    .sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const linhas = ["📊 RESUMO DOS POSTS",
+    `Total entregue: ${total}`,
+    `Hoje: ${nHoje} • Últimos 7 dias: ${n7} • Últimos 30 dias: ${n30}`];
+  if (top.length) {
+    linhas.push("Top fontes: " +
+      top.map(([f, n]) => `${f} (${n})`).join(" • "));
+  }
+  if (temTipo) {
+    let t = `Tipos: Automático ${tAuto} • Sob demanda/links ${tSob}`;
+    if (tBbb) t += ` • BBB24H ${tBbb}`;
+    linhas.push(t);
+  }
+  return linhas.join("\n");
+}
+
 async function comandoStatusRemoto(env, chat_id) {
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
   const { status, estado } = await estadoFabrica(env);
@@ -476,13 +540,17 @@ async function comandoStatusRemoto(env, chat_id) {
   const e2 = await execucoesFabrica(env, "queued");
   if (e2.status === 200) fila = String(e2.ids.length);
   const ligada = estado === "active";
+  let resumo = null;
+  try { resumo = await resumoPosts(env); } catch { resumo = null; }
   await enviar(env, chat_id,
     "🏭 Fábrica Oxente Visse (GitHub)\n\n" +
     `${ligada ? "🟢 LIGADA" : "🔴 DESLIGADA"}\n` +
     `Execuções rodando agora: ${rodando}\n` +
     `Execuções na fila: ${fila}\n\n` +
     "OPEN liga • OFF desliga • STATUS consulta • " +
-    "BUSCAR <tema> produz um post do tema");
+    "BUSCAR <tema> produz um post do tema" +
+    (resumo ? "\n\n" + resumo
+            : "\n\n📊 Resumo dos posts indisponível agora."));
 }
 
 async function apagarMemoria(env, arq, chave, textoVazio, mensagem) {
