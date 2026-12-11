@@ -19,11 +19,11 @@ AS PÁGINAS (pesquisa aprovada por ele em 2026-12-10 18:45):
 @HugoGloss — cobertura de BBB em tempo real. A Fonte da
 legenda de cada post é a página de onde ele veio.
 
-FILTRO SÓ-BBB (regra dele, 2026-12-10 18:45): das páginas,
-só entra post com tema de BBB — a lista de termos é a
-TERMOS_BBB abaixo, num lugar só, fácil de editar. Post de
-outro tema é ignorado (com log curto). A Fazenda NÃO entra
-(a função é do BBB; o reality vizinho fica de fora).
+FILTRO DE TEMA (regra dele: BBB desde 2026-12-10; A
+Fazenda incluída por decisão dele em 2026-12-11): das
+páginas, só entra post de BBB ou de A Fazenda — a lista
+de termos é a TERMOS_BBB abaixo, num lugar só, fácil de
+editar. Post de outro tema é ignorado (com log curto).
 
 A LEITURA, em ordem de tentativa por página:
   1. o WORKER DA CLOUDFLARE (worker/vigia-worker.js no repo)
@@ -66,7 +66,7 @@ MODOS (envs do workflow_dispatch — o contrato que o bot do
 Telegram já usa; estes modos rodam UMA vez e saem):
   VIGIA_URL=<url de um post> → produz AQUELE post na hora,
     na forma da BBB24H, qualquer que seja a página (quem
-    colou o link no bot escolheu o post — o filtro só-BBB é
+    colou o link no bot escolheu o post — o filtro de tema é
     da checagem automática, não deste modo). LEGENDA_CENTRAL
     (nova|video|copiar) acompanha, quando o dono pede.
   VIGIA_MODO=ultimos5 → o modo ÚLTIMOS 5 da BBB24H: os 5
@@ -145,11 +145,16 @@ WORKER_URL = ("https://vigia-teste.claudiorangelsilvasantos"
               ".workers.dev/")
 
 # ---------------------------------------------------------------
-# FILTRO SÓ-BBB — A LISTA DE TERMOS (lugar único, fácil de
-# editar: é aqui, e só aqui). O post entra na BBB24H se o
-# texto dele (sem acento, minúsculas) contiver QUALQUER um
-# destes termos. "a fazenda" NÃO está de propósito: a função
-# é do BBB.
+# FILTRO DE TEMA — A LISTA DE TERMOS (lugar único, fácil
+# de editar: é aqui, e só aqui). O post entra na BBB24H
+# se o texto dele (sem acento, minúsculas) contiver
+# QUALQUER um destes termos: os de BBB e, desde a
+# decisão dele de 2026-12-11, os de A Fazenda. Os termos
+# da Fazenda são os precisos do programa ("a fazenda",
+# a hashtag "afazenda", "fazendeiro", "na roca",
+# "da roca", "lampiao") — "fazenda" sozinho ficou de
+# fora pra não pegar notícia de fazenda de verdade, e
+# "peao" também (é pedaço de "campeao").
 TERMOS_BBB = [
     "bbb", "big brother", "paredao", "prova do lider",
     "prova do anjo", "big fone", "bigfone", "monstro",
@@ -157,6 +162,9 @@ TERMOS_BBB = [
     "jogo da discordia", "sincerao", "quarto branco",
     "quarto secreto", "casa de vidro", "formacao de paredao",
     "eliminacao do bbb", "votacao do bbb", "gshow",
+    # A Fazenda (decisão dele, 2026-12-11):
+    "a fazenda", "afazenda", "fazendeiro", "na roca",
+    "da roca", "lampiao",
 ]
 # ---------------------------------------------------------------
 
@@ -207,7 +215,8 @@ def _norm(texto):
 
 
 def eh_bbb(texto):
-    """O filtro só-BBB: o texto do post casa com a lista?"""
+    """O filtro de tema (BBB e A Fazenda): o texto do
+    post casa com a lista?"""
     t = _norm(texto)
     return any(termo in t for termo in TERMOS_BBB)
 
@@ -771,7 +780,7 @@ def _complemento_ultimos5(escolhidos, diag, falhas):
                 "produção agora")
     if diag.get("ja_entregues_bbb"):
         return "os outros recentes já tinham sido entregues"
-    return (f"só achei {len(escolhidos)} com tema BBB "
+    return (f"só achei {len(escolhidos)} com tema BBB/Fazenda "
             "desta vez")
 
 
@@ -796,11 +805,11 @@ def _mensagem_final_ultimos5(entregues, escolhidos, diag,
         motivo = ("não consegui ler as páginas agora — o "
                   "olho não respondeu em nenhuma rota")
     elif diag.get("ja_entregues_bbb"):
-        motivo = ("os posts recentes de BBB já foram todos "
+        motivo = ("os posts recentes de BBB/Fazenda já foram todos "
                   "entregues")
     elif diag.get("fora_tema"):
         motivo = ("li as páginas, mas nenhum post recente "
-                  "é de tema BBB")
+                  "é de tema BBB/Fazenda")
     elif diag.get("ja_entregues"):
         motivo = "os posts recentes já foram todos entregues"
     else:
@@ -926,7 +935,7 @@ def checar_conta(conta, est, fila, postados,
             continue
         if not eh_bbb(p["texto"]):
             log(f"{NOMES[conta]}: post {p['id']} fora do tema "
-                "BBB — ignorado")
+                "BBB/Fazenda — ignorado")
             continue
         if p["id"] in postados:
             continue
@@ -1068,7 +1077,7 @@ def main():
 
     if url_direta:
         # O link que o dono mandou pro bot: produz AQUELE post
-        # na hora, na forma da BBB24H (o filtro só-BBB é da
+        # na hora, na forma da BBB24H (o filtro de tema é da
         # checagem automática — aqui quem escolheu foi ele).
         conta, pid = _extrair_de_url(url_direta)
         if not pid:
