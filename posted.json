@@ -1161,12 +1161,18 @@
     },
     {
       "chave": "léodias:virginia-fonseca-diverte-homenagem-inusitada-equipe-piloto-cesar-ramos",
-      "titulo": "Virginia Fonseca se diverte com homenagem inusitada da equipe do piloto César Ramos",
+      "titulo": "VIRGINIA FONSECA SE DIVERTE COM HOMENAGEM INUSITADA DA EQUIPE DO PILOTO CÉSAR RAMOS",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/famosos/virginia-fonseca-se-diverte-com-homenagem-inusitada-da-equipe-do-piloto-cesar-ramos",
-      "data": "2026-12-11T15:26:12.588853+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T15:26:12.588853+00:00"
+      "data": "2026-12-11T15:26:49.797967+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.0,
+      "entregue_em": "2026-12-11T12:26:49.799948-03:00",
+      "tipo": "automatico",
+      "id_curto": "ab1970c267",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
