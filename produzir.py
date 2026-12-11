@@ -6996,12 +6996,11 @@ def main():
                 "teto) — nada pra produzir agora")
             return 3
 
-    if not tema and not eh_opcao \
-            and os.environ.get("CICLO_FABRICA"):
-        # VITRINE (pedido dele, 2026-12-11): no ciclo da
-        # fábrica, em vez de produzir tudo sozinha, ela
-        # oferece as pautas na vitrine e o dono escolhe.
-        return _rodar_vitrine(frescos, eventos)
+    # PRODUÇÃO DIRETA (ajuste dele, 2026-12-11, o
+    # mesmo dia): o fluxo automático voltou a produzir
+    # e entregar direto, sem vitrine nem escolha — a
+    # vitrine (opcao/_rodar_vitrine) fica no código,
+    # desligada, pra se um dia ele quiser reativar.
 
     # Ordem das tentativas: primeiro a escolha da IA (se ela
     # respondeu); depois TODOS os candidatos pelo caminho local/

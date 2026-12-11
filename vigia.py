@@ -131,15 +131,13 @@ sem ganhar velocidade. O cron de 5 min segue como a
 checagem contínua de fundo, e o backoff em escada da
 cegueira segue valendo quando nada responde.
 
-VITRINE (pedido dele, 2026-12-11, o ajuste seguinte):
-a checagem automática NÃO produz mais sozinha — as
-novidades aprovadas viram a VITRINE no Telegram
-(lista numerada com botões, registrada no
-opcoes.json) e o dono escolhe o que vira vídeo; a
-escolha dele volta pelo caminho manual que já
-existe (o bot despacha esta vigia com a URL do
-post). Os modos manuais (link direto e ÚLTIMOS 5)
-seguem produzindo na hora, como sempre.
+VITRINE (construída e DESLIGADA no mesmo dia,
+2026-12-11): por algumas horas a checagem automática
+ofereceu as novidades numa vitrine pro dono escolher;
+ele mandou voltar à PRODUÇÃO DIRETA — novidade
+aprovada vira vídeo e entrega na hora, sem escolha.
+A função oferecer_vitrine fica no código, sem uso,
+pra reativar se ele pedir.
 """
 
 import json
@@ -1221,19 +1219,23 @@ def main():
                                    or 0) + 1
         stats = {"tentados": 0, "entregues": 0, "descartados": 0}
         if fila:
-            # VITRINE (pedido dele, 2026-12-11): na
-            # checagem automática a vigia não produz
-            # mais sozinha — oferece as novidades na
-            # vitrine do Telegram e o dono escolhe o
-            # que vira vídeo. O que foi oferecido sai
-            # da fila (já está marcado como visto: não
-            # volta a ser coletado); se a vitrine não
-            # sair, a fila fica pra próxima checagem,
-            # sem perder nada. (processar_fila segue
-            # vivo pros modos manuais: ÚLTIMOS 5.)
-            oferecidos = oferecer_vitrine(fila)
-            if oferecidos:
-                del fila[:oferecidos]
+            # PRODUÇÃO DIRETA (ajuste dele, 2026-12-11,
+            # o mesmo dia): a checagem automática voltou
+            # a produzir e entregar a fila inteira na
+            # hora, sem vitrine nem escolha. (A função
+            # oferecer_vitrine fica no código, desligada,
+            # pra se um dia ele quiser reativar.)
+            def _publicar_agora():
+                # A memória de CADA item que sai da fila é
+                # salva e publicada NA HORA (ver o gancho
+                # apos_entrega do processar_fila): perder o
+                # job no timeout não perde mais o registro.
+                salvar_json(VISTOS_PATH, estado)
+                salvar_json(FILA_PATH, {"fila": fila})
+                git_publicar("vigia: item da fila entregue")
+            stats = processar_fila(fila, produzir_item,
+                                   apos_entrega=_publicar_agora)
+            if stats["tentados"]:
                 mudou = True
         if mudou:
             salvar_json(VISTOS_PATH, estado)
