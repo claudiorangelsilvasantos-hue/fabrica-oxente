@@ -11,9 +11,16 @@
       "nome": "Rangel",
       "cargo": "CEO",
       "off": false,
-      "ultimo_login": null
+      "ultimo_login": "2026-12-11T18:50:18-03:00"
     }
   },
-  "sessoes": {},
-  "ultimo_login_ceo": null
+  "sessoes": {
+    "5020739718": {
+      "cargo": "CEO",
+      "nome": "Rangel",
+      "dia": "2026-12-11",
+      "desde": "2026-12-11T18:50:18-03:00"
+    }
+  },
+  "ultimo_login_ceo": "2026-12-11T18:50:18-03:00"
 }
