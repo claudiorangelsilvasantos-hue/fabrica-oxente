@@ -146,6 +146,15 @@
         "https://fanf1.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "NE9",
+      "fonte": "NE9",
+      "capa": "https://ne9.com.br/",
+      "feeds": [
+        "https://ne9.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
