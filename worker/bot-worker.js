@@ -1492,23 +1492,42 @@ function agoraMaceioISO() {
   return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}:${g("second")}-03:00`;
 }
 
+function linhaRefazer(idCurto) {
+  // REFAZER (2026-12-11): a mesma matéria em versão mais
+  // curta ou mais longa — o clique re-dispara a produção
+  // e a nova versão chega com os botões dela.
+  return [
+    { text: "✂️ Mais curta", callback_data: `post_refazer:curta:${idCurto}` },
+    { text: "📜 Mais longa", callback_data: `post_refazer:longa:${idCurto}` },
+  ];
+}
+
 function tecladoPosStatus(pubStatus, idCurto) {
   if (pubStatus === "postado") {
-    return { inline_keyboard: [[
-      { text: "↩️ Desfazer", callback_data: `post_status:undo:${idCurto}` },
-      { text: "❌ Descartado", callback_data: `post_status:discarded:${idCurto}` },
-    ]] };
+    return { inline_keyboard: [
+      [
+        { text: "↩️ Desfazer", callback_data: `post_status:undo:${idCurto}` },
+        { text: "❌ Descartado", callback_data: `post_status:discarded:${idCurto}` },
+      ],
+      linhaRefazer(idCurto),
+    ] };
   }
   if (pubStatus === "descartado") {
-    return { inline_keyboard: [[
-      { text: "↩️ Desfazer", callback_data: `post_status:undo:${idCurto}` },
-      { text: "✅ Postado", callback_data: `post_status:posted:${idCurto}` },
-    ]] };
+    return { inline_keyboard: [
+      [
+        { text: "↩️ Desfazer", callback_data: `post_status:undo:${idCurto}` },
+        { text: "✅ Postado", callback_data: `post_status:posted:${idCurto}` },
+      ],
+      linhaRefazer(idCurto),
+    ] };
   }
-  return { inline_keyboard: [[
-    { text: "✅ Postado", callback_data: `post_status:posted:${idCurto}` },
-    { text: "❌ Descartado", callback_data: `post_status:discarded:${idCurto}` },
-  ]] };
+  return { inline_keyboard: [
+    [
+      { text: "✅ Postado", callback_data: `post_status:posted:${idCurto}` },
+      { text: "❌ Descartado", callback_data: `post_status:discarded:${idCurto}` },
+    ],
+    linhaRefazer(idCurto),
+  ] };
 }
 
 async function tratarCallback(cq, env) {
@@ -1533,6 +1552,57 @@ async function tratarCallback(cq, env) {
     else if (acao === "fontes") await comandoFontes(env, chat_id);
     else if (acao === "open") await comandoOpen(env, chat_id);
     else if (acao === "off") await comandoOff(env, chat_id);
+    return;
+  }
+  const mr = /^post_refazer:(curta|longa):(.+)$/.exec(data);
+  if (mr) {
+    if (!env.GITHUB_TOKEN) {
+      await responder("Bot sem acesso ao GitHub agora.");
+      return;
+    }
+    const versao = mr[1];
+    const idRef = mr[2];
+    const rotulo = versao === "curta" ? "mais curta" : "mais longa";
+    const { status, texto } = await lerArquivoRepo(env, "posted.json");
+    let ev = null;
+    if (status === 200 && texto) {
+      try {
+        const p = JSON.parse(texto);
+        const eventos = Array.isArray(p) ? p
+          : (Array.isArray(p.eventos) ? p.eventos : []);
+        ev = eventos.find((e) => e && e.id_curto === idRef) || null;
+      } catch { ev = null; }
+    }
+    if (!ev) {
+      await responder("Esse post não tá mais no histórico.");
+      return;
+    }
+    let dispStatus;
+    if (String(ev.chave || "").startsWith("x:") && ev.link) {
+      // Post de página vigiada (BBB24H): reproduz do post
+      // original da página, com legenda nova.
+      dispStatus = await dispararBbb24h(env,
+        { url: ev.link, legenda: "nova" });
+    } else {
+      const tema = String(ev.titulo || "").trim();
+      if (!tema) {
+        await responder("Esse post não tem título pra refazer.");
+        return;
+      }
+      dispStatus = await dispararSobDemanda(env,
+        { modo: "criar_post", tema, versao });
+    }
+    if (dispStatus !== 204) {
+      await responder("Não consegui disparar a nova versão: "
+        + erroGithub(dispStatus));
+      return;
+    }
+    await responder(`Refazendo em versão ${rotulo}…`);
+    await enviar(env, chat_id,
+      `🔁 Refazendo essa matéria em versão ${rotulo}:\n\n`
+      + `${ev.titulo || ""}\n\n`
+      + "A nova versão chega aqui daqui a pouco, com os "
+      + "botões dela. A original fica como está.");
     return;
   }
   const m = /^post_status:(posted|discarded|undo):(.+)$/.exec(data);

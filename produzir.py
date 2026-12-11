@@ -240,12 +240,12 @@ def _carregar_fontes_json():
                 [f["feed"]] if f.get("feed") else [])
             feeds = [u for u in feeds
                      if isinstance(u, str) and u.startswith("http")]
-            nome = str(f.get("nome") or "").strip()
+            nome = str(f.get("nome") or "").strip().rstrip(" |").strip()
             if not nome or not feeds:
                 continue
             portais.append({
                 "nome": nome,
-                "fonte": str(f.get("fonte") or nome),
+                "fonte": str(f.get("fonte") or nome).strip().rstrip(" |").strip(),
                 "capa": str(f.get("capa") or feeds[0]),
                 "feeds": feeds})
         return portais
@@ -277,6 +277,38 @@ _VIDEO_DO_DONO = []
 # INTACTO no template, com o áudio original, sem narração.
 # Marcado pelo main a partir do TEMA; vazio = padrão.
 _SOM_ORIGINAL = []
+
+# REFAZER (botões ✂️/📜 do post no Telegram, 2026-12-11):
+# o Worker re-dispara a mesma matéria no sob-demanda com
+# o input versao (curta|longa), que chega aqui pela env
+# VERSAO_REF. Lista de 1 item, mesmo truque do
+# _SOM_ORIGINAL: o main marca a versão e os prompts e
+# limites leem daqui. Vazia = tamanho padrão da casa.
+_VERSAO_REF = []
+
+
+def _versao_ref():
+    return _VERSAO_REF[0] if _VERSAO_REF else ""
+
+
+def _faixa_txt():
+    """A faixa de palavras da narração como texto pros
+    prompts, conforme a versão do REFAZER."""
+    if _versao_ref() == "curta":
+        return "20 a 35"
+    if _versao_ref() == "longa":
+        return "80 a 110"
+    return "35 a 65"
+
+
+def _limite_versao(padrao, curta, longa):
+    """Limite de caracteres do caminho local conforme a
+    versão do REFAZER."""
+    if _versao_ref() == "curta":
+        return curta
+    if _versao_ref() == "longa":
+        return longa
+    return padrao
 
 # Google Notícias como rede de segurança: se nenhum portal responder,
 # o assunto vem daqui (o crédito "Fonte:" continua sendo o veículo original).
@@ -500,13 +532,57 @@ def limpar_texto_editorial(texto):
     return remover_propaganda(remover_creditos(texto))
 
 
+_PALAVRAS_PENDURADAS = {
+    "de", "da", "do", "das", "dos", "em", "no", "na", "nos", "nas",
+    "para", "pra", "com", "sem", "que", "e", "ou", "antes", "depois",
+    "quando", "onde", "por", "pelo", "pela", "pelos", "pelas", "ao",
+    "aos", "um", "uma", "uns", "umas", "seu", "sua", "seus", "suas",
+    "mais", "como", "sobre", "entre", "ate", "apos", "contra",
+}
+
+
+def _termina_truncado(texto):
+    """True se o texto termina NO MEIO da frase: reticências
+    no fim (a fonte cortou o resumo), palavra pendurada
+    (preposição/conjunção por último) ou resto de frase sem
+    pontuação de fechamento. Regra da casa: a história tem
+    que sair COMPLETA no post — texto cortado não vai pro
+    ar (flagrado pelo dono em 2026-12-11: corpo terminando
+    em "antes de...")."""
+    t = (texto or "").strip()
+    if not t:
+        return True
+    if t.rstrip("\"'”’ ").endswith(("...", "…")):
+        return True
+    partes = re.split(r"[.!?]+", t)
+    resto = (partes[-1] if partes else "").strip().strip("\"'”’ ").strip()
+    if not resto:
+        return False
+    palavras = re.findall(r"[\wÀ-ú']+", resto.lower())
+    if not palavras:
+        return False
+    return True
+
+
 def cortar_na_frase(texto, limite):
-    """Corta o texto na ÚLTIMA fronteira de frase (., !, ?, …) dentro
+    """Corta o texto na ÚLTIMA fronteira de frase (., !, ?) dentro
     do limite. Regra da casa: frase cortada no meio não vai pra voz,
     pra tela nem pro corpo da legenda. Sem frase completa aproveitável
-    no trecho, devolve '' — e o candidato é pulado."""
+    no trecho, devolve '' — e o candidato é pulado.
+
+    As reticências do FEED ("...antes de...") NÃO são fronteira
+    de frase: são o corte que a fonte fez no resumo. Se o trecho
+    termina em reticências, a cauda truncada é descartada e o
+    corte volta pra última frase completa de verdade."""
     t = (texto or "").strip()
     pedaco = t[:limite]
+    if pedaco.rstrip().endswith(("...", "…")):
+        pedaco = pedaco.rstrip()
+        pedaco = pedaco[:-3] if pedaco.endswith("...") else pedaco[:-1]
+        cortes = list(re.finditer(r"[.!?]+(?=\s|$)", pedaco))
+        if not cortes:
+            return ""
+        return pedaco[:cortes[-1].end()].strip()
     cortes = list(re.finditer(r"[.!?…]+(?=\s|$)", pedaco))
     if not cortes:
         return ""
@@ -1077,7 +1153,7 @@ def _prompt_reel(candidatos, tema=None):
         '{"indice": <número da notícia escolhida>,\n'
         ' "titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
         ' "narracao": "<roteiro EXCLUSIVO pra fala (a voz do vídeo), '
-        '35 a 65 palavras, ritmo dinâmico de Reel, com gancho nos '
+        f'{_faixa_txt()} palavras, ritmo dinâmico de Reel, com gancho nos '
         'primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca '
         'escreva \'o tema é\'), depois escreva exatamente PARA TUDO! '
         'OXENTE! e então a notícia direto, sem repetir o tema. '
@@ -1318,7 +1394,16 @@ def validar_pacote_gemini(d):
         proibido = ["reveja no", "confira no site", "leia mais no",
                     "saiba mais no", "veja a matéria completa"]
         corpo = (d["legenda"] + d["narracao"]).lower()
-        return not any(p in corpo for p in proibido)
+        if any(p in corpo for p in proibido):
+            return False
+        # História COMPLETA (regra da casa): narração e corpo
+        # da legenda não podem terminar no meio da frase.
+        if _termina_truncado(d["narracao"]):
+            return False
+        corpo_leg = d["legenda"].split("Fonte:")[0]
+        if _termina_truncado(corpo_leg):
+            return False
+        return True
     except Exception:
         return False
 
@@ -1331,9 +1416,39 @@ def hashtag_de(palavra):
     return s[:1].upper() + s[1:] if s else ""
 
 
+_TAGS_BLOQUEIO = {
+    "plot", "twist", "bomba", "urgente", "alerta", "chocante",
+    "descobre", "revela", "confirma", "detona", "flagra", "aponta",
+    "para", "pode", "ser", "sua", "seu", "suas", "seus", "como",
+    "mais", "sobre", "depois", "antes", "contra", "entre", "essa",
+    "esse", "esta", "isso", "aquela", "aquele", "onde", "quando",
+    "muito", "muita", "novo", "nova", "fala", "falou", "disse",
+    "quer", "vai", "vem", "fez", "faz", "sido", "pela", "pelo",
+    "pelas", "pelos", "numa", "duma", "que", "dos", "das", "aos",
+    "arma", "esconder", "verdade", "irma",
+}
+
+
+def _tag_bloqueada(palavra):
+    s = unicodedata.normalize("NFKD", palavra.lower())
+    s = s.encode("ascii", "ignore").decode()
+    return s in _TAGS_BLOQUEIO
+
+
 def montar_hashtags(titulo, fonte):
     tags = ["#OxenteVisse"]
-    for p in re.findall(r"[A-Za-zÀ-ú]{4,}", titulo):
+    palavras = re.findall(r"[A-Za-zÀ-ú]{4,}", titulo or "")
+    # 1ª preferência: nome próprio (Titlecase fora do começo
+    # do título) — é o assunto de verdade (#Vanessa, #Bela).
+    # Palavra de isca do título (#PLOT, #TWIST) e fragmento
+    # fraco (#Descobre, #Pode) ficam de fora — flagrado pelo
+    # dono em 2026-12-11.
+    proprios = [p for p in palavras[1:]
+                if p[:1].isupper() and p[1:].islower()
+                and not _tag_bloqueada(p)]
+    resto = [p for p in palavras
+             if not _tag_bloqueada(p) and p not in proprios]
+    for p in proprios + resto:
         h = "#" + hashtag_de(p)
         if h not in tags and len(h) > 4:
             tags.append(h)
@@ -1363,7 +1478,7 @@ def montar_legenda_local(item):
             break
     resumo = limpar_texto_editorial(item.get("resumo", "") or "")
     resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
-    corpo = cortar_na_frase(resumo, 900)
+    corpo = cortar_na_frase(resumo, _limite_versao(900, 480, 1500))
     if len(corpo) < 60:
         return None
     pergunta = "O que você achou dessa? Comenta aqui embaixo! 👇🔥"
@@ -1427,11 +1542,21 @@ def montar_narracao_local(item):
     tema = item["titulo"].strip().rstrip(".!?")
     resumo = limpar_texto_editorial(item.get("resumo", "") or "")
     resumo = re.sub(r"(?i)(leia mais|saiba mais|confira).*$", "", resumo).strip()
-    resumo = cortar_na_frase(texto_para_fala(resumo), 700)
+    resumo = cortar_na_frase(texto_para_fala(resumo), _limite_versao(700, 380, 1150))
     if len(resumo) < 40:
         return ""
     narr = f"{tema}. PARA TUDO! OXENTE! {resumo}"
     return re.sub(r"\s+", " ", narr).strip()
+
+
+def _corpo_da_legenda(legenda):
+    """O corpo da história dentro da legenda montada: o que
+    fica entre a linha do PARA TUDO! e a linha da Fonte:."""
+    try:
+        depois = legenda.split("PARA TUDO! OXENTE!", 1)[1]
+        return depois.split("\nFonte:", 1)[0].strip()
+    except Exception:
+        return ""
 
 
 def validar_legenda_final(legenda):
@@ -1439,6 +1564,8 @@ def validar_legenda_final(legenda):
     tags = re.findall(r"#\w+", legenda)
     checks = {
         "tem PARA TUDO! OXENTE!": "PARA TUDO! OXENTE!" in legenda,
+        "corpo completo, sem corte no meio da frase": not _termina_truncado(
+            _corpo_da_legenda(legenda)),
         "tem linha Fonte:": "\nFonte:" in legenda or legenda.startswith("Fonte:"),
         "exatamente 5 hashtags": len(tags) == 5,
         "primeira é #OxenteVisse": tags[:1] == ["#OxenteVisse"],
@@ -3210,12 +3337,20 @@ def _teclado_post(id_curto):
     grava o status e quem clicou no posted.json."""
     if not id_curto:
         return None
-    return {"inline_keyboard": [[
-        {"text": "✅ Postado",
-         "callback_data": f"post_status:posted:{id_curto}"},
-        {"text": "❌ Descartado",
-         "callback_data": f"post_status:discarded:{id_curto}"},
-    ]]}
+    return {"inline_keyboard": [
+        [
+            {"text": "✅ Postado",
+             "callback_data": f"post_status:posted:{id_curto}"},
+            {"text": "❌ Descartado",
+             "callback_data": f"post_status:discarded:{id_curto}"},
+        ],
+        [
+            {"text": "✂️ Mais curta",
+             "callback_data": f"post_refazer:curta:{id_curto}"},
+            {"text": "📜 Mais longa",
+             "callback_data": f"post_refazer:longa:{id_curto}"},
+        ],
+    ]}
 
 
 def enviar_telegram(video, legenda, capa=None, titulo=None,
@@ -4483,7 +4618,7 @@ def _prompt_criar_livre(tema, contexto):
         "fixo.\n\nCONTEXTO RECENTE DA WEB:\n" + linhas +
         "\n\nResponda SÓ com este JSON, sem nenhum texto fora dele:\n"
         '{"titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
-        ' "narracao": "<roteiro EXCLUSIVO pra fala, 35 a 65 palavras, ritmo dinâmico de Reel, gancho nos primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva exatamente PARA TUDO! OXENTE! e então a notícia direto, sem repetir o tema. Números por extenso. PROIBIDO citar qualquer portal, site, jornal ou perfil na narração, e proibido usar a palavra Fonte nela.>",\n'
+        ' "narracao": "<roteiro EXCLUSIVO pra fala, ' + _faixa_txt() + ' palavras, ritmo dinâmico de Reel, gancho nos primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva exatamente PARA TUDO! OXENTE! e então a notícia direto, sem repetir o tema. Números por extenso. PROIBIDO citar qualquer portal, site, jornal ou perfil na narração, e proibido usar a palavra Fonte nela.>",\n'
         ' "legenda": "<legenda completa do post, em português, com emojis: primeira linha o título com emojis, linha em branco, a frase PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em 3 ou 4 parágrafos curtos (o leitor entende tudo sem sair do post), linha em branco, e a linha Fonte: com o nome do veículo. A legenda TERMINA na linha Fonte: — a pergunta vai SÓ no campo pergunta e NADA de hashtags aqui. NUNCA mande o leitor pro site da fonte.>",\n'
         ' "fonte": "<o veículo do contexto que embasa a matéria (ex.: G1, Hugo Gloss), ou Redação Oxente Visse se nenhum veículo embasar>",\n'
         ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
@@ -5381,6 +5516,13 @@ def main():
     if modo_criar == "carrossel":
         return _criar_carrossel(eventos)
     if modo_criar == "post":
+        _versao_env = (os.environ.get("VERSAO_REF")
+                       or "").strip().lower()
+        if _versao_env in ("curta", "longa"):
+            _VERSAO_REF.append(_versao_env)
+            log(f"REFAZER: versão {_versao_env} desta "
+                "matéria — a faixa da narração e os "
+                "limites do texto acompanham o pedido")
         for _p in os.environ.get("FOTOS_USUARIO", "").split(","):
             _p = _p.strip()
             if _p and (RAIZ / _p).exists():

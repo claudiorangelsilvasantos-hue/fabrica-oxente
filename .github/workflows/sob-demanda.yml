@@ -47,6 +47,11 @@ on:
         required: false
         default: ''
         type: string
+      versao:
+        description: 'Só no REFAZER (botões ✂️ Mais curta / 📜 Mais longa do post no Telegram): curta = a mesma matéria em versão mais curta, longa = mais longa e completa. Vazio = tamanho padrão da casa.'
+        required: false
+        default: ''
+        type: string
 
 # Fila própria, separada da fábrica: um disparo sob demanda
 # nunca espera o loop do piloto automático nem é cancelado
@@ -140,6 +145,7 @@ jobs:
           FOTOS_USUARIO: ${{ github.event.inputs.fotos }}
           VIDEO_FILE_ID: ${{ github.event.inputs.video_file_id }}
           VIDEO_FILE_ID_2: ${{ github.event.inputs.video_file_id_2 }}
+          VERSAO_REF: ${{ github.event.inputs.versao }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"
