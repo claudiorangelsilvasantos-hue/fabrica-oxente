@@ -4353,6 +4353,256 @@ AMOSTRA = {
 }
 
 
+def _avisar_criar(tema):
+    """CRIAR sem entrega — só quando nem a CRIAÇÃO LIVRE
+    rendeu post (ex.: nenhuma foto limpa do assunto na web).
+    Aviso PRÓPRIO no Telegram, diferente do aviso do BUSCAR:
+    pro CRIAR, o texto 'não achei matéria fresca' não existe."""
+    _avisar_fonte("", f"⚠️ CRIAR '{tema}': tentei até com "
+                      "criação livre, mas não rendeu post "
+                      "válido agora (faltou foto limpa do "
+                      "assunto). Tenta de novo ou manda uma "
+                      "foto junto do comando.")
+
+
+def _contexto_web_tema(tema):
+    """Contexto fresco do Google News pro CRIAR LIVRE: os 5
+    itens mais recentes sobre o tema na web aberta, com o
+    veículo de cada um (o nome depois do ' - ' no título do
+    Google News). Sem resultado, a fonte vira a Redação."""
+    url = ("https://news.google.com/rss/search?q="
+           + urllib.parse.quote(tema)
+           + "&hl=pt-BR&gl=BR&ceid=BR:pt-419")
+    itens = []
+    for it in ler_feed(url):
+        titulo = (it.get("titulo") or "").strip()
+        fonte = "Redação Oxente Visse"
+        if " - " in titulo:
+            titulo, fonte = titulo.rsplit(" - ", 1)
+            titulo = titulo.strip()
+            fonte = fonte.strip() or "Redação Oxente Visse"
+        if titulo:
+            itens.append({"titulo": titulo,
+                          "resumo": it.get("resumo", "") or "",
+                          "fonte": fonte,
+                          "link": it.get("link", "") or ""})
+    log(f"CRIAR LIVRE: contexto web de '{tema}': "
+        f"{len(itens)} item(ns)")
+    return itens[:5]
+
+
+def _prompt_criar_livre(tema, contexto):
+    """Prompt do CRIAR LIVRE: a IA monta a matéria do assunto
+    com o contexto da web + o conhecimento dela — o MESMO
+    contrato de JSON da casa (narração sem fonte, legenda
+    completa com Fonte:)."""
+    if contexto:
+        linhas = "\n".join(
+            f"- [{c['fonte']}] {c['titulo']} — {c['resumo'][:160]}"
+            for c in contexto)
+    else:
+        linhas = ("- (a busca na web não trouxe contexto "
+                  "fresco: monte a matéria com o seu "
+                  "conhecimento sobre o assunto)")
+    return (
+        "Você é o roteirista da página de fofocas e notícias "
+        "'Oxente Visse'.\n"
+        f"O dono pediu um post SOB DEMANDA sobre: \"{tema}\".\n"
+        "Monte a matéria LIVREMENTE sobre esse assunto, usando "
+        "o contexto recente da web abaixo e o seu conhecimento "
+        "— ela NÃO depende de existir matéria em nenhum feed "
+        "fixo.\n\nCONTEXTO RECENTE DA WEB:\n" + linhas +
+        "\n\nResponda SÓ com este JSON, sem nenhum texto fora dele:\n"
+        '{"titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
+        ' "narracao": "<roteiro EXCLUSIVO pra fala, 35 a 65 palavras, ritmo dinâmico de Reel, gancho nos primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva exatamente PARA TUDO! OXENTE! e então a notícia direto, sem repetir o tema. Números por extenso. PROIBIDO citar qualquer portal, site, jornal ou perfil na narração, e proibido usar a palavra Fonte nela.>",\n'
+        ' "legenda": "<legenda completa do post, em português, com emojis: primeira linha o título com emojis, linha em branco, a frase PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em 3 ou 4 parágrafos curtos (o leitor entende tudo sem sair do post), linha em branco, e a linha Fonte: com o nome do veículo. A legenda TERMINA na linha Fonte: — a pergunta vai SÓ no campo pergunta e NADA de hashtags aqui. NUNCA mande o leitor pro site da fonte.>",\n'
+        ' "fonte": "<o veículo do contexto que embasa a matéria (ex.: G1, Hugo Gloss), ou Redação Oxente Visse se nenhum veículo embasar>",\n'
+        ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
+        ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
+        "Regras das hashtags: exatamente 5, a primeira é "
+        "#OxenteVisse, as outras 4 tiradas do assunto.")
+
+
+def _validar_pacote_livre(d):
+    """Validação do pacote do CRIAR LIVRE: a mesma da casa,
+    sem o 'indice' (não há lista pra escolher) e sem exigir a
+    linha Fonte: — ela é FORÇADA depois, com a fonte decidida."""
+    try:
+        tags = d["hashtags"]
+        ok = (d.get("titulo") and d.get("narracao")
+              and d.get("legenda") and d.get("pergunta")
+              and isinstance(tags, list) and len(tags) == 5
+              and tags[0] == "#OxenteVisse"
+              and "PARA TUDO! OXENTE!" in d["narracao"]
+              and "PARA TUDO! OXENTE!" in d["legenda"]
+              and "o tema é" not in d["narracao"].lower())
+        if not ok:
+            return False
+        proibido = ["reveja no", "confira no site",
+                    "leia mais no", "saiba mais no",
+                    "veja a matéria completa"]
+        corpo = (d["legenda"] + d["narracao"]).lower()
+        return not any(p in corpo for p in proibido)
+    except Exception:
+        return False
+
+
+def _interpretar_livre(texto, origem):
+    m = re.search(r"\{.*\}", texto or "", re.S)
+    if not m:
+        log(f"CRIAR LIVRE: {origem} não devolveu JSON")
+        return None
+    try:
+        dados = json.loads(m.group(0))
+    except Exception as e:
+        log(f"CRIAR LIVRE: JSON do {origem} inválido: {e}")
+        return None
+    if not _validar_pacote_livre(dados):
+        log(f"CRIAR LIVRE: pacote do {origem} fora do padrão")
+        return None
+    dados["indice"] = 1
+    return dados
+
+
+def _chamar_ia_livre(tema, contexto):
+    """IA do CRIAR LIVRE: o transporte da casa (cadeia de
+    modelos do Gemini; cota esgotada → Groq plano B), com o
+    prompt livre. Devolve o pacote validado ou None."""
+    global _GEMINI_ESGOTADO
+    prompt = _prompt_criar_livre(tema, contexto)
+    chave = os.environ.get("GEMINI_API_KEY", "").strip()
+    if chave and not _GEMINI_ESGOTADO:
+        corpo = {"contents": [{"parts": [{"text": prompt}]}]}
+        for modelo in MODELOS_GEMINI:
+            req = urllib.request.Request(
+                GEMINI_URL_BASE + modelo + ":generateContent",
+                data=json.dumps(corpo).encode(), method="POST",
+                headers={"Content-Type": "application/json",
+                         "x-goog-api-key": chave})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    resp = json.loads(r.read())
+                texto = (resp["candidates"][0]["content"]
+                         ["parts"][0]["text"])
+            except Exception as e:
+                if _erro_de_cota(e):
+                    _GEMINI_ESGOTADO = True
+                    log("CRIAR LIVRE: cota do Gemini esgotada "
+                        "— indo pro Groq")
+                    break
+                log(f"CRIAR LIVRE: Gemini/{modelo} falhou: {e}")
+                continue
+            pacote = _interpretar_livre(texto, "Gemini")
+            if pacote:
+                return pacote
+    chave_groq = os.environ.get("GROQ_API_KEY", "").strip()
+    if chave_groq:
+        corpo = {"model": GROQ_MODELO_GERACAO,
+                 "messages": [{"role": "user",
+                               "content": prompt}]}
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=json.dumps(corpo).encode(), method="POST",
+            headers={"Content-Type": "application/json",
+                     "Authorization": "Bearer " + chave_groq})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                resp = json.loads(r.read())
+            texto = resp["choices"][0]["message"]["content"]
+        except Exception as e:
+            log(f"CRIAR LIVRE: Groq falhou: {e}")
+            return None
+        return _interpretar_livre(texto, "Groq")
+    return None
+
+
+def _pacote_livre_local(tema, contexto):
+    """Pacote do CRIAR LIVRE sem IA (cota/rede): monta do
+    contexto web no formato local da casa. Nunca devolve
+    None: sem contexto nenhum, o pacote sai do próprio tema
+    e a fonte é a Redação Oxente Visse."""
+    base = contexto[0] if contexto else {
+        "titulo": tema, "resumo": "", "link": "",
+        "fonte": "Redação Oxente Visse"}
+    item = {"titulo": base["titulo"], "resumo": base["resumo"],
+            "fonte": base["fonte"]}
+    nar = montar_narracao_local(item)
+    if not nar:
+        nar = (tema.rstrip(".!?") + ". PARA TUDO! OXENTE! "
+               "O assunto tá bombando e a gente tá "
+               "acompanhando cada detalhe pra te contar tudo "
+               "que tá rolando agora, sem perder nenhum lance "
+               "dessa história!")
+    leg = montar_legenda_local(item)
+    if leg:
+        corpo = re.sub(r"(\nFonte: [^\n]+)\n\n.*$", r"\1",
+                       leg, flags=re.S)
+    else:
+        corpo = (f"🚨 {base['titulo'].upper()} 🚨\n\n"
+                 "PARA TUDO! OXENTE! 😱\n\n"
+                 f"{(base['resumo'] or tema).strip()}\n\n"
+                 f"Fonte: {base['fonte']}")
+    return {"indice": 1, "titulo": base["titulo"],
+            "narracao": nar, "legenda": corpo,
+            "pergunta": "O que você achou dessa? Comenta "
+                        "aqui embaixo! 👇🔥",
+            "hashtags": montar_hashtags(base["titulo"],
+                                         base["fonte"]),
+            "fonte": base["fonte"]}
+
+
+def _criar_livre(tema):
+    """CRIAÇÃO LIVRE do CRIAR POST/CARROSSEL (pedido do dono,
+    2026-12-10): o assunto vai DIRETO pra IA montar a matéria
+    (contexto fresco do Google News + conhecimento dela), sem
+    exigir matéria nos 5 feeds fixos da casa. Devolve
+    (candidato, pacote) prontos pros fluxos de sempre: o
+    candidato carrega as URLs de foto da busca web do assunto
+    (o baixar_imagens baixa pelo portão de sempre — tamanho,
+    marca e arte do G1 — e as fotos do dono, quando existem,
+    têm prioridade lá dentro, como em todo CRIAR)."""
+    contexto = _contexto_web_tema(tema)
+    pacote = _chamar_ia_livre(tema, contexto)
+    if pacote is None:
+        log("CRIAR LIVRE: sem IA — pacote local do "
+            "contexto web")
+        pacote = _pacote_livre_local(tema, contexto)
+    base = contexto[0] if contexto else {
+        "titulo": tema, "resumo": "", "link": "",
+        "fonte": "Redação Oxente Visse"}
+    fonte = re.sub(r"\s+", " ",
+                   str(pacote.pop("fonte", "") or "")).strip()[:60]
+    if not fonte:
+        fonte = base["fonte"]
+    # A linha Fonte: da legenda é EXATAMENTE a fonte decidida
+    # (a encontrada na web ou Redação Oxente Visse).
+    if re.search(r"(?im)^[ \t]*Fonte:.*$", pacote["legenda"]):
+        pacote["legenda"] = re.sub(
+            r"(?im)^[ \t]*Fonte:.*$", "Fonte: " + fonte,
+            pacote["legenda"], count=1)
+    else:
+        pacote["legenda"] = (pacote["legenda"].rstrip()
+                             + "\n\nFonte: " + fonte)
+    urls = []
+    for consulta in (pacote["titulo"], tema):
+        for rota in (_urls_busca_bing, _urls_busca_ddg):
+            try:
+                for u in rota(consulta):
+                    if u not in urls:
+                        urls.append(u)
+            except Exception as e:
+                log(f"CRIAR LIVRE: rota de fotos falhou: {e}")
+        if len(urls) >= 8:
+            break
+    cand = {"titulo": base["titulo"], "resumo": base["resumo"],
+            "fonte": fonte, "link": base["link"],
+            "imagens": urls[:8], "data": "", "livre": True}
+    cand["chave"] = chave_evento(base["titulo"], fonte)
+    log(f"CRIAR LIVRE '{tema}': fonte '{fonte}', "
+        f"{len(urls[:8])} URL(s) de foto candidatas")
+    return cand, pacote
+
+
 def _criar_carrossel(eventos):
     """CRIAR CARROSSEL <assunto> (pedido do dono, 2026-12-10):
     fluxo isolado, disparado pelo bot via workflow_dispatch.
@@ -4366,6 +4616,13 @@ def _criar_carrossel(eventos):
     if not tema:
         log("CRIAR CARROSSEL sem tema — nada a fazer")
         return 6
+    for _p in os.environ.get("FOTOS_USUARIO", "").split(","):
+        _p = _p.strip()
+        if _p and (RAIZ / _p).exists():
+            _FOTOS_DO_DONO.append(str(RAIZ / _p))
+    if _FOTOS_DO_DONO:
+        log(f"CRIAR CARROSSEL: {len(_FOTOS_DO_DONO)} foto(s) "
+            "do dono ativas nesta produção")
     candidatos = [c for c in coletar_candidatos()
                   if not eh_propaganda(c)]
     registrar_lote(candidatos)
@@ -4373,10 +4630,17 @@ def _criar_carrossel(eventos):
     casados = [c for c in candidatos if _tema_casa(c, palavras)]
     log(f"CRIAR CARROSSEL '{tema}': {len(casados)} item(ns) "
         "casando nos feeds da casa")
+    pacote = None
     if not casados:
-        _avisar_buscar(tema)
-        return 6
-    pacote = chamar_gemini(casados, tema)
+        # CRIAR CARROSSEL não depende dos feeds: sem
+        # casamento, entra a CRIAÇÃO LIVRE (a IA monta a
+        # matéria do assunto, com contexto e fotos da web).
+        cand_livre, pacote = _criar_livre(tema)
+        casados = [cand_livre]
+        log("CRIAR CARROSSEL: feeds sem casamento — "
+            "criação livre montada")
+    if pacote is None:
+        pacote = chamar_gemini(casados, tema)
     ordem = []
     if pacote:
         idx = pacote["indice"] - 1
@@ -4389,10 +4653,18 @@ def _criar_carrossel(eventos):
         if chave in vistos:
             continue
         vistos.add(chave)
-        if ja_postado(chave, eventos) or \
-                titulo_ja_entregue(cand["titulo"], eventos):
+        if not cand.get("livre") and (
+                ja_postado(chave, eventos) or
+                titulo_ja_entregue(cand["titulo"], eventos)):
             continue
         fotos = baixar_imagens(cand, WORK, qtd=4)
+        if cand.get("livre") and len(fotos or []) < 2:
+            # Criação livre: completa com a busca web direta
+            # (o mesmo portão) se as URLs candidatas do
+            # candidato renderam pouco.
+            fotos = list(fotos or []) + buscar_fotos_web(
+                tema, 4 - len(fotos or []), WORK,
+                existentes=fotos or [])
         if not fotos or len(fotos) < 2:
             log("CRIAR CARROSSEL: fotos insuficientes em '"
                 + cand["titulo"][:60] + "' — próximo candidato")
@@ -4429,7 +4701,10 @@ def _criar_carrossel(eventos):
         _gravar_posted(eventos)
         log(f"CRIAR CARROSSEL entregue: {titulo[:60]}")
         return 0
-    _avisar_buscar(tema)
+    if any(c.get("livre") for c in casados):
+        _avisar_criar(tema)
+    else:
+        _avisar_buscar(tema)
     return 6
 
 
@@ -4855,6 +5130,8 @@ def main():
     # Portão de marca, sinal (2): URL de imagem repetida em
     # matérias diferentes do lote = placeholder do portal.
     registrar_lote(candidatos)
+    pacote_forcado = None
+    cand_livre = None
     if tema:
         # Modo BUSCAR: o candidato é FORÇADO pelo tema — só entra
         # item dos feeds da casa que case com TODAS as palavras do
@@ -4866,9 +5143,19 @@ def main():
         log(f"BUSCAR '{tema}': {len(casados)} item(ns) casando "
             "nos feeds da casa")
         if not casados:
-            log(f"BUSCAR: nenhum item fresco sobre o tema '{tema}'")
-            _avisar_buscar(tema)
-            return 6
+            if modo_criar == "post":
+                # CRIAR POST não depende dos feeds: sem
+                # casamento, entra a CRIAÇÃO LIVRE (a IA
+                # monta a matéria do assunto, com o contexto
+                # fresco da web).
+                cand_livre, pacote_forcado = _criar_livre(tema)
+                casados = [cand_livre]
+                log("CRIAR POST: feeds sem casamento — "
+                    "criação livre montada")
+            else:
+                log(f"BUSCAR: nenhum item fresco sobre o tema '{tema}'")
+                _avisar_buscar(tema)
+                return 6
         candidatos = casados
     frescos = []
     for c in candidatos:
@@ -4881,12 +5168,21 @@ def main():
             frescos.append(c)
     if not frescos:
         if tema:
-            log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
-                "tudo já foi postado — nada novo pra produzir")
-            _avisar_buscar(tema)
-            return 6
-        log("nenhum assunto fresco e novo — nada pra produzir agora")
-        return 3
+            if modo_criar == "post":
+                if pacote_forcado is None:
+                    cand_livre, pacote_forcado = \
+                        _criar_livre(tema)
+                frescos = [cand_livre]
+                log("CRIAR POST: feeds já postados — "
+                    "criação livre montada")
+            else:
+                log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
+                    "tudo já foi postado — nada novo pra produzir")
+                _avisar_buscar(tema)
+                return 6
+        else:
+            log("nenhum assunto fresco e novo — nada pra produzir agora")
+            return 3
     log(f"{len(frescos)} assuntos novos")
     if not tema:
         # ESTRATÉGIA DA FÁBRICA (só no modo normal): triagem
@@ -4905,7 +5201,7 @@ def main():
     # RSS, na ordem dos feeds — inclusive a escolha da IA, que
     # pode render um post limpo pelo caminho local. A primeira
     # tentativa aprovada na trava final é a que vai pro ar.
-    pacote = chamar_gemini(frescos, tema or None)
+    pacote = pacote_forcado or chamar_gemini(frescos, tema or None)
     tentativas = []
     if pacote:
         idx = pacote["indice"] - 1
@@ -4953,12 +5249,28 @@ def main():
         return 4
     if pronto is None:
         if tema:
-            log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
-                "nenhum candidato rendeu post válido (frase "
-                "completa, foto real e trava final) — nada "
-                "produzido")
-            _avisar_buscar(tema)
-            return 6
+            if modo_criar == "post" and pacote_forcado is None:
+                # CRIAR POST: os feeds casaram mas nada rendeu
+                # post válido — a última palavra é a CRIAÇÃO
+                # LIVRE, nunca o aviso do BUSCAR.
+                cand_livre, pacote_forcado = _criar_livre(tema)
+                try:
+                    pronto = produzir_tentativa(cand_livre,
+                                                pacote_forcado)
+                except _TTSForaDoAr:
+                    log("ERRO: TTS falhou 3 vezes — sem "
+                        "narração, sem Reel")
+                    return 4
+            if pronto is None:
+                if modo_criar == "post":
+                    _avisar_criar(tema)
+                else:
+                    log(f"BUSCAR: o tema '{tema}' casou nos feeds, mas "
+                        "nenhum candidato rendeu post válido (frase "
+                        "completa, foto real e trava final) — nada "
+                        "produzido")
+                    _avisar_buscar(tema)
+                return 6
         if falha_render["sim"]:
             log("ERRO: render falhou — execução parada")
             return 4
