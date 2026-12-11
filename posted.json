@@ -1620,12 +1620,18 @@
     },
     {
       "chave": "contigo:aguinaldo-silva-pronuncia-polemica-envolvendo-comentarios-contra-liniker-expressei-mal",
-      "titulo": "Aguinaldo Silva se pronuncia por polêmica envolvendo comentários contra Liniker: ‘Me expressei mal’",
+      "titulo": "AGUINALDO SILVA SE PRONUNCIA POR POLÊMICA ENVOLVENDO COMENTÁRIOS CONTRA LINIKER: ‘ME EXPRESSEI MAL’",
       "fonte": "Contigo",
       "link": "https://contigo.com.br/noticias/famosos/aguinaldo-silva-se-pronuncia-por-polemica-envolvendo-comentarios-contra-liniker-me-expressei-mal.phtml",
-      "data": "2026-12-11T22:41:56.549150+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T22:41:56.549150+00:00"
+      "data": "2026-12-11T22:42:35.917387+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.0,
+      "entregue_em": "2026-12-11T19:42:35.919459-03:00",
+      "tipo": "automatico",
+      "id_curto": "5d079a74fa",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
