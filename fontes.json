@@ -155,6 +155,15 @@
         "https://ne9.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "Metropoles",
+      "fonte": "Metropoles",
+      "capa": "https://www.metropoles.com/",
+      "feeds": [
+        "https://www.metropoles.com/entretenimento/feed"
+      ],
+      "ativa": true
     }
   ]
 }
