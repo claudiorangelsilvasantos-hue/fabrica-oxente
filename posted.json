@@ -1538,12 +1538,18 @@
     },
     {
       "chave": "léodias:ana-castela-ganha-presente-inusitado-durante-show-reage-nao-sei-esperar",
-      "titulo": "Ana Castela ganha presente inusitado durante show e reage: “Não sei mais o que esperar”",
+      "titulo": "ANA CASTELA GANHA PRESENTE INUSITADO DURANTE SHOW E REAGE: “NÃO SEI MAIS O QUE ESPERAR”",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/famosos/ana-castela-ganha-presente-inusitado-durante-show-e-reage-nao-sei-mais-o-que-esperar",
-      "data": "2026-12-11T20:47:44.792189+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T20:47:44.792189+00:00"
+      "data": "2026-12-11T20:48:24.230880+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.5,
+      "entregue_em": "2026-12-11T17:48:24.235628-03:00",
+      "tipo": "automatico",
+      "id_curto": "a3b7af700e",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
