@@ -4669,13 +4669,15 @@ def _avisar_juntar(motivo):
 
 def _concatenar_videos(clipes, saida):
     """Une os clipes em sequência, um atrás do outro, com a
-    trilha de áudio contínua. Caminho leve primeiro: concat
-    com CÓPIA de stream (sem reencode — memória mínima), que
-    funciona quando os clipes têm o mesmo formato. Se não
-    validar, normaliza cada clipe pro formato do primeiro
-    (encode leve, veryfast; quem não tem áudio ganha silêncio)
-    e junta por cópia. A saída só vale se a duração for ~a
-    soma dos dois."""
+    trilha de áudio contínua. A saída é SEMPRE vertical de
+    Reels (1080x1920, 30 fps, H.264 + AAC): cada clipe é
+    centralizado no quadro ANTES da junção (scale com
+    force_original_aspect_ratio=decrease + pad preto —
+    nunca estica, nunca distorce, nunca sai quadrado,
+    venha o clipe na resolução que vier; quem não tem
+    áudio ganha silêncio). Normalizados pro mesmo formato,
+    a junção é por cópia de stream (leve). A saída só vale
+    se a duração for ~a soma dos dois."""
     def _dur(p):
         m = _meta_video(p)
         return float(m["dur"]) if m else 0.0
@@ -4701,16 +4703,15 @@ def _concatenar_videos(clipes, saida):
             capture_output=True, timeout=600)
         return r.returncode == 0 and saida.exists() and _ok()
 
-    if _juntar_copy(clipes):
-        log("JUNTAR: união por cópia de stream (sem reencode)")
-        return True
-    m0 = _meta_video(clipes[0])
-    if not m0:
-        return False
-    larg, alt = int(m0["largura"]), int(m0["altura"])
-    vf = (f"scale={larg}:{alt}:"
+    # Saída SEMPRE vertical de Reels (pedido do dono,
+    # 2026-12-10): cada clipe é centralizado em 1080x1920
+    # antes da junção — scale sem distorcer (decrease) +
+    # pad preto pros lados que faltarem. Não existe mais
+    # caminho sem normalizar: é o que garante que vídeo
+    # quadrado ou deitado nunca sai quadrado nem torto.
+    vf = ("scale=1080:1920:"
           "force_original_aspect_ratio=decrease,"
-          f"pad={larg}:{alt}:(ow-iw)/2:(oh-ih)/2,"
+          "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
           "fps=30,format=yuv420p")
     norm = []
     for i, c in enumerate(clipes):
@@ -4733,7 +4734,8 @@ def _concatenar_videos(clipes, saida):
             return False
         norm.append(destino)
     if _juntar_copy(norm):
-        log("JUNTAR: união após normalização leve dos clipes")
+        log("JUNTAR: união em 1080x1920 (clipes "
+            "normalizados pro vertical de Reels)")
         return True
     return False
 
