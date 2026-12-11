@@ -1,47 +1,47 @@
 {
-  "batch": "1796996103",
+  "batch": "1796996554",
   "origem": "fabrica",
-  "gerado_em": "2026-12-11T13:35:03.976817+00:00",
+  "gerado_em": "2026-12-11T13:42:34.266427+00:00",
   "opcoes": [
     {
       "n": 1,
-      "titulo": "Maya Massafera quebra o silêncio e dá resposta sobre o BBB 27",
+      "titulo": "Belo é afastado de novela da Globo. Quem o substituirá?",
       "fonte": "OFuxico",
-      "link": "https://ofuxico.com.br/reality-show/bbb/maya-massafera-quebra-o-silencio-e-da-resposta-sobre-o-bbb-27/",
-      "resumo": "Influenciadora comentou os rumores sobre sua participação e explicou por que não se identifica com o formato do programa",
-      "escolhida": true
+      "link": "https://ofuxico.com.br/novelas/belo-e-afastado-de-novela-da-globo-quem-o-substituira/",
+      "resumo": "Mudança na escalação de Elas que Lutem movimentou os bastidores da emissora e levantou questionamentos sobre a saída do cantor",
+      "escolhida": false
     },
     {
       "n": 2,
-      "titulo": "Aos 42 anos, cantora mantém fazenda de 2 mil hectares com criação de cavalos e lago como refúgio em SP",
-      "fonte": "Caras",
-      "link": "https://caras.com.br/casa-dos-famosos/aos-42-anos-cantora-mantem-fazenda-de-2-mil-hectares-com-criacao-de-cavalos-e-lago-como-refugio-em-sp.phtml",
-      "resumo": "Vencedora do Prêmio Multishow 2026 reúne haras com baias modernas, estúdio próprio e lazer em família no interior paulista.",
+      "titulo": "Integrante do Corrida das Blogueiras acusa Aysha Pink de assédio no camarim",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/integrante-do-corrida-das-blogueiras-acusa-aysha-pink-de-assedio-no-camarim",
+      "resumo": "Rhanyane Garcia, participante do Corrida das Blogueiras, afirma que foi tocada sem consentimento pelo colega de elenco do reality show",
       "escolhida": false
     },
     {
       "n": 3,
-      "titulo": "BBB27: Tadeu Schmidt anuncia natureza como inspiração da decoração da casa",
-      "fonte": "AreaVIP",
-      "link": "https://www.areavip.com.br/televisao/bbb27-tadeu-schmidt-anuncia-natureza-como-inspiracao-da-decoracao-da-casa/",
-      "resumo": "“Ela não vem pela metade, ela vem com toda a sua força”",
-      "escolhida": true
+      "titulo": "Luigi Mangione é levado à solitária após suposta tentativa de contrabandear objeto proibido na prisão; entenda A estratégia seria evitar dois julgamentos e diminuir a pena.",
+      "fonte": "Hugo Gloss",
+      "link": "https://hugogloss.uol.com.br/buzz/vinoinstagram/luigi-mangione/",
+      "resumo": "Mangione teria recebido dispositivo de alguém na área de visitas de presídio em Nova York",
+      "escolhida": false
     },
     {
       "n": 4,
-      "titulo": "Clínica Maxwell nega fechamento após polêmicas por série do Globoplay",
-      "fonte": "Metropoles",
-      "link": "https://www.metropoles.com/entretenimento/clinica-maxwell-nega-fechamento-apos-polemicas-por-serie-do-globoplay",
-      "resumo": "Produção reúne relatos de pacientes que questionam métodos da Clínica Maxwell e denúncias envolvendo o psiquiatra Sabino Ferreira",
+      "titulo": "Morre no Japão o macaco Punch, filhote que conquistou a web com sua pelúcia",
+      "fonte": "Léo Dias",
+      "link": "https://portalleodias.com/noticias/morre-no-japao-o-macaco-punch-filhote-que-conquistou-a-web-com-sua-pelucia",
+      "resumo": "Filhote de pouco mais de um ano vivia no Zoológico Municipal de Ichikawa e não resistiu nesta sexta-feira (11/12)",
       "escolhida": false
     },
     {
       "n": 5,
-      "titulo": "Jensen Huang, CEO da Nvidia, sofre corte drástico no salário após escândalo de traição; saiba valores Jensen Huang NVIDIA",
-      "fonte": "Hugo Gloss",
-      "link": "https://hugogloss.uol.com.br/mundo/jensen-huang-nvidia/",
-      "resumo": "Jensen Huang teve sua remuneração alterada após admitir que traiu a esposa, Lori Huang",
-      "escolhida": true
+      "titulo": "Lady Gaga revela que participará de The Witcher 4 como antagonista de Ciri",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/games/lady-gaga-revela-que-participara-de-the-witcher-4-como-antagonista-de-ciri",
+      "resumo": "Cantora subiu ao palco do The Game Awards 2026 para anunciar sua participação no novo jogo da franquia, previsto para 2028",
+      "escolhida": false
     }
   ]
 }
