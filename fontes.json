@@ -137,6 +137,15 @@
         "https://infonet.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "FanF1",
+      "fonte": "FanF1",
+      "capa": "https://fanf1.com.br/",
+      "feeds": [
+        "https://fanf1.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
