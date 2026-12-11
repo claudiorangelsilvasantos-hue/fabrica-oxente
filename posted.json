@@ -563,12 +563,18 @@
     },
     {
       "chave": "hugogloss:kendall-jenner-abre-jogo-suposto-romance-justin-bieber-kendall-falou-rumores-ter-relacionado-bieber",
-      "titulo": "Kendall Jenner abre o jogo sobre suposto romance com Justin Bieber Kendall falou sobre rumores de ter relacionado com Bieber.",
+      "titulo": "KENDALL JENNER ABRE O JOGO SOBRE SUPOSTO ROMANCE COM JUSTIN BIEBER KENDALL FALOU SOBRE RUMORES DE TER RELACIONADO COM BIEBER.",
       "fonte": "Hugo Gloss",
       "link": "https://hugogloss.uol.com.br/famosos/kardashians/kendall-jenner-abre-o-jogo-sobre-suposto-romance-com-justin-bieber/",
-      "data": "2026-12-11T09:43:20.695246+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T09:43:20.695246+00:00"
+      "data": "2026-12-11T09:43:52.969984+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.0,
+      "entregue_em": "2026-12-11T06:43:53.005495-03:00",
+      "tipo": "automatico",
+      "id_curto": "06cf99f048",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
