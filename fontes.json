@@ -164,6 +164,15 @@
         "https://www.metropoles.com/entretenimento/feed"
       ],
       "ativa": true
+    },
+    {
+      "nome": "OFuxico",
+      "fonte": "OFuxico",
+      "capa": "https://ofuxico.com.br/",
+      "feeds": [
+        "https://ofuxico.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
