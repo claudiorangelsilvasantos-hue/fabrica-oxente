@@ -618,6 +618,15 @@
       "data": "2026-12-11T09:50:59.452899+00:00",
       "status": "processando",
       "reservado_em": "2026-12-11T09:50:59.452899+00:00"
+    },
+    {
+      "chave": "areavip:avenida-brasil-novas-presencas-divino",
+      "titulo": "Avenida Brasil 2: As novas presenças do Divino",
+      "fonte": "AreaVIP",
+      "link": "https://www.areavip.com.br/novelas/avenida-brasil-2-as-novas-presencas-do-divino/",
+      "data": "2026-12-11T09:59:28.245398+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T09:59:28.245398+00:00"
     }
   ]
 }
