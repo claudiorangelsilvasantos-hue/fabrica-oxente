@@ -71,6 +71,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "descartado: AOS 27 ANOS, INFLUENCIADORA TRANSFORMA FAZENDA DE "
+    },
+    {
+      "ts": "2026-12-11T19:38:22-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "refazer",
+      "qtd": 1,
+      "resumo": "versão mais curta: AOS 27 ANOS, INFLUENCIADORA TRANSFORMA FAZENDA DE "
     }
   ]
 }
