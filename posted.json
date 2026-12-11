@@ -319,6 +319,15 @@
       "status": "entregue",
       "categoria": "entretenimento",
       "nota": 8.0
+    },
+    {
+      "chave": "g1:video-zeladora-escola-presa-suspeita-mandar-matar-irmao-mil-acre",
+      "titulo": "VÍDEO: Zeladora de escola é presa suspeita de mandar matar o irmão por R$ 10 mil no Acre",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/ac/acre/noticia/2026/12/10/prisao-suspeita-de-matar-o-irmao-no-acre.ghtml",
+      "data": "2026-12-11T00:43:52.944642+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T00:43:52.944642+00:00"
     }
   ]
 }
