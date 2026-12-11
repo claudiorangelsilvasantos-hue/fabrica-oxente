@@ -115,6 +115,8 @@ function ajudaPara(cargo) {
     partes.push("\n\n🔑 ACESSOS E SENHAS (só o CEO)"
       + "\n• ACESSOS — quem já entrou, os cargos e quais senhas estão definidas"
       + "\n• DEFINIR SENHA <CARGO> <número> — cria/troca a senha de um cargo (CEO, CO-CEO, ADMINISTRADOR, AGENTE); a mensagem é apagada na hora e a senha fica guardada como código, nunca escrita"
+      + "\n• CRIAR SENHA <CARGO> <número> — senha PESSOAL, de uma pessoa só: no primeiro uso ela se vincula ao ID de quem digitou e ninguém mais entra com ela"
+      + "\n• REMOVER SENHA PESSOAL <número> — apaga uma senha pessoal"
       + "\n• DESATIVAR CARGO <CARGO> / ATIVAR CARGO <CARGO> — pausa/retoma um cargo inteiro (o CEO nunca desativa)"
       + "\n• DESATIVAR ACESSO <id> / ATIVAR ACESSO <id> — pausa/retoma uma pessoa pelo ID (o dono nunca desativa)"
       + "\n• Quem digita a senha de um cargo entra com ele de qualquer aparelho; a senha do CEO, a qualquer momento, dá posse total na hora"
@@ -584,6 +586,7 @@ function acessosPadrao() {
     cargos_off: [],
     identidades: {},
     sessoes: {},
+    senhas_pessoais: [],
     ultimo_login_ceo: null,
   };
 }
@@ -619,6 +622,8 @@ async function lerAcessos(env) {
       return { sha, dados: {
         senhas: { ...base.senhas, ...(d.senhas || {}) },
         cargos_off: Array.isArray(d.cargos_off) ? d.cargos_off : [],
+        senhas_pessoais: Array.isArray(d.senhas_pessoais)
+          ? d.senhas_pessoais : [],
         identidades: d.identidades || {},
         sessoes: d.sessoes || {},
         ultimo_login_ceo: d.ultimo_login_ceo || null,
@@ -685,6 +690,20 @@ async function cargoDaSenha(dados, senha) {
     if (dados.senhas[c] && dados.senhas[c] === h) return c;
   }
   return null;
+}
+
+// SENHA PESSOAL (2026-12-11, pedido do dono: "dois ou
+// três Adm, senha diferente em cada um"): número
+// individual de UMA pessoa pra um cargo, criado pelo
+// CEO com CRIAR SENHA. Devolve o registro
+// { hash, cargo, tid } que casa com a senha digitada —
+// tid null = ainda não vinculada (o primeiro uso
+// vincula ao Telegram ID de quem digitou, e a ninguém
+// mais).
+async function senhaPessoal(dados, senha) {
+  const h = await hashSenha(senha);
+  return (dados.senhas_pessoais || [])
+    .find((p) => p && p.hash === h) || null;
 }
 
 // AUDITORIA (auditoria.json): cada ação relevante vira
@@ -785,6 +804,8 @@ async function auditarAcao(env, chat_id, sessao, acao, args) {
     case "tirar_anunciante": ev = { acao: "tirar_anunciante", qtd: 0, resumo: "tirou o anunciante" }; break;
     case "reiniciar": ev = { acao: "reiniciar", qtd: 0, resumo: "reiniciar" }; break;
     case "definir_senha": ev = { acao: "definir_senha", qtd: 0, resumo: "senha do cargo " + (args[0] || "") }; break;
+    case "criar_senha": ev = { acao: "senha_pessoal_criada", qtd: 0, resumo: "senha pessoal de " + (args[0] || "") }; break;
+    case "remover_senha_pessoal": ev = { acao: "senha_pessoal_removida", qtd: 0, resumo: "senha pessoal removida" }; break;
     case "desativar_cargo": ev = { acao: "cargo_off", qtd: 0, resumo: "cargo " + (args[0] || "") }; break;
     case "ativar_cargo": ev = { acao: "cargo_on", qtd: 0, resumo: "cargo " + (args[0] || "") }; break;
     case "desativar_acesso": ev = { acao: "acesso_off", qtd: 0, resumo: "acesso " + (args[0] || "") }; break;
@@ -2205,9 +2226,20 @@ async function comandoAcessos(env, chat_id) {
       ? " ⏸️ cargo desativado" : "";
     linhas.push(`• ${c}: ${tem}${off}`);
   }
+  const pessoais = dados.senhas_pessoais || [];
+  if (pessoais.length) {
+    linhas.push("\n🔑 SENHAS PESSOAIS (uma por pessoa)");
+    for (const p of pessoais) {
+      const quem = p.tid
+        ? `${(dados.identidades[p.tid] || {}).nome || p.tid} (${p.tid})`
+        : "aguardando o primeiro uso";
+      linhas.push(`• ${p.cargo}: ${quem}`);
+    }
+  }
   linhas.push("\nPra liberar alguém: DEFINIR SENHA <CARGO> "
-    + "<número> e passa a senha pra pessoa — ela digita a "
-    + "senha aqui e entra com o cargo, de qualquer aparelho.");
+    + "<número> (senha do cargo, compartilhada) ou CRIAR "
+    + "SENHA <CARGO> <número> (senha pessoal, de uma "
+    + "pessoa só — vincula ao ID dela no primeiro uso).");
   await enviar(env, chat_id, linhas.join("\n"));
 }
 
@@ -2243,18 +2275,95 @@ async function comandoDefinirSenha(env, chat_id, cargo, numero) {
     for (const c of CARGOS) {
       if (c !== cargo && d.senhas[c] === h) conflito = c;
     }
+    for (const p of (d.senhas_pessoais || [])) {
+      if (p && p.hash === h) conflito = "PESSOAL";
+    }
     if (!conflito) d.senhas[cargo] = h;
   });
   if (conflito) {
-    await enviar(env, chat_id,
-      `⚠️ Essa senha já é do cargo ${conflito} — escolhe `
-      + "outra, pra cada cargo ter a sua.");
+    await enviar(env, chat_id, conflito === "PESSOAL"
+      ? "⚠️ Esse número já é uma SENHA PESSOAL de "
+        + "alguém — escolhe outro, pra cada senha ser "
+        + "de uma pessoa só."
+      : `⚠️ Essa senha já é do cargo ${conflito} — escolhe `
+        + "outra, pra cada cargo ter a sua.");
     return;
   }
   await enviar(env, chat_id,
     `✅ Senha do cargo ${cargo} atualizada. Quem digitar `
     + "ela aqui entra com esse cargo (e a mensagem da "
     + "senha some do chat na hora).");
+}
+
+async function comandoCriarSenha(env, chat_id, cargo, numero) {
+  if (!CARGOS.includes(cargo) || cargo === "CEO" ||
+      !/^\d+$/.test(String(numero || ""))) {
+    await enviar(env, chat_id,
+      "🔑 Assim: CRIAR SENHA <CARGO> <número> — ex.: "
+      + "CRIAR SENHA ADMINISTRADOR 7777. Vale pra "
+      + "ADMINISTRADOR, AGENTE e CO-CEO (o CEO é único "
+      + "e tem a senha dele).");
+    return;
+  }
+  const h = await hashSenha(numero);
+  let conflito = null;
+  await atualizarAcessos(env, (d) => {
+    for (const c of CARGOS) {
+      if (d.senhas[c] === h) conflito = `a senha do cargo ${c}`;
+    }
+    for (const p of (d.senhas_pessoais || [])) {
+      if (p && p.hash === h) conflito = "outra senha pessoal";
+    }
+    if (!conflito) {
+      if (!Array.isArray(d.senhas_pessoais)) {
+        d.senhas_pessoais = [];
+      }
+      d.senhas_pessoais.push({ hash: h, cargo, tid: null });
+    }
+  });
+  if (conflito) {
+    await enviar(env, chat_id,
+      `⚠️ Esse número já é ${conflito} — escolhe outro, `
+      + "pra cada senha ser de uma pessoa só.");
+    return;
+  }
+  await enviar(env, chat_id,
+    `✅ Senha pessoal de ${cargo} criada. Passa esse `
+    + "número pra pessoa: no primeiro uso, a senha se "
+    + "vincula ao ID dela e ninguém mais entra com ele. "
+    + "O ACESSOS mostra as senhas pessoais e de quem são.");
+}
+
+async function comandoRemoverSenhaPessoal(env, chat_id, numero) {
+  if (!/^\d+$/.test(String(numero || ""))) {
+    await enviar(env, chat_id,
+      "🔑 Assim: REMOVER SENHA PESSOAL <número>.");
+    return;
+  }
+  const h = await hashSenha(numero);
+  let removida = null, nomeDele = "";
+  await atualizarAcessos(env, (d) => {
+    const lista = d.senhas_pessoais || [];
+    const i = lista.findIndex((p) => p && p.hash === h);
+    if (i >= 0) {
+      removida = lista.splice(i, 1)[0];
+      if (removida.tid) {
+        nomeDele = (d.identidades[removida.tid] || {}).nome
+          || removida.tid;
+      }
+    }
+  });
+  if (!removida) {
+    await enviar(env, chat_id,
+      "Não achei nenhuma senha pessoal com esse número.");
+    return;
+  }
+  await enviar(env, chat_id,
+    `🗑️ Senha pessoal de ${removida.cargo} removida`
+    + (removida.tid ? ` (era de ${nomeDele})`
+                    : " (ainda não tinha sido usada)")
+    + ". Quem usava ela volta a entrar pela senha do "
+    + "cargo ou por uma senha pessoal nova.");
 }
 
 async function comandoCargoOnOff(env, chat_id, cargo, ativar) {
@@ -2342,6 +2451,8 @@ const AUD_ROTULOS = {
   tirar_anunciante: "TIRAR ANUNCIANTE",
   reiniciar: "REINICIAR", post_status: "BOTÃO DO POST",
   refazer: "REFAZER", definir_senha: "SENHA DEFINIDA",
+  senha_pessoal_criada: "SENHA PESSOAL CRIADA",
+  senha_pessoal_removida: "SENHA PESSOAL REMOVIDA",
   cargo_off: "CARGO DESATIVADO", cargo_on: "CARGO ATIVADO",
   acesso_off: "ACESSO DESATIVADO",
   acesso_on: "ACESSO ATIVADO", logo: "LOGO ANUNCIANTE",
@@ -2716,6 +2827,16 @@ function interpretar(texto) {
   const mSenha = /^definir senha (ceo|co-ceo|coceo|administrador|admin|agente) (\d+)$/.exec(min);
   if (mSenha) return ["definir_senha", [normalizarCargo(mSenha[1]), mSenha[2]]];
   if (min.startsWith("definir senha")) return ["definir_senha_invalido", []];
+  const mCriarSenha = /^criar senha (ceo|co-ceo|coceo|administrador|admin|agente) (\d+)$/.exec(min);
+  if (mCriarSenha) return ["criar_senha", [normalizarCargo(mCriarSenha[1]), mCriarSenha[2]]];
+  if (min.startsWith("criar senha")) return ["criar_senha_invalido", []];
+  const mRemPessoal = /^(?:remover|excluir|apagar) senha pessoal (\d+)$/.exec(min);
+  if (mRemPessoal) return ["remover_senha_pessoal", [mRemPessoal[1]]];
+  if (min.startsWith("remover senha pessoal") ||
+      min.startsWith("excluir senha pessoal") ||
+      min.startsWith("apagar senha pessoal")) {
+    return ["remover_senha_pessoal_invalido", []];
+  }
   const mCargo = /^(desativar|ativar) cargo (ceo|co-ceo|coceo|administrador|admin|agente)$/.exec(min);
   if (mCargo) return [mCargo[1] === "desativar" ? "desativar_cargo" : "ativar_cargo", [normalizarCargo(mCargo[2])]];
   const mAcesso = /^(desativar|ativar) acesso (\d+)$/.exec(min);
@@ -3238,6 +3359,43 @@ async function processar(update, env) {
         await abrirSessao("CEO");
         return;
       }
+      const pessoal = ehDono ? null
+        : await senhaPessoal(dadosAcesso, textoLimpo);
+      if (pessoal) {
+        if (pessoal.tid &&
+            String(pessoal.tid) !== String(chat_id)) {
+          await enviar(env, chat_id,
+            "🔒 Essa senha é pessoal de outra pessoa — "
+            + "cada um entra com a sua. Se você não tem "
+            + "uma, pede pro CEO.");
+          return;
+        }
+        if (dadosAcesso.cargos_off.includes(pessoal.cargo)) {
+          await enviar(env, chat_id,
+            `⏸️ O cargo ${pessoal.cargo} está desativado `
+            + "temporariamente pelo CEO.");
+          return;
+        }
+        const idnP = identidadeDe(dadosAcesso, chat_id);
+        if (idnP && idnP.off) {
+          await enviar(env, chat_id,
+            "⏸️ Seu acesso está desativado "
+            + "temporariamente pelo CEO.");
+          return;
+        }
+        if (!pessoal.tid) {
+          // Primeiro uso: a senha se vincula a ESTA
+          // pessoa (pelo Telegram ID) — e a ninguém mais.
+          const hP = await hashSenha(textoLimpo);
+          await atualizarAcessos(env, (d) => {
+            const reg = (d.senhas_pessoais || [])
+              .find((p) => p && p.hash === hP);
+            if (reg && !reg.tid) reg.tid = String(chat_id);
+          });
+        }
+        await abrirSessao(pessoal.cargo);
+        return;
+      }
       const cargoSenha = await cargoDaSenha(dadosAcesso,
                                              textoLimpo);
       if (!cargoSenha) {
@@ -3273,6 +3431,38 @@ async function processar(update, env) {
   }
 
   if (ehNumerico) {
+    const pessoal = ehDono ? null
+      : await senhaPessoal(dadosAcesso, textoLimpo);
+    if (pessoal) {
+      await apagarMensagem(env, chat_id, mensagem.message_id);
+      if (pessoal.tid &&
+          String(pessoal.tid) !== String(chat_id)) {
+        await enviar(env, chat_id,
+          "🔒 Essa senha é pessoal de outra pessoa.");
+        return;
+      }
+      if (pessoal.cargo === sessao.cargo) {
+        await enviar(env, chat_id,
+          `✅ Você já está como ${sessao.cargo}.`);
+        return;
+      }
+      if (dadosAcesso.cargos_off.includes(pessoal.cargo)) {
+        await enviar(env, chat_id,
+          `⏸️ O cargo ${pessoal.cargo} está desativado `
+          + "temporariamente pelo CEO.");
+        return;
+      }
+      if (!pessoal.tid) {
+        const hP = await hashSenha(textoLimpo);
+        await atualizarAcessos(env, (d) => {
+          const reg = (d.senhas_pessoais || [])
+            .find((p) => p && p.hash === hP);
+          if (reg && !reg.tid) reg.tid = String(chat_id);
+        });
+      }
+      await abrirSessao(pessoal.cargo);
+      return;
+    }
     const cargoSenha = await cargoDaSenha(dadosAcesso,
                                            textoLimpo);
     if (cargoSenha) {
@@ -3467,6 +3657,9 @@ async function processar(update, env) {
     add_id_invalido: "CEO", tirar_id: "CEO",
     tirar_id_invalido: "CEO",
     definir_senha: "CEO", definir_senha_invalido: "CEO",
+    criar_senha: "CEO", criar_senha_invalido: "CEO",
+    remover_senha_pessoal: "CEO",
+    remover_senha_pessoal_invalido: "CEO",
     desativar_cargo: "CEO", ativar_cargo: "CEO",
     desativar_acesso: "CEO", ativar_acesso: "CEO",
   };
@@ -3518,6 +3711,18 @@ async function processar(update, env) {
       break;
     case "definir_senha_invalido":
       await enviar(env, chat_id, "🔑 Assim: DEFINIR SENHA <CARGO> <número> — ex.: DEFINIR SENHA AGENTE 1234. Cargos: CEO, CO-CEO, ADMINISTRADOR, AGENTE.");
+      break;
+    case "criar_senha":
+      await comandoCriarSenha(env, chat_id, args[0], args[1]);
+      break;
+    case "criar_senha_invalido":
+      await enviar(env, chat_id, "🔑 Assim: CRIAR SENHA <CARGO> <número> — ex.: CRIAR SENHA ADMINISTRADOR 7777. Vale pra ADMINISTRADOR, AGENTE e CO-CEO (o CEO é único).");
+      break;
+    case "remover_senha_pessoal":
+      await comandoRemoverSenhaPessoal(env, chat_id, args[0]);
+      break;
+    case "remover_senha_pessoal_invalido":
+      await enviar(env, chat_id, "🔑 Assim: REMOVER SENHA PESSOAL <número>.");
       break;
     case "desativar_cargo":
       await comandoCargoOnOff(env, chat_id, args[0], false);
@@ -3588,6 +3793,10 @@ async function processar(update, env) {
   await auditarAcao(env, chat_id, sessao, acao, args);
   if (acao === "definir_senha" ||
       acao === "definir_senha_invalido" ||
+      acao === "criar_senha" ||
+      acao === "criar_senha_invalido" ||
+      acao === "remover_senha_pessoal" ||
+      acao === "remover_senha_pessoal_invalido" ||
       acao === "pix") {
     await apagarMensagem(env, chat_id, mensagem.message_id);
   }
