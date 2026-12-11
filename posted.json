@@ -239,7 +239,7 @@
       "link": "https://hugogloss.uol.com.br/tv/realities/a-fazenda/serginho-yasmin/",
       "data": "2026-12-10T22:13:22.007017+00:00",
       "categoria": "entretenimento",
-      "nota": 12.0
+      "nota": 12
     },
     {
       "chave": "hugogloss:jennifer-lopez-revela-briga-filhos-divorcio-ben-affleck",
@@ -258,7 +258,7 @@
       "data": "2026-12-11T00:35:19.774982+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 9.0
+      "nota": 9
     },
     {
       "chave": "g1:equipe-carlinhos-brown-desiste-processo-anular-marca-mano-brown",
@@ -308,7 +308,7 @@
       "data": "2026-12-11T00:42:27.752408+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 8.0
+      "nota": 8
     },
     {
       "chave": "hugogloss:justin-timberlake-relembra-namoro-britney-spears-revela-promessa-fez-cantora-nosso-segredo-assista-getty",
@@ -318,7 +318,7 @@
       "data": "2026-12-11T00:43:23.824840+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 8.0
+      "nota": 8
     },
     {
       "chave": "g1:video-zeladora-escola-presa-suspeita-mandar-matar-irmao-mil-acre",
@@ -369,8 +369,10 @@
       "entregue_em": "2026-12-10T23:12:28.782862-03:00",
       "tipo": "automatico",
       "id_curto": "ae6a34a3a1",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-10T23:13:44-03:00"
     }
   ]
 }
