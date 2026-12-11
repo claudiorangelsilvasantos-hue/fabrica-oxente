@@ -534,7 +534,6 @@ function temNivel(nivel, minimo) {
 
 const CARGOS = ["CEO", "CO-CEO", "ADMINISTRADOR", "AGENTE"];
 const CARGO_PESO = { AGENTE: 1, ADMINISTRADOR: 2, "CO-CEO": 3, CEO: 4 };
-const SENHA_INICIAL_CEO = "848419";
 
 function temCargo(cargo, minimo) {
   return (CARGO_PESO[cargo] || 0) >= (CARGO_PESO[minimo] || 99);
@@ -577,10 +576,11 @@ async function montarAcessosInicial(env) {
   // Migração: quem tinha nível no autorizados.json vira
   // identidade com o cargo equivalente (gestor vira
   // CO-CEO; operador vira ADMINISTRADOR, que é o cargo
-  // de produção do dia a dia); o dono é o CEO, com a
-  // senha inicial que ele mesmo definiu.
+  // de produção do dia a dia); o dono é o CEO. NENHUMA
+  // senha é semeada aqui: a do CEO nasce no primeiro
+  // acesso dele (bootstrap no processar) ou ele define
+  // com DEFINIR SENHA — nada fica escrito no código.
   const d = acessosPadrao();
-  d.senhas.CEO = await hashSenha(SENHA_INICIAL_CEO);
   d.identidades[String(DONO_FIXO)] = {
     nome: "Rangel", cargo: "CEO", off: false, ultimo_login: null };
   const { mapa } = await mapaAutorizados(env);
@@ -2745,6 +2745,21 @@ async function processar(update, env) {
   if (!sessao) {
     if (ehNumerico) {
       await apagarMensagem(env, chat_id, mensagem.message_id);
+      if (ehDono && !dadosAcesso.senhas.CEO) {
+        // Bootstrap do CEO (2026-12-11): nenhuma senha
+        // fica escrita no código — se o arquivo de
+        // acessos um dia nascer do zero, a primeira
+        // senha que o DONO digitar vira a senha de CEO.
+        await atualizarAcessos(env, async (d) => {
+          d.senhas.CEO = await hashSenha(textoLimpo);
+        });
+        await enviar(env, chat_id,
+          "🔑 Pronto: essa virou sua senha de CEO, "
+          + "guardada como código — não fica escrita "
+          + "em lugar nenhum.");
+        await abrirSessao("CEO");
+        return;
+      }
       const cargoSenha = await cargoDaSenha(dadosAcesso,
                                              textoLimpo);
       if (!cargoSenha) {
