@@ -1431,6 +1431,15 @@
       "id_curto": "e1bd11ed34",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "metropoles:quem-deve-ficar-fazenda-enquete-tem-disputa-acirrada-veja",
+      "titulo": "Quem deve ficar em A Fazenda 18? Enquete tem disputa acirrada; veja",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/quem-deve-ficar-em-a-fazenda-18-enquete-tem-disputa-acirrada-veja",
+      "data": "2026-12-11T17:56:57.469511+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T17:56:57.469511+00:00"
     }
   ]
 }
