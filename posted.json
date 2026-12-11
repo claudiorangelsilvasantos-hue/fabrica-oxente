@@ -1477,12 +1477,18 @@
     },
     {
       "chave": "areavip:fazenda-ana-bruna-decima-segunda-eliminada-reality-show",
-      "titulo": "A Fazenda 18: Ana Bruna é a décima segunda eliminada do reality show",
+      "titulo": "A FAZENDA 18: ANA BRUNA É A DÉCIMA SEGUNDA ELIMINADA DO REALITY SHOW",
       "fonte": "AreaVIP",
       "link": "https://www.areavip.com.br/a-fazenda-18/a-fazenda-18-ana-bruna-e-a-decima-segunda-eliminada-do-reality-show/",
-      "data": "2026-12-11T18:15:52.386530+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T18:15:52.386530+00:00"
+      "data": "2026-12-11T18:16:30.044607+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 12.5,
+      "entregue_em": "2026-12-11T15:16:30.049084-03:00",
+      "tipo": "automatico",
+      "id_curto": "f8ceba3090",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
