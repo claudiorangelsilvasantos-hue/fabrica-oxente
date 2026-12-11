@@ -1143,6 +1143,43 @@ def limpar_narracao_tts(narracao: str, nomes_fontes: list[str]) -> str:
     return re.sub(r"\s+", " ", narracao).strip()
 
 
+FECHO_NARRACAO = "Siga a Oxente e reposte este vídeo."
+PERGUNTA_FECHO_NARRACAO = "E você, o que achou disso?"
+_CTA_FECHO_RE = re.compile(
+    r"(siga|segue|curta|comente|comentem|compartilhe|"
+    r"compartilhem|reposte|reposta|ative o sininho|"
+    r"se inscreva|inscreva-se)", re.IGNORECASE)
+
+
+def _fecho_narracao(texto):
+    """Fecho falado padrão da casa (pedido do dono,
+    2026-12-11): TODA narração da fofoca termina com a
+    pergunta final seguida exatamente de "Siga a Oxente
+    e reposte este vídeo." Aplicado num ponto só, depois
+    da limpeza da fala, pros caminhos de IA, cópia e
+    local — garantido em código, não só no prompt. Se a
+    IA já fechou com outra chamada (siga, curta, comente,
+    compartilhe...), a frase final é trocada pelo fecho
+    da casa, sem duplicar."""
+    t = (texto or "").strip()
+    if not t:
+        return t
+    norm = unicodedata.normalize("NFKD", t.lower())
+    norm = "".join(c for c in norm
+                   if not unicodedata.combining(c))
+    if "siga a oxente e reposte este video" in norm:
+        return t
+    frases = re.split(r"(?<=[.!?…])\s+", t)
+    while len(frases) > 1 and _CTA_FECHO_RE.search(frases[-1]):
+        frases.pop()
+    t = " ".join(frases).strip()
+    if not t.endswith("?"):
+        if not t.endswith((".", "!")):
+            t += "."
+        t += " " + PERGUNTA_FECHO_NARRACAO
+    return t + " " + FECHO_NARRACAO
+
+
 # ------------------------------------------------------- IA (Gemini/Groq)
 # Camada de provedor: o prompt e a interpretação da resposta são ÚNICOS;
 # o que muda entre Gemini e Groq é só o transporte (URL/formato do POST).
@@ -1203,7 +1240,9 @@ def _prompt_reel(candidatos, tema=None):
         'usar a palavra Fonte: NUNCA escreva \'segundo o G1\', '
         '\'de acordo com o UOL\', \'no Hugo Gloss\', \'fonte Léo Dias\' '
         'nem nada parecido — a fonte vai SÓ na legenda, nunca na '
-        'fala.>",\n'
+        'fala. Termine a narração com uma pergunta final curta '
+        'seguida exatamente de: Siga a Oxente e reposte este '
+        'vídeo (o fecho conta no total de palavras).>",\n'
         ' "legenda": "<legenda completa do post, em português, com emojis: '
         'primeira linha o título com emojis, linha em branco, a frase '
         'PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em '
@@ -1212,7 +1251,9 @@ def _prompt_reel(candidatos, tema=None):
         'A legenda TERMINA na linha Fonte: — NÃO escreva a pergunta '
         'aqui dentro; a pergunta vai SÓ no campo pergunta, separado. '
         'NÃO escreva hashtags aqui '
-        'e NUNCA mande o leitor pro site da fonte.>",\n'
+        'e NUNCA mande o leitor pro site da fonte. PROIBIDO na '
+        'legenda: propaganda, jabá e chamadas de engajamento '
+        '(siga, curta, comente, compartilhe).>",\n'
         ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
         ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
         "Regras das hashtags: exatamente 5, a primeira é #OxenteVisse, "
@@ -5164,8 +5205,8 @@ def _prompt_criar_livre(tema, contexto):
         "fixo.\n\nCONTEXTO RECENTE DA WEB:\n" + linhas +
         "\n\nResponda SÓ com este JSON, sem nenhum texto fora dele:\n"
         '{"titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
-        ' "narracao": "<roteiro EXCLUSIVO pra fala, ' + _faixa_txt() + ' palavras, ritmo dinâmico de Reel, gancho nos primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva exatamente PARA TUDO! OXENTE! e então a notícia direto, sem repetir o tema. Números por extenso. PROIBIDO citar qualquer portal, site, jornal ou perfil na narração, e proibido usar a palavra Fonte nela.>",\n'
-        ' "legenda": "<legenda completa do post, em português, com emojis: primeira linha o título com emojis, linha em branco, a frase PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em 3 ou 4 parágrafos curtos (o leitor entende tudo sem sair do post), linha em branco, e a linha Fonte: com o nome do veículo. A legenda TERMINA na linha Fonte: — a pergunta vai SÓ no campo pergunta e NADA de hashtags aqui. NUNCA mande o leitor pro site da fonte.>",\n'
+        ' "narracao": "<roteiro EXCLUSIVO pra fala, ' + _faixa_txt() + ' palavras, ritmo dinâmico de Reel, gancho nos primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva exatamente PARA TUDO! OXENTE! e então a notícia direto, sem repetir o tema. Números por extenso. PROIBIDO citar qualquer portal, site, jornal ou perfil na narração, e proibido usar a palavra Fonte nela. Termine a narração com uma pergunta final curta seguida exatamente de: Siga a Oxente e reposte este vídeo.>",\n'
+        ' "legenda": "<legenda completa do post, em português, com emojis: primeira linha o título com emojis, linha em branco, a frase PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em 3 ou 4 parágrafos curtos (o leitor entende tudo sem sair do post), linha em branco, e a linha Fonte: com o nome do veículo. A legenda TERMINA na linha Fonte: — a pergunta vai SÓ no campo pergunta e NADA de hashtags aqui. NUNCA mande o leitor pro site da fonte. PROIBIDO na legenda: propaganda, jabá e chamadas de engajamento (siga, curta, comente, compartilhe).>",\n'
         ' "fonte": "<o veículo do contexto que embasa a matéria (ex.: G1, Hugo Gloss), ou Redação Oxente Visse se nenhum veículo embasar>",\n'
         ' "pergunta": "<pergunta curta pra gerar comentário>",\n'
         ' "hashtags": ["#OxenteVisse", "#tag2", "#tag3", "#tag4", "#tag5"]}\n'
@@ -6528,9 +6569,12 @@ def main():
         # 2026-12-10): a FALA nunca cita fonte/portal — a fonte
         # vive só na legenda. Um ponto só, pros três caminhos
         # (IA, copiar e local), antes de qualquer uso da
-        # narração (TTS e frases de cena).
-        narracao = limpar_narracao_tts(
-            narracao, _nomes_fontes_todas())
+        # narração (TTS e frases de cena). E o FECHO
+        # falado da casa (2026-12-11): toda narração
+        # termina com a pergunta final + "Siga a Oxente
+        # e reposte este vídeo."
+        narracao = _fecho_narracao(limpar_narracao_tts(
+            narracao, _nomes_fontes_todas()))
         if cand.get("fonte_fixa"):
             # Modo FONTE: o crédito é o nome da conta do post do
             # X, exatamente — a IA às vezes troca o veículo na

@@ -93,7 +93,21 @@ function ajudaPara(cargo) {
   }
   if (temCargo(cargo, "ADMINISTRADOR")) {
     partes.push("\n\n✅ BOTÕES DOS POSTS"
-      + "\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer");
+      + "\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer"
+      + "\nOs botões ✂️ Mais curta / 📜 Mais longa refazem o post (texto + vídeo) na versão escolhida — vale pra todo mundo com a sessão aberta");
+  }
+  if (cargo === "AGENTE" || cargo === "ADMINISTRADOR") {
+    partes.push("\n\n💰 CARTEIRA (R$ 0,50 por post)"
+      + "\n• Cada post que você marca ✅ Postado soma R$ 0,50 na sua carteira da semana — o mesmo post não conta 2x, e desfazer/descartar tira o crédito"
+      + "\n• CARTEIRA — quantos posts você fez na semana e quanto acumulou"
+      + "\n• PIX <sua chave> — cadastra ou troca sua chave Pix (a mensagem é apagada na hora). O pagamento é manual, via Pix, toda segunda-feira, pelo CEO"
+      + "\n• Os botões ✅ Postado / ❌ Descartado e ✂️ Mais curta / 📜 Mais longa dos posts também valem pra você");
+  }
+  if (cargo === "CEO") {
+    partes.push("\n\n💸 PAGAMENTOS DA SEMANA (só o CEO)"
+      + "\n• PAGAMENTOS — quem marcou posts como postados na semana (AGENTE e ADMINISTRADOR ganham R$ 0,50 por post), quantos posts, quanto cada um recebe e a chave Pix cadastrada"
+      + "\n• Na própria tela, o botão de marcar a semana como paga zera os contadores — o registro fica salvo no histórico de cada carteira e na auditoria"
+      + "\n• Pro CO-CEO, a tela libera nas mesmas condições da auditoria (+3 dias sem o CEO, ou com a senha dele)");
   }
   if (cargo === "CEO") {
     partes.push("\n\n🔑 ACESSOS E SENHAS (só o CEO)"
@@ -772,12 +786,234 @@ async function auditarAcao(env, chat_id, sessao, acao, args) {
     case "desativar_acesso": ev = { acao: "acesso_off", qtd: 0, resumo: "acesso " + (args[0] || "") }; break;
     case "ativar_acesso": ev = { acao: "acesso_on", qtd: 0, resumo: "acesso " + (args[0] || "") }; break;
     case "sair": ev = { acao: "sair", qtd: 0, resumo: "encerrou a sessão" }; break;
+    case "pix": ev = { acao: "pix", qtd: 0, resumo: "cadastrou/atualizou a chave Pix" }; break;
+    case "carteira": ev = { acao: "carteira", qtd: 0, resumo: "consultou a carteira" }; break;
+    case "pagamentos": ev = { acao: "pagamentos", qtd: 0, resumo: "abriu a tela de pagamentos" }; break;
     default: ev = null;
   }
   if (ev) {
     await registrarAuditoria(env, { tid: chat_id,
       nome: sessao.nome || "", cargo: sessao.cargo, ...ev });
   }
+}
+
+// ----------------------------------------------------------------
+// Carteira semanal (pedido do dono, 2026-12-11)
+// ----------------------------------------------------------------
+// AGENTE e ADMINISTRADOR ganham R$ 0,50 por post que
+// marcam ✅ Postado (o clique no botão credita, com
+// trava anti-duplicata por post; desfazer/descartar
+// tira o crédito de quem tinha marcado). Cada um
+// cadastra a própria chave Pix com PIX <chave> (a
+// mensagem é apagada na hora). A tela PAGAMENTOS é do
+// CEO — pro CO-CEO, libera nas mesmas condições da
+// auditoria (+3 dias sem o CEO, ou com a senha dele) —
+// e mostra nome, posts da semana, valor e a chave Pix
+// de cada um; o botão de marcar a semana como paga
+// zera os contadores e deixa o registro no histórico
+// de cada carteira e na auditoria. Pagamento manual
+// via Pix, toda segunda-feira.
+const ARQ_CARTEIRA = "carteira.json";
+const VALOR_POR_POST = 0.5;
+
+function fmtReais(v) {
+  return "R$ " + Number(v || 0).toFixed(2).replace(".", ",");
+}
+
+function valorCarteira(w) {
+  const n = w && Array.isArray(w.posts) ? w.posts.length : 0;
+  return Math.round(n * VALOR_POR_POST * 100) / 100;
+}
+
+async function lerCarteira(env) {
+  const { status, texto } = await lerArquivoRepo(env, ARQ_CARTEIRA);
+  if (status === 200 && texto) {
+    try {
+      const d = JSON.parse(texto);
+      if (d && typeof d === "object" && !Array.isArray(d)) return d;
+    } catch { /* nasce do zero */ }
+  }
+  return {};
+}
+
+async function atualizarCarteira(env, fn) {
+  for (let i = 0; i < 3; i++) {
+    const { status, sha, texto } =
+      await lerArquivoRepo(env, ARQ_CARTEIRA);
+    let d = {};
+    if (status === 200 && texto) {
+      try { d = JSON.parse(texto) || {}; } catch { d = {}; }
+    }
+    if (!d || typeof d !== "object" || Array.isArray(d)) d = {};
+    await fn(d);
+    const g = await gravarArquivoRepo(env, ARQ_CARTEIRA,
+      JSON.stringify(d, null, 2), sha,
+      "bot nuvem: carteira semanal");
+    if (g.status === 200 || g.status === 201) return d;
+    if (g.status !== 409) return d;
+  }
+  return null;
+}
+
+function carteiraDe(d, tid, nome, cargo) {
+  const k = String(tid);
+  if (!d[k] || typeof d[k] !== "object") {
+    d[k] = { nome: "", cargo: "", pix: "",
+             posts: [], pagamentos: [] };
+  }
+  if (nome) d[k].nome = nome;
+  if (cargo) d[k].cargo = cargo;
+  if (!Array.isArray(d[k].posts)) d[k].posts = [];
+  if (!Array.isArray(d[k].pagamentos)) d[k].pagamentos = [];
+  if (typeof d[k].pix !== "string") d[k].pix = "";
+  return d[k];
+}
+
+async function creditarPostei(env, tid, nome, cargo,
+                              idCurto, titulo) {
+  // Só AGENTE e ADMINISTRADOR têm carteira de posts.
+  if (cargo !== "AGENTE" && cargo !== "ADMINISTRADOR") {
+    return null;
+  }
+  let resultado = null;
+  await atualizarCarteira(env, (d) => {
+    const w = carteiraDe(d, tid, nome, cargo);
+    if (w.posts.some((p) => p.id === idCurto)) {
+      resultado = { repetido: true,
+        total: valorCarteira(w), n: w.posts.length };
+      return;
+    }
+    w.posts.push({ id: idCurto,
+      titulo: String(titulo || "").slice(0, 60),
+      ts: agoraMaceioISO() });
+    resultado = { repetido: false,
+      total: valorCarteira(w), n: w.posts.length };
+  });
+  return resultado;
+}
+
+async function debitarPostei(env, tid, idCurto) {
+  if (!tid) return;
+  await atualizarCarteira(env, (d) => {
+    const w = d[String(tid)];
+    if (!w || !Array.isArray(w.posts)) return;
+    w.posts = w.posts.filter((p) => p.id !== idCurto);
+  });
+}
+
+function montarPagamentos(carteira, identidades) {
+  const linhas = ["💸 PAGAMENTOS DA SEMANA\n"];
+  let totalValor = 0, totalPosts = 0, tem = false;
+  for (const [tid, w] of Object.entries(carteira || {})) {
+    const n = (w.posts || []).length;
+    if (!n) continue;
+    tem = true;
+    const v = valorCarteira(w);
+    totalPosts += n;
+    totalValor = Math.round((totalValor + v) * 100) / 100;
+    const idt = (identidades || {})[tid] || {};
+    const nome = idt.nome || w.nome || tid;
+    const cargo = idt.cargo || w.cargo || "";
+    linhas.push(`• ${nome}${cargo ? " (" + cargo + ")" : ""}`
+      + ` — ${n} posts — ${fmtReais(v)}`
+      + ` — ${w.pix || "SEM PIX CADASTRADO"}`);
+  }
+  if (!tem) {
+    linhas.push("Nenhum post pendente de pagamento "
+      + "nesta semana.");
+  } else {
+    linhas.push(`\nTotal da semana: ${totalPosts} posts`
+      + ` — ${fmtReais(totalValor)}`);
+    linhas.push("\nPagamento manual via Pix, toda "
+      + "segunda-feira. Depois de pagar todo mundo, "
+      + "marca a semana como paga aqui embaixo: os "
+      + "contadores zeram e o registro fica salvo no "
+      + "histórico de cada carteira e na auditoria.");
+  }
+  const botoes = [[{ text: "🔄 Atualizar",
+                     callback_data: "pag:ver" }]];
+  if (tem) {
+    botoes.push([{ text: "✅ Marcar semana como paga",
+                   callback_data: "pag:pagar" }]);
+  }
+  return { texto: linhas.join("\n"),
+           teclado: { inline_keyboard: botoes },
+           temPendente: tem };
+}
+
+async function comandoPix(env, chat_id, sessao, chave) {
+  await atualizarCarteira(env, (d) => {
+    carteiraDe(d, chat_id, sessao.nome,
+      sessao.cargo).pix = String(chave || "").trim();
+  });
+  await enviar(env, chat_id,
+    "✅ Chave Pix salva na sua carteira. A mensagem com "
+    + "a chave foi apagada daqui — ela fica guardada no "
+    + "sistema e aparece só na tela de Pagamentos "
+    + "do CEO.");
+}
+
+async function comandoPixVer(env, chat_id, sessao) {
+  const carteira = await lerCarteira(env);
+  const w = carteira[String(chat_id)];
+  if (w && w.pix) {
+    await enviar(env, chat_id,
+      `🔑 Sua chave Pix cadastrada: ${w.pix}\n`
+      + "Pra trocar, manda: PIX <nova chave>");
+  } else {
+    await enviar(env, chat_id,
+      "🔑 Você ainda não cadastrou sua chave Pix.\n"
+      + "Manda assim: PIX <sua chave>\n"
+      + "(pode ser CPF, e-mail, celular ou chave "
+      + "aleatória — a mensagem é apagada na hora)");
+  }
+}
+
+async function comandoCarteira(env, chat_id, sessao) {
+  const carteira = await lerCarteira(env);
+  const w = carteira[String(chat_id)] ||
+    { pix: "", posts: [], pagamentos: [] };
+  const posts = Array.isArray(w.posts) ? w.posts : [];
+  const pags = Array.isArray(w.pagamentos)
+    ? w.pagamentos : [];
+  let texto = "💰 SUA CARTEIRA — SEMANA ATUAL\n\n"
+    + `Posts marcados como postados: ${posts.length}\n`
+    + `Valor acumulado: ${fmtReais(valorCarteira(w))} `
+    + `(${fmtReais(VALOR_POR_POST)} por post)\n`
+    + (w.pix
+      ? `Chave Pix: ${w.pix}\n`
+      : "Chave Pix: NÃO cadastrada — manda PIX <sua "
+        + "chave> pra cadastrar (a mensagem é apagada "
+        + "na hora)\n")
+    + "\nO pagamento é manual, via Pix, toda "
+    + "segunda-feira, feito pelo CEO.";
+  if (pags.length) {
+    const u = pags[pags.length - 1];
+    texto += `\n\nÚltimo pagamento registrado: `
+      + `${u.posts} post(s) — ${fmtReais(u.valor || 0)}.`;
+  }
+  if (sessao.cargo !== "AGENTE" &&
+      sessao.cargo !== "ADMINISTRADOR") {
+    texto += "\n\n(No seu cargo a carteira fica zerada: "
+      + "quem recebe por post é AGENTE e ADMINISTRADOR.)";
+  }
+  await enviar(env, chat_id, texto);
+}
+
+async function comandoPagamentos(env, chat_id, sessao) {
+  const { dados } = await lerAcessos(env);
+  if (!(await podeVerAuditoria(env, dados, sessao))) {
+    await enviar(env, chat_id,
+      "🔒 A tela de Pagamentos é do CEO — pro CO-CEO, "
+      + "ela libera nas mesmas condições da auditoria: "
+      + "CEO +3 dias sem entrar, ou entrando com a "
+      + "senha dele.");
+    return;
+  }
+  const carteira = await lerCarteira(env);
+  const mont = montarPagamentos(carteira, dados.identidades);
+  await tg(env, "sendMessage", { chat_id, text: mont.texto,
+    reply_markup: mont.teclado });
 }
 
 // ----------------------------------------------------------------
@@ -2373,6 +2609,13 @@ function interpretar(texto) {
     return ["gera", []];
   }
   if (min === "sair" || min === "/sair") return ["sair", []];
+  if (min === "carteira" || min === "/carteira") return ["carteira", []];
+  if (min === "pagamentos" || min === "/pagamentos") return ["pagamentos", []];
+  if (min.startsWith("pix ")) {
+    const chavePix = limpo.slice("pix ".length).trim();
+    return chavePix ? ["pix", [chavePix]] : ["pix_vazio", []];
+  }
+  if (min === "pix" || min === "/pix") return ["pix_vazio", []];
   if (min === "auditoria" || min === "/auditoria") return ["auditoria", []];
   if (min.startsWith("auditoria ")) {
     const restoA = limpo.slice("auditoria ".length).trim();
@@ -2405,6 +2648,12 @@ async function enviarTelaInicial(env, chat_id, cargo) {
   if (c === "CEO") {
     botoes.push([
       { text: "📋 Auditoria", callback_data: "menu:auditoria" }]);
+    botoes.push([
+      { text: "💸 Pagamentos", callback_data: "menu:pagamentos" }]);
+  }
+  if (c === "AGENTE" || c === "ADMINISTRADOR") {
+    botoes.push([
+      { text: "💰 Minha Carteira", callback_data: "menu:carteira" }]);
   }
   botoes.push([
     { text: "🟢 Ligar Fábrica", callback_data: "menu:open" },
@@ -2506,6 +2755,12 @@ async function tratarCallback(cq, env) {
     else if (acao === "auditoria") {
       await comandoAuditoria(env, chat_id, sessao);
     }
+    else if (acao === "carteira") {
+      await comandoCarteira(env, chat_id, sessao);
+    }
+    else if (acao === "pagamentos") {
+      await comandoPagamentos(env, chat_id, sessao);
+    }
     return;
   }
   const mo = /^opc:(\d+):(\d+)$/.exec(data);
@@ -2521,10 +2776,12 @@ async function tratarCallback(cq, env) {
   }
   const mr = /^post_refazer:(curta|longa):(.+)$/.exec(data);
   if (mr) {
-    if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
-      await responder("🔒 Seu cargo não refaz posts.");
-      return;
-    }
+    // REFAZER POST (pedido do dono, 2026-12-11): aberto
+    // pra TODO mundo com a sessão ativa — escolhe CURTA
+    // ou LONGA e o post é refeito (texto + vídeo), com o
+    // texto focado no fato, sem propaganda nem chamada
+    // de engajamento, e o rótulo de origem separado.
+
     if (!env.GITHUB_TOKEN) {
       await responder("Bot sem acesso ao GitHub agora.");
       return;
@@ -2583,6 +2840,83 @@ async function tratarCallback(cq, env) {
       + "botões dela. A original fica como está.");
     return;
   }
+  if (data.startsWith("pag:")) {
+    if (!(await podeVerAuditoria(env, dadosAcesso, sessao))) {
+      await responder("🔒 Pagamentos: tela do CEO.");
+      return;
+    }
+    const sub = data.slice("pag:".length);
+    const carteiraPag = await lerCarteira(env);
+    const mont = montarPagamentos(carteiraPag,
+      dadosAcesso.identidades);
+    if (sub === "ver") {
+      await responder("");
+      await tg(env, "editMessageText",
+        { chat_id, message_id: msg.message_id,
+          text: mont.texto, reply_markup: mont.teclado });
+      return;
+    }
+    if (sub === "pagar") {
+      if (!mont.temPendente) {
+        await responder("Nada pendente pra pagar.");
+        return;
+      }
+      await responder("");
+      await tg(env, "editMessageText",
+        { chat_id, message_id: msg.message_id,
+          text: mont.texto
+            + "\n\n⚠️ Confirmando, os contadores da "
+            + "semana ZERAM pra todo mundo (o registro "
+            + "fica salvo no histórico de cada carteira "
+            + "e na auditoria). Pagou todo mundo?",
+          reply_markup: { inline_keyboard: [
+            [{ text: "✅ Paguei todo mundo — zerar a semana",
+               callback_data: "pag:confirmar" }],
+            [{ text: "↩️ Voltar",
+               callback_data: "pag:ver" }]] } });
+      return;
+    }
+    if (sub === "confirmar") {
+      const resumo = [];
+      let totPosts = 0, totValor = 0;
+      await atualizarCarteira(env, (dd) => {
+        for (const [tid, w] of Object.entries(dd)) {
+          const n = (w.posts || []).length;
+          if (!n) continue;
+          const v = valorCarteira(w);
+          if (!Array.isArray(w.pagamentos)) {
+            w.pagamentos = [];
+          }
+          w.pagamentos.push({ ts: agoraMaceioISO(),
+            posts: n, valor: v,
+            por: sessao.nome || "" });
+          resumo.push(`${w.nome || tid}: ${n} post(s), `
+            + fmtReais(v));
+          totPosts += n;
+          totValor = Math.round((totValor + v) * 100) / 100;
+          w.posts = [];
+        }
+      });
+      await registrarAuditoria(env, { tid: chat_id,
+        nome: sessao.nome || "", cargo: sessao.cargo,
+        acao: "pagamento_semana", qtd: totPosts,
+        resumo: `semana paga: ${fmtReais(totValor)} — `
+          + resumo.join("; ").slice(0, 120) });
+      await responder("💸 Semana fechada e paga!");
+      await tg(env, "editMessageText",
+        { chat_id, message_id: msg.message_id,
+          text: "💸 SEMANA PAGA E ZERADA\n\n"
+            + resumo.map((r) => "• " + r).join("\n")
+            + `\n\nTotal: ${totPosts} post(s) — `
+            + fmtReais(totValor)
+            + "\n\nO registro ficou salvo no histórico "
+            + "de cada carteira e na auditoria. A semana "
+            + "nova já começou do zero." });
+      return;
+    }
+    await responder("Não entendi esse botão.");
+    return;
+  }
   const ma = /^aud:(hoje|ontem|7d|30d|90d):([^:]+):(\d+)$/.exec(data);
   if (ma) {
     if (!(await podeVerAuditoria(env, dadosAcesso, sessao))) {
@@ -2600,10 +2934,9 @@ async function tratarCallback(cq, env) {
   }
   const m = /^post_status:(posted|discarded|undo):(.+)$/.exec(data);
   if (!m) { await responder("Não entendi esse botão."); return; }
-  if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
-    await responder("🔒 Seu cargo não usa os botões dos posts.");
-    return;
-  }
+  // Botões dos posts (2026-12-11): abertos pra todo
+  // mundo com a sessão ativa — é o clique no ✅ Postado
+  // que alimenta a CARTEIRA de AGENTE e ADMINISTRADOR.
   if (!env.GITHUB_TOKEN) {
     await responder("Bot sem acesso ao GitHub agora.");
     return;
@@ -2613,6 +2946,7 @@ async function tratarCallback(cq, env) {
   const idCurto = m[2];
   const nome = nomeQuemClicou(de);
   let gravou = false, achou = false, tituloPost = "";
+  let prevStatus = null, prevQuemId = null;
   for (let i = 0; i < 3 && !gravou; i++) {
     const { status, sha, texto } = await lerArquivoRepo(env, "posted.json");
     if (status !== 200 || !texto) break;
@@ -2624,6 +2958,10 @@ async function tratarCallback(cq, env) {
     if (!ev) break;
     achou = true;
     tituloPost = ev.titulo || "";
+    if (prevStatus === null) {
+      prevStatus = ev.pub_status || "pendente";
+      prevQuemId = ev.quem_id || null;
+    }
     ev.pub_status = novo;
     ev.quem_clicou = novo === "pendente" ? null : nome;
     ev.quem_id = novo === "pendente" ? null : (de.id || null);
@@ -2647,7 +2985,30 @@ async function tratarCallback(cq, env) {
     nome: sessao.nome || nome, cargo: sessao.cargo,
     acao: "post_status", qtd: 0,
     resumo: `${novo}: ${String(tituloPost).slice(0, 50)}` });
-  await responder(novo === "postado" ? "✅ Marcado como postado"
+  // CARTEIRA SEMANAL: postado credita R$ 0,50 pra quem
+  // clicou (AGENTE/ADMINISTRADOR, sem contar 2x o mesmo
+  // post); desfazer/descartar tira o crédito de quem
+  // tinha marcado. Best-effort: nunca trava o botão.
+  let notaCarteira = "";
+  try {
+    if (novo === "postado") {
+      const c = await creditarPostei(env, de.id || chat_id,
+        sessao.nome || nome, sessao.cargo, idCurto,
+        tituloPost);
+      if (c && !c.repetido) {
+        notaCarteira = `\n💰 +${fmtReais(VALOR_POR_POST)} `
+          + `na sua carteira — semana: ${c.n} post(s), `
+          + fmtReais(c.total);
+      } else if (c && c.repetido) {
+        notaCarteira = "\n💰 Esse post já tava contado "
+          + "na sua carteira.";
+      }
+    } else if (prevStatus === "postado" && prevQuemId) {
+      await debitarPostei(env, prevQuemId, idCurto);
+    }
+  } catch { /* a carteira nunca trava o botão */ }
+  await responder(novo === "postado"
+    ? "✅ Marcado como postado" + notaCarteira
     : novo === "descartado" ? "❌ Marcado como descartado"
     : "⏳ Marcação desfeita");
   // Edita a mensagem do post: a linha de status (sem
@@ -2982,6 +3343,8 @@ async function processar(update, env) {
     achadinho_sem_link: "ADMINISTRADOR",
     opcao_numero: "ADMINISTRADOR",
     auditoria: "CO-CEO", auditoria_busca: "CO-CEO",
+    pix: "AGENTE", pix_vazio: "AGENTE",
+    carteira: "AGENTE", pagamentos: "CO-CEO",
     acessos: "CEO", add_id: "CEO",
     add_id_invalido: "CEO", tirar_id: "CEO",
     tirar_id_invalido: "CEO",
@@ -3053,6 +3416,18 @@ async function processar(update, env) {
     case "auditoria":
       await comandoAuditoria(env, chat_id, sessao);
       break;
+    case "pix":
+      await comandoPix(env, chat_id, sessao, args[0]);
+      break;
+    case "pix_vazio":
+      await comandoPixVer(env, chat_id, sessao);
+      break;
+    case "carteira":
+      await comandoCarteira(env, chat_id, sessao);
+      break;
+    case "pagamentos":
+      await comandoPagamentos(env, chat_id, sessao);
+      break;
     case "auditoria_busca":
       await comandoAuditoria(env, chat_id, sessao, args[0]);
       break;
@@ -3092,7 +3467,8 @@ async function processar(update, env) {
   // DEFINIR SENHA some do chat: ela carrega a senha nova.
   await auditarAcao(env, chat_id, sessao, acao, args);
   if (acao === "definir_senha" ||
-      acao === "definir_senha_invalido") {
+      acao === "definir_senha_invalido" ||
+      acao === "pix") {
     await apagarMensagem(env, chat_id, mensagem.message_id);
   }
 }
