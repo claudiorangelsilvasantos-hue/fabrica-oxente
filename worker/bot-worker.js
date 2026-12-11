@@ -11,6 +11,19 @@
 //   bot_estado.json  — ZERAR pendente + fotos guardadas (10 min)
 
 const DONO_FIXO = 5020739718;
+
+// ACHADINHO LIGADO/DESLIGADO (pedido dele, 2026-12-11):
+// DESLIGADO por padrão por enquanto — o comando, a
+// detecção automática (link/código da Shopee) e
+// qualquer disparo ficam barrados na porta, com
+// aviso pra ele, e TODO o código do fluxo segue
+// intacto. Pra religar: trocar pra true e republicar
+// o Worker (o deploy é automático no push).
+const ACHADINHO_ATIVO = false;
+const MSG_ACHADINHO_OFF = "🛍️ O ACHADINHO tá "
+  + "desligado por enquanto, amor — quando você "
+  + "quiser usar de novo, me fala que eu ligo "
+  + "na hora.";
 const REPO = "claudiorangelsilvasantos-hue/fabrica-oxente";
 const WF_FABRICA = "fabrica.yml";
 const WF_VIGIA = "vigia.yml";
@@ -30,7 +43,7 @@ const NOMES_BBB24H = {
 };
 
 const AJUDA = (
-  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• GERAR <n> POSTS — um lote de N posts do ciclo normal na hora (1 a 10), mesmo com a fábrica OFF; roda avulso e NÃO liga a fábrica\n• ACHADINHO <link da Shopee> — vídeo do produto com o seu link, no padrão da casa, entregue aqui com os botões (NÃO posto no Instagram)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB e A Fazenda mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] — libera uma pessoa na hora\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (só o dono)\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
+  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• GERAR <n> POSTS — um lote de N posts do ciclo normal na hora (1 a 10), mesmo com a fábrica OFF; roda avulso e NÃO liga a fábrica\n• ACHADINHO — desligado por enquanto (me fala que eu ligo de novo)\n• VITRINE DE PAUTAS — quando tem novidade (da fábrica ou das páginas vigiadas), eu mando a lista com botões: você toca no número (ou manda o número) e eu produzo SÓ aquela\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB e A Fazenda mais recentes das páginas vigiadas que ainda não saíram. A vigia também avisa sozinha quando sai post novo: manda a vitrine de pautas pra você escolher, e o que você escolher sai no formato POST NOW\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] — libera uma pessoa na hora\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (só o dono)\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
 );
 
 const MSG_SEM_TOKEN_NUVEM = (
@@ -892,6 +905,10 @@ async function disparoAchadinhoVerificado(env, inputs) {
 
 async function comandoAchadinho(env, chatId, link,
     fotoFileId, videoFileId) {
+  if (!ACHADINHO_ATIVO) {
+    await enviar(env, chatId, MSG_ACHADINHO_OFF);
+    return;
+  }
   // Confirmação IMEDIATA no chat (correção
   // 2026-12-11): ele sabe na hora que o comando
   // chegou, antes de qualquer disparo.
@@ -1010,6 +1027,81 @@ async function comandoFonte(env, chat_id, url, modoLegenda) {
     "Quando ficar pronto, o vídeo e a legenda chegam aqui, " +
     "separados como sempre. Se o post não puder ser lido ou não " +
     "render um post válido, a fábrica avisa aqui também." + detalhe);
+}
+
+async function escolherOpcao(env, chat_id, batch, n) {
+  // A ESCOLHA DA VITRINE (2026-12-11): ele tocou no
+  // botão (ou mandou o número) — lê o opcoes.json do
+  // repo, confere o batch (botão de vitrine velha não
+  // vale), marca a opção como escolhida e dispara a
+  // produção SÓ dela: pauta da fábrica vai pelo
+  // sob-demanda (modo opcao, com o JSON dela); pauta
+  // da vigia vai pelo disparo da vigia com a URL do
+  // post (o caminho manual de sempre).
+  if (!env.GITHUB_TOKEN) {
+    await enviar(env, chat_id,
+      "⚠️ Sem acesso ao GitHub agora — não consegui "
+      + "ler a vitrine.");
+    return;
+  }
+  const { status, texto, sha } = await lerArquivoRepo(
+    env, "opcoes.json");
+  if (status !== 200 || !texto) {
+    await enviar(env, chat_id,
+      "⚠️ Não achei a vitrine atual no repositório.");
+    return;
+  }
+  let dados = null;
+  try { dados = JSON.parse(texto); } catch { dados = null; }
+  if (!dados || !Array.isArray(dados.opcoes)) {
+    await enviar(env, chat_id,
+      "⚠️ A vitrine atual tá ilegível — espera a "
+      + "próxima que eu te mando.");
+    return;
+  }
+  if (batch && String(dados.batch) !== String(batch)) {
+    await enviar(env, chat_id,
+      "⌛ Essa vitrine já foi substituída por uma "
+      + "mais nova, amor — escolhe na lista atual.");
+    return;
+  }
+  const op = dados.opcoes.find(
+    (o) => Number(o.n) === Number(n));
+  if (!op) {
+    await enviar(env, chat_id,
+      "Não achei esse número na vitrine atual.");
+    return;
+  }
+  if (op.escolhida) {
+    await enviar(env, chat_id,
+      "Essa pauta já foi escolhida — já mandei "
+      + "produzir ela. 💛");
+    return;
+  }
+  op.escolhida = true;
+  await gravarArquivoRepo(env, "opcoes.json",
+    JSON.stringify(dados, null, 2), sha,
+    "vitrine: opção " + n + " escolhida pelo dono");
+  let st;
+  if (dados.origem === "vigia") {
+    st = await dispararBbb24h(env, { url: op.link });
+  } else {
+    st = await dispararSobDemanda(env, {
+      modo: "opcao",
+      opcao: JSON.stringify({
+        titulo: op.titulo, resumo: op.resumo || "",
+        fonte: op.fonte, link: op.link || "" }) });
+  }
+  if (st !== 204) {
+    await enviar(env, chat_id,
+      "⚠️ Não consegui disparar a produção dessa "
+      + "pauta: " + erroGithub(st));
+    return;
+  }
+  await enviar(env, chat_id,
+    "✅ Produzindo a pauta que você escolheu:\n\n"
+    + (op.titulo || "") + "\n\n"
+    + "Ela chega aqui daqui a pouco, com os botões.");
 }
 
 async function comandoGerarLote(env, chat_id, qtd) {
@@ -1674,6 +1766,11 @@ function interpretar(texto) {
   if (["gera aí", "gera ai", "gera", "gerar", "gera um", "gera um aí", "gera um ai"].includes(min)) {
     return ["gera", []];
   }
+  // Número solto = a escolha da VITRINE pelo número
+  // (2026-12-11): vale pra vitrine vigente. Vem ANTES
+  // do fallback do tema: número sozinho não é tema.
+  const mnum = /^(\d{1,2})$/.exec(min);
+  if (mnum) return ["opcao_numero", [parseInt(mnum[1], 10)]];
   if (limpo) return ["gera", ["--tema", limpo]];
   return ["ignorar", []];
 }
@@ -1766,6 +1863,13 @@ async function tratarCallback(cq, env) {
     else if (acao === "fontes") await comandoFontes(env, chat_id);
     else if (acao === "open") await comandoOpen(env, chat_id);
     else if (acao === "off") await comandoOff(env, chat_id);
+    return;
+  }
+  const mo = /^opc:(\d+):(\d+)$/.exec(data);
+  if (mo) {
+    await responder("Boa escolha! 💛");
+    await escolherOpcao(env, chat_id, mo[1],
+      parseInt(mo[2], 10));
     return;
   }
   const mr = /^post_refazer:(curta|longa):(.+)$/.exec(data);
@@ -2052,9 +2156,12 @@ async function processar(update, env) {
     case "zerar_sim": await comandoZerarConfirmar(env, chat_id); break;
     case "bbb24h": await comandoBbb24h(env, chat_id); break;
     case "lote": await comandoGerarLote(env, chat_id, args[0]); break;
+    case "opcao_numero": await escolherOpcao(env, chat_id, null, args[0]); break;
     case "achadinho": await comandoAchadinho(env, chat_id, args[0]); break;
     case "achadinho_sem_link":
-      await enviar(env, chat_id, "🛍️ Manda junto o link do produto (completo ou encurtado shope.ee), ou o código: ACHADINHO <loja>.<produto> ou ACHADINHO <código do produto>");
+      await enviar(env, chat_id, ACHADINHO_ATIVO
+        ? "🛍️ Manda junto o link do produto (completo ou encurtado shope.ee), ou o código: ACHADINHO <loja>.<produto> ou ACHADINHO <código do produto>"
+        : MSG_ACHADINHO_OFF);
       break;
     case "juntar": await comandoJuntar(env, chat_id); break;
     case "status_remoto": await comandoStatusRemoto(env, chat_id); break;

@@ -62,6 +62,11 @@ on:
         required: false
         default: ''
         type: string
+      opcao:
+        description: 'Só no modo=opcao (vitrine): o JSON da pauta escolhida pelo dono (titulo/resumo/fonte/link) — o produzir.py produz só ela.'
+        required: false
+        default: ''
+        type: string
 
 # Fila própria, separada da fábrica: um disparo sob demanda
 # nunca espera o loop do piloto automático nem é cancelado
@@ -219,6 +224,58 @@ jobs:
             RESUMO="${RESUMO} O restante foi pulado porque ${MOTIVO}."
           fi
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text=${RESUMO}" > /dev/null || true
+
+      # OPÇÃO DA VITRINE (2026-12-11): o dono escolheu
+      # uma pauta da vitrine da fábrica — o bot despacha
+      # com o OPCAO_JSON dela e o produzir.py produz SÓ
+      # aquela, pelo funil normal. Código 3 aqui é saída
+      # macia (a pauta já tinha sido produzida por outro
+      # caminho ou não rendeu — o produzir.py já avisou
+      # no Telegram, nunca é silêncio).
+      - name: Produzir a pauta escolhida na vitrine (OPCAO)
+        if: ${{ github.event.inputs.modo == 'opcao' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          OPCAO_JSON: ${{ github.event.inputs.opcao }}
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          set +e
+          python3 produzir.py
+          CODIGO=$?
+          set -e
+          if [ $CODIGO -eq 6 ] || [ $CODIGO -eq 3 ]; then
+            echo "OPCAO: a pauta nao rendeu post novo agora (codigo $CODIGO) - o aviso foi pro Telegram"
+            exit 0
+          fi
+          if [ $CODIGO -ne 0 ]; then
+            echo "OPCAO: a producao falhou com o codigo $CODIGO"
+            exit $CODIGO
+          fi
+          MSG="Opção da vitrine entregue"
+          git add posted.json
+          git diff --cached --quiet || git commit -m "$MSG"
+          NET_OK=0
+          for i in 1 2 3 4 5 6 7 8; do
+            git rebase --abort 2>/dev/null || true
+            git fetch origin main
+            python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
+            git reset --soft origin/main
+            git reset -q  # esvazia o índice: o commit leva SÓ o posted.json, sem reverter código publicado enquanto a execução rodava
+            git add posted.json
+            git diff --cached --quiet || git commit -m "$MSG"
+            if git push origin main; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/8) - repetindo"
+            sleep $((i * 5))
+          done
+          if [ $NET_OK -ne 1 ]; then
+            echo "::error::PUSH do posted.json FALHOU nas 8 tentativas (OPCAO)"
+            exit 1
+          fi
 
       # CRIAR POST / CRIAR CARROSSEL: produz UM post do assunto
       # e termina. (Cópia do passo de mesmo nome no fabrica.yml.)

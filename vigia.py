@@ -130,6 +130,16 @@ somaria fila e risco de execução fantasma no GitHub,
 sem ganhar velocidade. O cron de 5 min segue como a
 checagem contínua de fundo, e o backoff em escada da
 cegueira segue valendo quando nada responde.
+
+VITRINE (pedido dele, 2026-12-11, o ajuste seguinte):
+a checagem automática NÃO produz mais sozinha — as
+novidades aprovadas viram a VITRINE no Telegram
+(lista numerada com botões, registrada no
+opcoes.json) e o dono escolhe o que vira vídeo; a
+escolha dele volta pelo caminho manual que já
+existe (o bot despacha esta vigia com a URL do
+post). Os modos manuais (link direto e ÚLTIMOS 5)
+seguem produzindo na hora, como sempre.
 """
 
 import json
@@ -148,6 +158,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 VISTOS_PATH = RAIZ / "central_vistos.json"
 FILA_PATH = RAIZ / "fila_central.json"
+OPCOES_PATH = RAIZ / "opcoes.json"
 POSTED_PATH = RAIZ / "posted.json"
 
 # As páginas vigiadas, NA ORDEM DE PRIORIDADE (é ela que
@@ -580,13 +591,15 @@ def espera_ate_proxima(estado):
             + random.randint(0, 60))
 
 
-def avisar_telegram(texto):
+def avisar_telegram(texto, botoes=None):
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     chat = os.environ.get("TELEGRAM_CHAT_ID", "")
     if not token or not chat:
         return False
-    corpo = json.dumps({"chat_id": chat,
-                        "text": texto}).encode("utf-8")
+    payload = {"chat_id": chat, "text": texto}
+    if botoes:
+        payload["reply_markup"] = {"inline_keyboard": botoes}
+    corpo = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"https://api.telegram.org/bot{token}/sendMessage",
         data=corpo, method="POST",
@@ -597,6 +610,68 @@ def avisar_telegram(texto):
     except Exception as e:
         log(f"aviso no Telegram falhou: {e}")
         return False
+
+
+def _publicar_opcoes():
+    """Publica o opcoes.json (a vitrine vigente) no
+    repo: commit SÓ dele, com pull --rebase antes de
+    cada tentativa — é esse arquivo que o bot lê pela
+    API quando um botão da vitrine é tocado."""
+    _git("add", OPCOES_PATH.name)
+    if _git("diff", "--cached", "--quiet").returncode == 0:
+        return
+    _git("commit", "-q", "-m", "vitrine: opções atualizadas")
+    for _ in range(3):
+        _git("pull", "--rebase")
+        if _git("push").returncode == 0:
+            return
+        time.sleep(3)
+
+
+def oferecer_vitrine(fila):
+    """A VITRINE DA VIGIA (pedido dele, 2026-12-11):
+    as novidades da fila viram uma lista numerada no
+    Telegram, com um botão por pauta — o dono toca no
+    número e SÓ aquele post é produzido (a escolha
+    volta pelo bot, que despacha esta vigia com a URL
+    do post, no caminho manual de sempre). Antes de
+    mandar, grava e publica o opcoes.json (batch +
+    opções). Devolve quantos itens foram oferecidos;
+    0 = a vitrine não saiu e a fila fica intacta pra
+    próxima checagem."""
+    itens = list(fila[:8])
+    if not itens:
+        return 0
+    batch = str(int(time.time()))
+    opcoes = []
+    linhas = ["🗞️ VITRINE DE PAUTAS — novidades das "
+              "páginas vigiadas 👇",
+              "Toca no número que eu produzo SÓ aquela, "
+              "na hora, no formato POST NOW:\n"]
+    botoes = []
+    for i, e in enumerate(itens, 1):
+        titulo = " ".join((e.get("texto") or "").split())
+        fonte = NOMES.get(e["conta"], e["conta"])
+        opcoes.append({"n": i, "titulo": titulo[:200],
+                       "fonte": fonte, "link": e["url"],
+                       "resumo": titulo[:200],
+                       "escolhida": False})
+        linhas.append(f"{i}. {titulo[:90]} ({fonte})")
+        botoes.append([{"text": f"{i} • {titulo[:38]}",
+                        "callback_data": f"opc:{batch}:{i}"}])
+    dados = {"batch": batch, "origem": "vigia",
+             "gerado_em":
+                 datetime.now(timezone.utc).isoformat(),
+             "opcoes": opcoes}
+    salvar_json(OPCOES_PATH, dados)
+    _publicar_opcoes()
+    if not avisar_telegram("\n".join(linhas), botoes=botoes):
+        log("vitrine da vigia: a mensagem não saiu — a "
+            "fila fica pra próxima checagem")
+        return 0
+    log(f"vitrine da vigia: {len(itens)} pauta(s) "
+        "oferecida(s) pro dono escolher")
+    return len(itens)
 
 
 # ---------------------------------------------------------------- a fila
@@ -1146,17 +1221,19 @@ def main():
                                    or 0) + 1
         stats = {"tentados": 0, "entregues": 0, "descartados": 0}
         if fila:
-            def _publicar_agora():
-                # A memória de CADA item que sai da fila é
-                # salva e publicada NA HORA (ver o gancho
-                # apos_entrega do processar_fila): perder o
-                # job no timeout não perde mais o registro.
-                salvar_json(VISTOS_PATH, estado)
-                salvar_json(FILA_PATH, {"fila": fila})
-                git_publicar("vigia: item da fila entregue")
-            stats = processar_fila(fila, produzir_item,
-                                   apos_entrega=_publicar_agora)
-            if stats["tentados"]:
+            # VITRINE (pedido dele, 2026-12-11): na
+            # checagem automática a vigia não produz
+            # mais sozinha — oferece as novidades na
+            # vitrine do Telegram e o dono escolhe o
+            # que vira vídeo. O que foi oferecido sai
+            # da fila (já está marcado como visto: não
+            # volta a ser coletado); se a vitrine não
+            # sair, a fila fica pra próxima checagem,
+            # sem perder nada. (processar_fila segue
+            # vivo pros modos manuais: ÚLTIMOS 5.)
+            oferecidos = oferecer_vitrine(fila)
+            if oferecidos:
+                del fila[:oferecidos]
                 mudou = True
         if mudou:
             salvar_json(VISTOS_PATH, estado)

@@ -97,6 +97,7 @@ jobs:
       - name: Produzir post atrás de post e entregar no Telegram
         if: ${{ github.event.inputs.modo != 'buscar' && github.event.inputs.modo != 'fonte' && github.event.inputs.modo != 'criar_post' && github.event.inputs.modo != 'criar_carrossel' }}
         env:
+          CICLO_FABRICA: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

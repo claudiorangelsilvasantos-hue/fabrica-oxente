@@ -3854,7 +3854,7 @@ def _teclado_post(id_curto):
 
 
 def enviar_telegram(video, legenda, capa=None, titulo=None,
-                    origem=None, id_curto=None):
+                    origem=None, id_curto=None, rotulo=None):
     """Ordem da entrega, cada um na sua mensagem: 1º a CAPA (se
     houver), 2º o vídeo SOZINHO, 3º a legenda SOZINHA. Se a capa
     falhar no envio, vídeo e legenda seguem normalmente.
@@ -3891,7 +3891,7 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
         log("Telegram recusou o vídeo")
         return False
     log("vídeo entregue no Telegram")
-    payload_leg = {"chat_id": chat, "text": legenda}
+    payload_leg = {"chat_id": chat, "text": _com_rotulo(rotulo, legenda)}
     teclado = _teclado_post(id_curto)
     if teclado:
         payload_leg["reply_markup"] = teclado
@@ -3902,10 +3902,36 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
     return False
 
 
+_TERMOS_REALITY = (
+    "bbb", "big brother", "paredao", "a fazenda", "afazenda",
+    "fazendeiro", "peoa", "na roca", "da roca", "lampiao",
+    "prova do lider", "prova do anjo", "formacao de paredao",
+    "central reality")
+
+
+def _eh_reality(texto):
+    """O post é de reality (BBB ou A Fazenda)? É o que
+    decide o RÓTULO da entrega no Telegram (pedido dele,
+    2026-12-11): 📺 POST BBB pros realities, 🌐 POST
+    OPEN pro resto. Normaliza sem acento e procura os
+    termos — a lista espelha a da vigia, só pro rótulo."""
+    s = unicodedata.normalize("NFKD", texto or "")
+    s = s.encode("ascii", "ignore").decode().lower()
+    return any(t in s for t in _TERMOS_REALITY)
+
+
+def _com_rotulo(rotulo, texto):
+    """O rótulo de origem vai SÓ na mensagem do Telegram
+    (no topo da legenda entregue) — nunca no vídeo e
+    nunca na legenda que ele copia pro Instagram."""
+    return (rotulo + "\n\n" + texto) if rotulo else texto
+
+
 ALERTA_BBB24H = "🚨🚨🚨🚨POST NOW🚨🚨🚨🚨🚨"
 
 
-def enviar_bbb24h(midia, legenda, formato, id_curto=None):
+def enviar_bbb24h(midia, legenda, formato, id_curto=None,
+                  rotulo=None):
     """A ENTREGA da BBB24H (Rangel, 2026-12-10 17:51), TUDO em
     mensagens separadas, nesta ordem exata:
       1. o alerta, com o texto EXATO de ALERTA_BBB24H;
@@ -3943,7 +3969,7 @@ def enviar_bbb24h(midia, legenda, formato, id_curto=None):
             log("BBB24H: o vídeo falhou no envio")
             return False
         log("BBB24H: vídeo entregue no Telegram")
-    payload_leg = {"chat_id": chat, "text": legenda}
+    payload_leg = {"chat_id": chat, "text": _com_rotulo(rotulo, legenda)}
     teclado = _teclado_post(id_curto)
     if teclado:
         payload_leg["reply_markup"] = teclado
@@ -4676,9 +4702,11 @@ def produzir_bbb24h(post, item, fotos_do_candidato):
             (WORK / "legenda.txt").write_text(
                 legenda, encoding="utf-8")
             log("legenda pronta:\n" + legenda)
-            if not enviar_bbb24h(saida, legenda,
-                                 "video-intacto",
-                                 id_curto=_id_curto(item["chave"])):
+            if not enviar_bbb24h(
+                    saida, legenda, "video-intacto",
+                    id_curto=_id_curto(item["chave"]),
+                    rotulo=("📺 POST BBB" if _eh_reality(
+                        item["titulo"]) else "🌐 POST OPEN")):
                 return 5, None
             return 0, {
                 "chave": item["chave"], "titulo": titulo,
@@ -4721,8 +4749,11 @@ def produzir_bbb24h(post, item, fotos_do_candidato):
         return 6, None
     (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
     log("legenda pronta:\n" + legenda)
-    if not enviar_bbb24h(list(itens), legenda, "carrossel",
-                         id_curto=_id_curto(item["chave"])):
+    if not enviar_bbb24h(
+            list(itens), legenda, "carrossel",
+            id_curto=_id_curto(item["chave"]),
+            rotulo=("📺 POST BBB" if _eh_reality(
+                item["titulo"]) else "🌐 POST OPEN")):
         return 5, None
     return 0, {
         "chave": item["chave"], "titulo": titulo,
@@ -6253,6 +6284,105 @@ def _resgatar_resumo(cand):
     return True
 
 
+OPCOES_PATH = RAIZ / "opcoes.json"
+
+
+def _publicar_opcoes():
+    """Publica o opcoes.json (a vitrine vigente) no repo:
+    commit SÓ dele, com pull --rebase antes de cada
+    tentativa — é esse arquivo que o bot lê pela API
+    quando um botão da vitrine é tocado."""
+    _git("add", OPCOES_PATH.name)
+    if _git("diff", "--cached", "--quiet").returncode == 0:
+        return
+    _git("commit", "-q", "-m", "vitrine: opções atualizadas")
+    for _ in range(3):
+        _git("pull", "--rebase")
+        if _git("push").returncode == 0:
+            return
+        time.sleep(3)
+
+
+def _enviar_vitrine(opcoes, origem):
+    """A MENSAGEM DA VITRINE (pedido dele, 2026-12-11):
+    a lista curta das pautas novas aprovadas na dedup,
+    com um botão por pauta — o dono toca no número e
+    SÓ aquela pauta é produzida. Antes de mandar,
+    grava e publica o opcoes.json (batch + opções): é
+    ele que dá sentido aos botões quando são tocados.
+    Devolve True se a mensagem saiu."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+    chat = os.environ.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat:
+        log("vitrine: sem Telegram configurado — nada enviado")
+        return False
+    batch = str(int(time.time()))
+    linhas = ["🗞️ VITRINE DE PAUTAS — novidades pra você "
+              "escolher 👇",
+              "Toca no número que eu produzo SÓ aquela, "
+              "na hora:\n"]
+    botoes = []
+    for o in opcoes:
+        titulo = " ".join((o["titulo"] or "").split())
+        linhas.append(f"{o['n']}. {titulo[:90]} "
+                      f"({o['fonte']})")
+        botoes.append([{"text": f"{o['n']} • {titulo[:38]}",
+                        "callback_data":
+                            f"opc:{batch}:{o['n']}"}])
+    dados = {"batch": batch, "origem": origem,
+             "gerado_em":
+                 datetime.now(timezone.utc).isoformat(),
+             "opcoes": opcoes}
+    OPCOES_PATH.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    _publicar_opcoes()
+    ok = _telegram_json("sendMessage", {
+        "chat_id": chat, "text": "\n".join(linhas),
+        "reply_markup": {"inline_keyboard": botoes}})
+    if not ok:
+        log("vitrine: a mensagem não saiu no Telegram")
+    return bool(ok)
+
+
+def _rodar_vitrine(frescos, eventos):
+    """A VITRINE DA FÁBRICA (pedido dele, 2026-12-11):
+    no ciclo automático (env CICLO_FABRICA), a fábrica
+    NÃO produz sozinha — registra as melhores pautas
+    frescas como 'oferecido' (pra nunca oferecer a
+    mesma duas vezes), publica a vitrine e sai. A
+    pauta que ele escolher volta pelo modo opcao do
+    sob-demanda e é produzida na hora, sozinha."""
+    ja = {e.get("chave") for e in eventos}
+    novos = [c for c in frescos
+             if c["chave"] not in ja][:5]
+    if not novos:
+        log("vitrine: nenhuma pauta nova pra oferecer "
+            "agora")
+        return 0
+    agora = datetime.now(timezone.utc).isoformat()
+    opcoes = []
+    for i, c in enumerate(novos, 1):
+        opcoes.append({"n": i, "titulo": c["titulo"],
+                       "fonte": c["fonte"],
+                       "link": c.get("link", ""),
+                       "resumo": c.get("resumo", ""),
+                       "escolhida": False})
+        eventos.append({"chave": c["chave"],
+                        "titulo": c["titulo"],
+                        "fonte": c["fonte"],
+                        "link": c.get("link", ""),
+                        "data": agora,
+                        "status": "oferecido"})
+    _gravar_posted(eventos)
+    git_publicar("fabrica: vitrine oferecida ("
+                 + str(len(opcoes)) + " pautas)")
+    if _enviar_vitrine(opcoes, "fabrica"):
+        log(f"vitrine: {len(opcoes)} pauta(s) "
+            "oferecida(s) pro dono escolher")
+    return 0
+
+
 def main():
     if "--pausa-ritmo" in sys.argv:
         # O loop do fabrica.yml pergunta a pausa do ritmo da
@@ -6668,10 +6798,12 @@ def main():
         (WORK / "legenda.txt").write_text(pronto_f["legenda"],
                                           encoding="utf-8")
         log("legenda pronta:\n" + pronto_f["legenda"])
-        if not enviar_telegram(pronto_f["video"],
-                               pronto_f["legenda"],
-                               capa=pronto_f["capa"],
-                               id_curto=_id_curto(pronto_f["chave"])):
+        if not enviar_telegram(
+                pronto_f["video"], pronto_f["legenda"],
+                capa=pronto_f["capa"],
+                id_curto=_id_curto(pronto_f["chave"]),
+                rotulo=("📺 POST BBB" if _eh_reality(
+                    item["titulo"]) else "🌐 POST OPEN")):
             log("Telegram falhou — vídeo e legenda estão no "
                 "artefato da execução")
             return 5
@@ -6739,14 +6871,39 @@ def main():
                 "o vídeo do dono vai intacto no template, "
                 "com o áudio dele, sem narração")
 
+    # OPÇÃO DA VITRINE (2026-12-11): o dono escolheu uma
+    # pauta na vitrine do Telegram — o bot despacha o
+    # sob-demanda com o OPCAO_JSON dela e ESTE candidato,
+    # sozinho, é produzido (o mesmo funil de sempre:
+    # dedup, reserva, fotos, IA/local, trava final). A
+    # reserva reassume o registro 'oferecido' da vitrine.
+    eh_opcao = False
+    cand_opcao = None
+    _opcao_bruta = os.environ.get("OPCAO_JSON", "").strip()
+    if _opcao_bruta:
+        try:
+            _op = json.loads(_opcao_bruta)
+            cand_opcao = {"titulo": _op["titulo"],
+                          "resumo": _op.get("resumo", ""),
+                          "fonte": _op["fonte"],
+                          "link": _op.get("link", "")}
+            eh_opcao = True
+            log("OPÇÃO DA VITRINE: produzindo a pauta "
+                "escolhida pelo dono: "
+                + cand_opcao["titulo"][:60])
+        except Exception as e:
+            log(f"OPCAO_JSON inválido: {e}")
+            return 6
+
     tema = os.environ.get("TEMA", "").strip()
     # A fila da BBB24H NÃO é mais consumida aqui: desde a
     # arquitetura final (2026-12-10 18:46), a própria vigia
     # produz a fila dela chamando este produtor com a env
     # BBB24H_URL (ver o dispatch acima) — a fábrica cuida só
     # dos feeds, do BUSCAR e do FONTE.
-    candidatos = [c for c in coletar_candidatos()
-                  if not eh_propaganda(c)]
+    candidatos = ([cand_opcao] if eh_opcao else
+                  [c for c in coletar_candidatos()
+                   if not eh_propaganda(c)])
     log(f"{len(candidatos)} candidatos após o filtro de publi")
     # Portão de marca, sinal (2): URL de imagem repetida em
     # matérias diferentes do lote = placeholder do portal.
@@ -6801,11 +6958,18 @@ def main():
                     "tudo já foi postado — nada novo pra produzir")
                 _avisar_buscar(tema)
                 return 6
+        elif eh_opcao:
+            _avisar_fonte(
+                "", "⚠️ A pauta da vitrine que você "
+                "escolheu já foi produzida por outro "
+                "caminho — não produzi de novo pra não "
+                "repetir o post.")
+            return 3
         else:
             log("nenhum assunto fresco e novo — nada pra produzir agora")
             return 3
     log(f"{len(frescos)} assuntos novos")
-    if not tema:
+    if not tema and not eh_opcao:
         # ESTRATÉGIA DA FÁBRICA (só no modo normal): triagem
         # barata + teto de notícia dura + a ORDEM das
         # tentativas passa a ser a da nota viral. Se a
@@ -6816,6 +6980,13 @@ def main():
             log("estratégia: nenhum candidato passou (triagem/"
                 "teto) — nada pra produzir agora")
             return 3
+
+    if not tema and not eh_opcao \
+            and os.environ.get("CICLO_FABRICA"):
+        # VITRINE (pedido dele, 2026-12-11): no ciclo da
+        # fábrica, em vez de produzir tudo sozinha, ela
+        # oferece as pautas na vitrine e o dono escolhe.
+        return _rodar_vitrine(frescos, eventos)
 
     # Ordem das tentativas: primeiro a escolha da IA (se ela
     # respondeu); depois TODOS os candidatos pelo caminho local/
@@ -6892,6 +7063,13 @@ def main():
                         "produzido")
                     _avisar_buscar(tema)
                 return 6
+        if eh_opcao:
+            _avisar_fonte(
+                "", "⚠️ A pauta da vitrine que você "
+                "escolheu não rendeu post válido agora "
+                "(foto real ou texto completo faltando). "
+                "Escolhe outra da vitrine ou manda um "
+                "BUSCAR do tema.")
         if falha_render["sim"]:
             log("ERRO: render falhou — execução parada")
             return 4
@@ -6908,7 +7086,8 @@ def main():
     log("legenda pronta:\n" + legenda)
 
     if not enviar_telegram(video, legenda, capa=capa,
-                           id_curto=_id_curto(chave)):
+                           id_curto=_id_curto(chave),
+                           rotulo="🌐 POST OPEN"):
         log("Telegram falhou — vídeo e legenda estão no artefato da execução")
         if chave_reservada == chave:
             # Falha de ENTREGA (exit 5): a reserva sai — o
