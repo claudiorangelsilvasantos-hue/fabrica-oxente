@@ -806,12 +806,18 @@
     },
     {
       "chave": "tvpop:atriz-globo-sofre-perda-repentina-memoria-durante-treino-revela-diagnostico-raro",
-      "titulo": "Ex-atriz da Globo sofre perda repentina de memória durante treino e revela diagnóstico raro",
+      "titulo": "EX-ATRIZ DA GLOBO SOFRE PERDA REPENTINA DE MEMÓRIA DURANTE TREINO E REVELA DIAGNÓSTICO RARO",
       "fonte": "TVPop",
       "link": "https://www.tvpop.com.br/408507/ex-atriz-da-globo-sofre-perda-repentina-de-memoria-durante-treino-e-revela-diagnostico-raro/",
-      "data": "2026-12-11T12:41:22.809375+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T12:41:22.809375+00:00"
+      "data": "2026-12-11T12:41:51.445458+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 3.0,
+      "entregue_em": "2026-12-11T09:41:51.453057-03:00",
+      "tipo": "automatico",
+      "id_curto": "58000788fd",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
