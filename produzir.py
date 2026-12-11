@@ -864,11 +864,15 @@ def _carimbar_entrega(evento, tipo):
     STATUS no Telegram. Registros antigos não têm os campos
     novos: o STATUS conta eles no total geral e usa o campo
     'data' como reserva pras janelas de dias."""
-    evento["entregue_em"] = datetime.now(
-        timezone.utc).isoformat()
+    evento["entregue_em"] = _agora_maceio_iso()
     evento["tipo"] = tipo
     if not evento.get("fonte"):
         evento["fonte"] = "Oxente Visse"
+    # Publicação (botões ✅/❌ do Telegram): nasce pendente,
+    # sem ninguém — o clique no botão é que preenche.
+    evento["id_curto"] = _id_curto(evento.get("chave", ""))
+    evento["pub_status"] = "pendente"
+    evento["quem_clicou"] = None
     return evento
 
 
@@ -3179,8 +3183,43 @@ def _enviar_video(video):
         return False
 
 
+def _agora_maceio_iso():
+    """Data/hora ISO no fuso America/Maceio (o fuso do dono)
+    — é o carimbo que o STATUS e os botões de publicação
+    usam. Sem tzdata no ambiente, cai pra UTC."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/Maceio")).isoformat()
+    except Exception:
+        return datetime.now(timezone.utc).isoformat()
+
+
+def _id_curto(chave):
+    """O id curto do post pros botões de publicação do
+    Telegram (o callback_data tem limite de 64 bytes): 10
+    caracteres do hash da chave do evento — único por post,
+    estável, e é por ele que o Worker acha o registro no
+    posted.json quando alguém clica."""
+    return hashlib.md5(
+        str(chave).encode("utf-8")).hexdigest()[:10]
+
+
+def _teclado_post(id_curto):
+    """Os botões ✅ Postado / ❌ Descartado da mensagem final
+    do post. O clique volta pro Worker (callback_query), que
+    grava o status e quem clicou no posted.json."""
+    if not id_curto:
+        return None
+    return {"inline_keyboard": [[
+        {"text": "✅ Postado",
+         "callback_data": f"post_status:posted:{id_curto}"},
+        {"text": "❌ Descartado",
+         "callback_data": f"post_status:discarded:{id_curto}"},
+    ]]}
+
+
 def enviar_telegram(video, legenda, capa=None, titulo=None,
-                    origem=None):
+                    origem=None, id_curto=None):
     """Ordem da entrega, cada um na sua mensagem: 1º a CAPA (se
     houver), 2º o vídeo SOZINHO, 3º a legenda SOZINHA. Se a capa
     falhar no envio, vídeo e legenda seguem normalmente.
@@ -3217,7 +3256,11 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
         log("Telegram recusou o vídeo")
         return False
     log("vídeo entregue no Telegram")
-    if _telegram_json("sendMessage", {"chat_id": chat, "text": legenda}):
+    payload_leg = {"chat_id": chat, "text": legenda}
+    teclado = _teclado_post(id_curto)
+    if teclado:
+        payload_leg["reply_markup"] = teclado
+    if _telegram_json("sendMessage", payload_leg):
         log("legenda entregue no Telegram")
         return True
     log("vídeo foi, mas a legenda falhou — reenvie a legenda do artefato")
@@ -3227,7 +3270,7 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
 ALERTA_BBB24H = "🚨🚨🚨🚨POST NOW🚨🚨🚨🚨🚨"
 
 
-def enviar_bbb24h(midia, legenda, formato):
+def enviar_bbb24h(midia, legenda, formato, id_curto=None):
     """A ENTREGA da BBB24H (Rangel, 2026-12-10 17:51), TUDO em
     mensagens separadas, nesta ordem exata:
       1. o alerta, com o texto EXATO de ALERTA_BBB24H;
@@ -3265,8 +3308,11 @@ def enviar_bbb24h(midia, legenda, formato):
             log("BBB24H: o vídeo falhou no envio")
             return False
         log("BBB24H: vídeo entregue no Telegram")
-    if _telegram_json("sendMessage",
-                      {"chat_id": chat, "text": legenda}):
+    payload_leg = {"chat_id": chat, "text": legenda}
+    teclado = _teclado_post(id_curto)
+    if teclado:
+        payload_leg["reply_markup"] = teclado
+    if _telegram_json("sendMessage", payload_leg):
         log("BBB24H: legenda entregue no Telegram")
         return True
     log("BBB24H: a mídia foi, mas a legenda falhou")
@@ -3996,7 +4042,8 @@ def produzir_bbb24h(post, item, fotos_do_candidato):
                 legenda, encoding="utf-8")
             log("legenda pronta:\n" + legenda)
             if not enviar_bbb24h(saida, legenda,
-                                 "video-intacto"):
+                                 "video-intacto",
+                                 id_curto=_id_curto(item["chave"])):
                 return 5, None
             return 0, {
                 "chave": item["chave"], "titulo": titulo,
@@ -4039,7 +4086,8 @@ def produzir_bbb24h(post, item, fotos_do_candidato):
         return 6, None
     (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
     log("legenda pronta:\n" + legenda)
-    if not enviar_bbb24h(list(itens), legenda, "carrossel"):
+    if not enviar_bbb24h(list(itens), legenda, "carrossel",
+                         id_curto=_id_curto(item["chave"])):
         return 5, None
     return 0, {
         "chave": item["chave"], "titulo": titulo,
@@ -4871,10 +4919,13 @@ def _criar_carrossel(eventos):
                 ok = False
                 break
         if ok:
-            ok = bool(_telegram_json(
-                "sendMessage",
-                {"chat_id": os.environ.get("TELEGRAM_CHAT_ID", ""),
-                 "text": legenda}))
+            _payload_car = {
+                "chat_id": os.environ.get("TELEGRAM_CHAT_ID", ""),
+                "text": legenda}
+            _teclado_car = _teclado_post(_id_curto(chave))
+            if _teclado_car:
+                _payload_car["reply_markup"] = _teclado_car
+            ok = bool(_telegram_json("sendMessage", _payload_car))
         if not ok:
             log("CRIAR CARROSSEL: a entrega no Telegram falhou")
             return 5
@@ -4882,9 +4933,10 @@ def _criar_carrossel(eventos):
             "chave": chave, "titulo": titulo,
             "fonte": cand["fonte"], "link": cand.get("link", ""),
             "data": datetime.now(timezone.utc).isoformat(),
-            "entregue_em": datetime.now(
-                timezone.utc).isoformat(),
+            "entregue_em": _agora_maceio_iso(),
             "tipo": "sob-demanda",
+            "id_curto": _id_curto(chave),
+            "pub_status": "pendente", "quem_clicou": None,
             "formato": "carrossel-criar"})
         _gravar_posted(eventos)
         log(f"CRIAR CARROSSEL entregue: {titulo[:60]}")
@@ -5303,7 +5355,8 @@ def main():
         log("legenda pronta:\n" + pronto_f["legenda"])
         if not enviar_telegram(pronto_f["video"],
                                pronto_f["legenda"],
-                               capa=pronto_f["capa"]):
+                               capa=pronto_f["capa"],
+                               id_curto=_id_curto(pronto_f["chave"])):
             log("Telegram falhou — vídeo e legenda estão no "
                 "artefato da execução")
             return 5
@@ -5312,9 +5365,11 @@ def main():
                         "fonte": item["fonte"],
                         "link": item["link"],
                         "data": datetime.now(timezone.utc).isoformat(),
-                        "entregue_em": datetime.now(
-                            timezone.utc).isoformat(),
-                        "tipo": "sob-demanda"})
+                        "entregue_em": _agora_maceio_iso(),
+                        "tipo": "sob-demanda",
+                        "id_curto": _id_curto(pronto_f["chave"]),
+                        "pub_status": "pendente",
+                        "quem_clicou": None})
         tmp = POSTED.with_suffix(".json.tmp")
         tmp.write_text(json.dumps({"eventos": eventos},
                                   ensure_ascii=False, indent=2),
@@ -5526,7 +5581,8 @@ def main():
     (WORK / "legenda.txt").write_text(legenda, encoding="utf-8")
     log("legenda pronta:\n" + legenda)
 
-    if not enviar_telegram(video, legenda, capa=capa):
+    if not enviar_telegram(video, legenda, capa=capa,
+                           id_curto=_id_curto(chave)):
         log("Telegram falhou — vídeo e legenda estão no artefato da execução")
         if chave_reservada == chave:
             # Falha de ENTREGA (exit 5): a reserva sai — o
