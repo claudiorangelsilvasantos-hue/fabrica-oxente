@@ -3,6 +3,12 @@
   "fotos": [],
   "video": {
     "file_id": "BAACAgEAAxkBAAIBb2sbU_xAksZ0sCQaLFqiOuSeaAGWAAKXCAACmdrYRMeLOnfBAAGMzT0E",
-    "quando": 1796953085
-  }
+    "quando": 1796953304
+  },
+  "videos": [
+    {
+      "file_id": "BAACAgEAAxkBAAIBb2sbU_xAksZ0sCQaLFqiOuSeaAGWAAKXCAACmdrYRMeLOnfBAAGMzT0E",
+      "quando": 1796953304
+    }
+  ]
 }
