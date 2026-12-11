@@ -74,6 +74,15 @@
         "https://portalpopline.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "ObservatorioTV",
+      "fonte": "ObservatorioTV",
+      "capa": "https://observatoriodatv.com.br/",
+      "feeds": [
+        "https://observatoriodatv.com.br/feed"
+      ],
+      "ativa": true
     }
   ]
 }
