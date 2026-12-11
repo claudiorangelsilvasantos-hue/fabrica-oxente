@@ -1213,12 +1213,18 @@
     },
     {
       "chave": "ofuxico:jottape-expoe-divida-mil-desistir-fazenda",
-      "titulo": "Jottapê expõe dívida de R$ 100 mil após desistir de ‘A Fazenda 18’",
+      "titulo": "JOTTAPÊ EXPÕE DÍVIDA DE R$ 100 MIL APÓS DESISTIR DE ‘A FAZENDA 18’",
       "fonte": "OFuxico",
       "link": "https://ofuxico.com.br/reality-show/jottape-expoe-divida-de-r-100-mil-apos-desistir-de-a-fazenda-18/",
-      "data": "2026-12-11T16:05:01.615589+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:05:01.615589+00:00"
+      "data": "2026-12-11T16:05:17.518676+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 13.5,
+      "entregue_em": "2026-12-11T13:05:17.520436-03:00",
+      "tipo": "automatico",
+      "id_curto": "46bfd25ac4",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
