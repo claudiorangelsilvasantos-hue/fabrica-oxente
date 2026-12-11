@@ -512,12 +512,18 @@
     },
     {
       "chave": "popline|:premio-multishow-anitta-critica-inteligencia-artificial-putrificando-cerebro",
-      "titulo": "No Prêmio Multishow, Anitta critica inteligência artificial: “Está putrificando o cérebro”",
+      "titulo": "NO PRÊMIO MULTISHOW, ANITTA CRITICA INTELIGÊNCIA ARTIFICIAL: “ESTÁ PUTRIFICANDO O CÉREBRO”",
       "fonte": "POPline |",
       "link": "https://portalpopline.com.br/anitta-critica-inteligencia-artificial-discurso-premio-multishow/",
-      "data": "2026-12-11T03:43:58.697786+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T03:43:58.697786+00:00"
+      "data": "2026-12-11T03:44:20.361902+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.5,
+      "entregue_em": "2026-12-11T00:44:20.363542-03:00",
+      "tipo": "automatico",
+      "id_curto": "b588765d9a",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
