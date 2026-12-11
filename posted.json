@@ -665,6 +665,15 @@
       "id_curto": "19b46f45f1",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "tvpop:resumo-quem-ama-cuida-vai-acontecer-proximo-capitulo-novela",
+      "titulo": "Resumo de Quem Ama Cuida: O que vai acontecer no próximo capítulo da novela (11/12)",
+      "fonte": "TVPop",
+      "link": "https://www.tvpop.com.br/407372/resumo-de-quem-ama-cuida-o-que-vai-acontecer-no-proximo-capitulo-da-novela-11-12/",
+      "data": "2026-12-11T10:10:49.643360+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T10:10:49.643360+00:00"
     }
   ]
 }
