@@ -633,6 +633,15 @@
       "id_curto": "50b4ada1c5",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "areavip:globo-define-substituto-belo-novela-lutem",
+      "titulo": "Globo define substituto de Belo na novela ‘Elas que Lutem’",
+      "fonte": "AreaVIP",
+      "link": "https://www.areavip.com.br/televisao/bastidores/globo-define-substituto-de-belo-na-novela-elas-que-lutem/",
+      "data": "2026-12-11T10:01:34.004218+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T10:01:34.004218+00:00"
     }
   ]
 }
