@@ -1768,6 +1768,15 @@
       "id_curto": "b0578e66cc",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "metropoles:fazenda-record-ignora-acusacoes-ana-bruna-contra-sergio-web-reage",
+      "titulo": "Fazenda 18: Record ignora acusações de Ana Bruna contra Sérgio e web reage",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/a-fazenda-ana-bruna-acusacoes-sergio",
+      "data": "2026-12-11T22:56:49.763993+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T22:56:49.763993+00:00"
     }
   ]
 }
