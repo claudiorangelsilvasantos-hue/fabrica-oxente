@@ -4,15 +4,5 @@
   "video": {
     "file_id": "BAACAgEAAxkBAAIBb2sbU_xAksZ0sCQaLFqiOuSeaAGWAAKXCAACmdrYRMeLOnfBAAGMzT0E",
     "quando": 1796953085
-  },
-  "videos": [
-    {
-      "file_id": "BQACAgEAAxkBAAIBbWsbU-F9DQ926Zi3__izZrVGCyzkAAKWCAACmdrYRJIpHQlin0kuPQQ",
-      "quando": 1796953058
-    },
-    {
-      "file_id": "BAACAgEAAxkBAAIBb2sbU_xAksZ0sCQaLFqiOuSeaAGWAAKXCAACmdrYRMeLOnfBAAGMzT0E",
-      "quando": 1796953085
-    }
-  ]
+  }
 }
