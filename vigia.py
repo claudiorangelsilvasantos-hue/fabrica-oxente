@@ -40,8 +40,10 @@ NENHUMA rota usa login nem a conta dele.
 
 O FLUXO de cada checagem:
   - lê as 5 páginas; post novo (acima da marca d'água da
-    conta e nunca visto) com tema de BBB entra na fila
-    (fila_central.json), com teto por página por checagem.
+    conta e nunca visto) com tema de BBB ou A Fazenda
+    entra na fila (fila_central.json) e a fila DRENA
+    INTEIRA na mesma checagem (modo imediato, 2026-12-11):
+    vídeo atrás de vídeo, sem teto por rodada.
     Na ESTREIA de cada página, tudo que já existe vira base
     e NADA é enfileirado — sem despejar o histórico;
   - a vigia PRODUZ a fila ELA MESMA, chamando o produzir.py
@@ -110,6 +112,20 @@ Rajada sincronizada é o que mais dispara o 429 do X. O
 caminho manual (ÚLTIMOS 5/link) não ganha essa espera:
 comando do dono é pra rodar rápido, e o cache do Worker
 segura a rajada dele.
+
+MODO IMEDIATO (pedido dele, 2026-12-11): a produção NÃO
+espera a próxima checagem nem tem teto por rodada —
+post aprovado no filtro (BBB e A Fazenda) e na
+deduplicação entra na fila e a fila drena inteira na
+mesma checagem, um vídeo atrás do outro, com o estado
+salvo a cada entrega (se a execução acabar no meio, a
+próxima continua de onde parou, sem repetir nem gerar
+fantasma). A produção é a da própria vigia (subprocesso
+do produzir.py): despachar um workflow por post só
+somaria fila e risco de execução fantasma no GitHub,
+sem ganhar velocidade. O cron de 5 min segue como a
+checagem contínua de fundo, e o backoff em escada da
+cegueira segue valendo quando nada responde.
 """
 
 import json
@@ -193,8 +209,15 @@ AVISO_CEGA_INTERVALO_S = 3600
 DURACAO_S = int(os.environ.get("VIGIA_DURACAO_S", "3300"))
 FALHAS_PRA_CEGUEIRA = 5
 MAX_VISTOS = 500           # ids lembrados por conta
-POR_CONTA_POR_CHECAGEM = 3   # teto de posts novos por página
-MAX_POR_CHECAGEM = 2         # teto de produções por checagem
+# MODO IMEDIATO (pedido dele, 2026-12-11): tem notícia
+# aprovada, produz na hora — a fila drena inteira na
+# mesma checagem, vídeo atrás de vídeo, sem teto por
+# rodada. Os números abaixo são só válvulas físicas de
+# segurança (a fila em si já é limitada por LIMITE_FILA);
+# o que não couber no tempo da execução fica salvo em
+# disco pra próxima checagem, sem perder nada.
+POR_CONTA_POR_CHECAGEM = 10  # válvula: novos por página
+MAX_POR_CHECAGEM = 999       # válvula: produções/checagem
 FILA_MAX_TENTATIVAS = 3      # falhou 3 vezes, a entrada sai
 LIMITE_FILA = 40             # a fila nunca passa disso
 
@@ -635,8 +658,9 @@ def _motivo_falha(codigo):
 
 def processar_fila(fila, produzir_fn, limite=MAX_POR_CHECAGEM,
                    apos_entrega=None):
-    """Produz a fila, do mais antigo pro mais novo, até o
-    limite da checagem. O item SÓ sai depois da entrega
+    """Produz a fila, do mais antigo pro mais novo — no
+    modo imediato, drena a fila inteira na checagem (o
+    `limite` é só a válvula de segurança física). O item SÓ sai depois da entrega
     confirmada (código 0 — ou 2, já entregue antes); falhou,
     conta a tentativa e 3 tentativas descartam a entrada —
     e o descarte avisa UMA vez no Telegram, com o motivo
