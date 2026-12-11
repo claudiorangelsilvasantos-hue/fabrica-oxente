@@ -89,6 +89,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "postado: INFLUENCIADORA TRANSFORMA FAZENDA EM REFÜGIO"
+    },
+    {
+      "ts": "2026-12-11T19:41:24-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "buscar",
+      "qtd": 1,
+      "resumo": "tema: LINIKER APÓS SER CRITICADA"
     }
   ]
 }
