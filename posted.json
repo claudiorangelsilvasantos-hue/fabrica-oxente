@@ -1809,23 +1809,27 @@
       "data": "2026-12-11T22:59:43.139027+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 5,
+      "nota": 5.0,
       "entregue_em": "2026-12-11T19:59:43.141153-03:00",
       "tipo": "automatico",
       "id_curto": "66eac80706",
-      "pub_status": "postado",
-      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
-      "quem_id": 5020739718,
-      "clicado_em": "2026-12-11T20:00:32-03:00"
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "popline:lady-gaga-entra-mundo-games-atuacao-the-witcher",
-      "titulo": "Lady Gaga entra para mundo dos games com atuação em “The Witcher 4”",
+      "titulo": "LADY GAGA ENTRA PARA MUNDO DOS GAMES COM ATUAÇÃO EM “THE WITCHER 4”",
       "fonte": "POPline",
       "link": "https://portalpopline.com.br/lady-gaga-game-the-witcher-4/",
-      "data": "2026-12-11T23:00:14.903306+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T23:00:14.903306+00:00"
+      "data": "2026-12-11T23:00:37.831622+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.0,
+      "entregue_em": "2026-12-11T20:00:37.833637-03:00",
+      "tipo": "automatico",
+      "id_curto": "52c48466bc",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
