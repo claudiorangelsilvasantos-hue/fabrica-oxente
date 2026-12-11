@@ -891,12 +891,18 @@
     },
     {
       "chave": "léodias:shakira-xuxa-quem-veja-celebridades-pesquisadas-brasil",
-      "titulo": "Shakira, Xuxa e quem mais? Veja as 10 celebridades mais pesquisadas no Brasil em 2026",
+      "titulo": "SHAKIRA, XUXA E QUEM MAIS? VEJA AS 10 CELEBRIDADES MAIS PESQUISADAS NO BRASIL EM 2026",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/famosos/shakira-xuxa-e-quem-mais-veja-as-10-celebridades-mais-pesquisadas-no-brasil-em-2026",
-      "data": "2026-12-11T13:51:07.340154+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T13:51:07.340154+00:00"
+      "data": "2026-12-11T13:51:44.721619+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 13.0,
+      "entregue_em": "2026-12-11T10:51:44.755817-03:00",
+      "tipo": "automatico",
+      "id_curto": "3d44a2a9ae",
+      "pub_status": "pendente",
+      "quem_clicou": null
     },
     {
       "chave": "contigo:bbb-confirmou-mari-menezes-fala-entrar-reality",
