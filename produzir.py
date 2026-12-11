@@ -3872,6 +3872,17 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
     if not token or not chat:
         log("sem TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID — não enviado")
         return False
+    if rotulo:
+        # SELO DE ORIGEM (ajuste dele, 2026-12-11): o
+        # selo vai numa mensagem PRÓPRIA, antes de
+        # tudo — a legenda entregue fica pura, pronta
+        # pra copiar e colar no Instagram.
+        if _telegram_json("sendMessage",
+                          {"chat_id": chat, "text": rotulo}):
+            log("selo de origem entregue: " + rotulo)
+        else:
+            log("selo de origem NÃO foi — a entrega "
+                "segue normalmente")
     if origem == "vigia-central":
         aviso = ("🚨 URGENTE — CENTRAL REALITY AGORA\n\n"
                  + (titulo or "") + "\n\npost completo a seguir")
@@ -3891,7 +3902,7 @@ def enviar_telegram(video, legenda, capa=None, titulo=None,
         log("Telegram recusou o vídeo")
         return False
     log("vídeo entregue no Telegram")
-    payload_leg = {"chat_id": chat, "text": _com_rotulo(rotulo, legenda)}
+    payload_leg = {"chat_id": chat, "text": legenda}
     teclado = _teclado_post(id_curto)
     if teclado:
         payload_leg["reply_markup"] = teclado
@@ -3918,13 +3929,6 @@ def _eh_reality(texto):
     s = unicodedata.normalize("NFKD", texto or "")
     s = s.encode("ascii", "ignore").decode().lower()
     return any(t in s for t in _TERMOS_REALITY)
-
-
-def _com_rotulo(rotulo, texto):
-    """O rótulo de origem vai SÓ na mensagem do Telegram
-    (no topo da legenda entregue) — nunca no vídeo e
-    nunca na legenda que ele copia pro Instagram."""
-    return (rotulo + "\n\n" + texto) if rotulo else texto
 
 
 ALERTA_BBB24H = "🚨🚨🚨🚨POST NOW🚨🚨🚨🚨🚨"
@@ -3957,6 +3961,17 @@ def enviar_bbb24h(midia, legenda, formato, id_curto=None,
     else:
         log("BBB24H: o alerta POST NOW falhou — mídia e legenda "
             "seguem normalmente")
+    if rotulo:
+        # SELO DE ORIGEM (ajuste dele, 2026-12-11):
+        # mensagem PRÓPRIA, logo depois do alerta — a
+        # legenda fica pura pra copiar pro Instagram.
+        if _telegram_json("sendMessage",
+                          {"chat_id": chat, "text": rotulo}):
+            log("BBB24H: selo de origem entregue: "
+                + rotulo)
+        else:
+            log("BBB24H: selo de origem NÃO foi — a "
+                "entrega segue normalmente")
     if formato == "carrossel":
         for f in midia:
             if not _enviar_foto(f):
@@ -3969,7 +3984,7 @@ def enviar_bbb24h(midia, legenda, formato, id_curto=None,
             log("BBB24H: o vídeo falhou no envio")
             return False
         log("BBB24H: vídeo entregue no Telegram")
-    payload_leg = {"chat_id": chat, "text": _com_rotulo(rotulo, legenda)}
+    payload_leg = {"chat_id": chat, "text": legenda}
     teclado = _teclado_post(id_curto)
     if teclado:
         payload_leg["reply_markup"] = teclado
