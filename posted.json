@@ -971,8 +971,10 @@
       "entregue_em": "2026-12-11T10:36:16.270584-03:00",
       "tipo": "automatico",
       "id_curto": "f1e749f0fa",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T10:40:05-03:00"
     },
     {
       "chave": "caras:anos-cantora-mantem-fazenda-mil-hectares-criacao-cavalos-lago-refugio",
