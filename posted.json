@@ -1833,12 +1833,18 @@
     },
     {
       "chave": "tvpop:supercopa-brasil-sub-assista-vivo-graca-jogo-vasco-atletico",
-      "titulo": "Supercopa do Brasil Sub-20: Assista ao vivo e de graça ao jogo Vasco x Atlético-MG",
+      "titulo": "SUPERCOPA DO BRASIL SUB-20: ASSISTA AO VIVO E DE GRAÇA AO JOGO VASCO X ATLÉTICO-MG",
       "fonte": "TVPop",
       "link": "https://www.tvpop.com.br/408711/supercopa-do-brasil-sub-20-assista-ao-vivo-e-de-graca-ao-jogo-vasco-x-atletico-mg/",
-      "data": "2026-12-11T23:01:14.949036+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T23:01:14.949036+00:00"
+      "data": "2026-12-11T23:01:42.921239+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.0,
+      "entregue_em": "2026-12-11T20:01:42.923290-03:00",
+      "tipo": "automatico",
+      "id_curto": "d957e92543",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
