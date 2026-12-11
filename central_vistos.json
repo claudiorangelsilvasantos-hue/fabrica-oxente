@@ -106,7 +106,7 @@
       ],
       "marca": "2131223187044106487",
       "inicializado": true,
-      "falhas": 14,
+      "falhas": 15,
       "cega_aviso": true,
       "cega_aviso_pendente": false
     },
@@ -522,7 +522,7 @@
       ],
       "marca": "2130086530056376791",
       "inicializado": true,
-      "falhas": 4,
+      "falhas": 5,
       "cega_aviso": false
     }
   },
