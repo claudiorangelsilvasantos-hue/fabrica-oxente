@@ -359,12 +359,18 @@
     },
     {
       "chave": "hugogloss:rogerio-flausino-explica-jota-quest-cancelou-show-casamento-viih-tube-rolou-incomodo",
-      "titulo": "Rogério Flausino explica por que Jota Quest cancelou show no casamento de Viih Tube: “Rolou um incômodo”",
+      "titulo": "JOTA QUEST FORA DO CASAMENTO DE VIIH TUBE",
       "fonte": "Hugo Gloss",
       "link": "https://hugogloss.uol.com.br/buzz/vinoinstagram/jota-quest-viih-tube-flausino/",
-      "data": "2026-12-11T02:11:50.065124+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T02:11:50.065124+00:00"
+      "data": "2026-12-11T02:12:28.777817+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 11.5,
+      "entregue_em": "2026-12-10T23:12:28.782862-03:00",
+      "tipo": "automatico",
+      "id_curto": "ae6a34a3a1",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
