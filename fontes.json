@@ -110,6 +110,15 @@
         "https://www.tvpop.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "RD1",
+      "fonte": "RD1",
+      "capa": "https://rd1.com.br/",
+      "feeds": [
+        "https://rd1.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
