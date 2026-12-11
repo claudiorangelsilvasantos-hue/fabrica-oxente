@@ -1174,6 +1174,15 @@
       "id_curto": "88cfa3a5f6",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "metropoles:fazenda-veja-calendario-ultima-semana-reality-show",
+      "titulo": "A Fazenda 18: veja o calendário da última semana do reality show",
+      "fonte": "Metropoles",
+      "link": "https://www.metropoles.com/entretenimento/a-fazenda-18-veja-o-calendario-da-ultima-semana-do-reality-show",
+      "data": "2026-12-11T15:25:41.349807+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T15:25:41.349807+00:00"
     }
   ]
 }
