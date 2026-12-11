@@ -1,0 +1,19 @@
+{
+  "senhas": {
+    "CEO": "da3c55e7175e1efd1762359119af7d110664cf87a6dcfbac299d7aa1f13cce07",
+    "CO-CEO": null,
+    "ADMINISTRADOR": null,
+    "AGENTE": null
+  },
+  "cargos_off": [],
+  "identidades": {
+    "5020739718": {
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "off": false,
+      "ultimo_login": null
+    }
+  },
+  "sessoes": {},
+  "ultimo_login_ceo": null
+}
