@@ -200,6 +200,7 @@ jobs:
           TEMA: ${{ github.event.inputs.tema }}
           VERSAO_REF: ${{ github.event.inputs.versao }}
           FOTO_FILE_ID: ${{ github.event.inputs.foto_file_id }}
+          VIDEO_FILE_ID: ${{ github.event.inputs.video_file_id }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"

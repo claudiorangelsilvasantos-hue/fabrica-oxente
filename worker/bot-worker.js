@@ -891,7 +891,7 @@ async function disparoAchadinhoVerificado(env, inputs) {
 }
 
 async function comandoAchadinho(env, chatId, link,
-    fotoFileId) {
+    fotoFileId, videoFileId) {
   // Confirmação IMEDIATA no chat (correção
   // 2026-12-11): ele sabe na hora que o comando
   // chegou, antes de qualquer disparo.
@@ -914,6 +914,7 @@ async function comandoAchadinho(env, chatId, link,
   }
   const inputsAch = { modo: "achadinho", tema: link };
   if (fotoFileId) inputsAch.foto_file_id = fotoFileId;
+  if (videoFileId) inputsAch.video_file_id = videoFileId;
   const st = await disparoAchadinhoVerificado(env,
     inputsAch);
   if (st === 204) {
@@ -1953,6 +1954,22 @@ async function processar(update, env) {
         await dispararJuntar(env, chat_id, anterior,
                              videoMsg.file_id);
       }
+      return;
+    }
+    // Vídeo com link/código da Shopee na legenda:
+    // vira ACHADINHO e o vídeo dele é a mídia do
+    // review (a fábrica baixa pelo file_id).
+    const codVid = codigoAfiliado(legenda);
+    const alvoVid = linkShopee(legenda)
+      || (codVid ? `cod:${codVid}` : null);
+    if (alvoVid) {
+      await comandoAchadinho(env, chat_id, alvoVid,
+                             null, videoMsg.file_id);
+      return;
+    }
+    if (acaoVid === "achadinho" && argsVid[0]) {
+      await comandoAchadinho(env, chat_id, argsVid[0],
+                             null, videoMsg.file_id);
       return;
     }
     if (acaoVid === "criar_post" && argsVid[0]) {

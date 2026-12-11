@@ -3235,6 +3235,37 @@ def _cortes(dur_total, n_fotos):
             for i in range(n)]
 
 
+def _faixa_achadinho():
+    """Faixa de palavras da narração do achadinho:
+    o vídeo é CURTO (15–20s de fala). O REFAZER
+    (curta/longa) mexe na faixa sem sair do estilo."""
+    if _VERSAO_REF and _VERSAO_REF[-1] == "curta":
+        return "30 a 38"
+    if _VERSAO_REF and _VERSAO_REF[-1] == "longa":
+        return "50 a 58"
+    return "38 a 50"
+
+
+def _cortes_achadinho(dur_total, n_midia):
+    """Cortes do review: 2,5s a 3,5s cada, a mídia
+    em ciclo e o movimento de câmera alternando
+    (zoom-in, zoom-out, pan lateral e vertical)."""
+    n_midia = max(1, n_midia)
+    if dur_total <= 3.5:
+        n = 1
+    else:
+        n = int(round(dur_total / 3.0))
+        n = max(n_midia, n)
+        while n > 1 and dur_total / n < 2.5:
+            n -= 1
+        while dur_total / n > 3.5:
+            n += 1
+    dur = dur_total / n
+    movs = ("in", "out", "panx", "pany")
+    return [{"ini": i * dur, "fim": (i + 1) * dur,
+             "foto": i % n_midia, "mov": movs[i % 4]}
+            for i in range(n)]
+
 def _zoom_mov(mov, frames):
     """Expressões (z, x, y) do zoompan pro movimento
     do corte. O zoom é de no máximo 5% e a foto entra
@@ -3434,6 +3465,131 @@ def renderizar(fotos, audio, titulo, narracao, saida, capa=None,
     log(f"vídeo pronto: {saida} ({dur_total + 4:.1f}s)")
     return True
 
+
+def renderizar_achadinho(fotos, audio, narracao,
+                         saida, video_produto=None):
+    """Montagem EXCLUSIVA do achadinho (pedido dele,
+    2026-12-11): vídeo curto de produto (15–20s),
+    100% visual do produto. A foto entra INTEIRA e
+    nítida sobre o fundo desfocado dela mesma; com
+    vídeo (do anúncio ou do dono), os cortes são
+    trechos MUDOS dele. Cortes de 2,5–3,5s com
+    zoom/pan suaves, legenda editorial em blocos de
+    2 a 4 palavras sincronizados com a fala, na zona
+    segura inferior. SEM logo da casa, SEM
+    capa-cartão e SEM o encerramento de fofoca —
+    quem aparece é o produto e quem fala é a
+    narração do review."""
+    audio = _acabamento_audio(audio)
+    dur_total = duracao_audio(audio)
+    if dur_total <= 0:
+        return False
+    meta_vid = None
+    if video_produto and Path(video_produto).exists():
+        meta_vid = _meta_video(video_produto)
+        if not meta_vid:
+            video_produto = None
+    n_mid = 1 if meta_vid else max(1, len(fotos))
+    cortes = _cortes_achadinho(dur_total, n_mid)
+    nc = len(cortes)
+    partes = []
+    usos = {}
+    if not meta_vid:
+        for c in cortes:
+            usos[c["foto"]] = usos.get(c["foto"], 0) + 1
+        for p, qtd in usos.items():
+            if qtd > 1:
+                partes.append(
+                    f"[{p}:v]split={qtd}" + "".join(
+                        f"[sp{p}_{j}]"
+                        for j in range(qtd)))
+    cont = {p: 0 for p in usos}
+    rotulos = []
+    focos = [(0.50, 0.38), (0.35, 0.30),
+             (0.65, 0.30), (0.50, 0.55)]
+    for i, c in enumerate(cortes):
+        frames = max(1, round((c["fim"] - c["ini"])
+                              * FPS))
+        if meta_vid:
+            seg = frames / FPS
+            dur_vid = meta_vid.get("duracao") or 0
+            inicio = (c["ini"] % max(0.5, dur_vid - seg)
+                      if dur_vid > seg else 0.0)
+            fx, fy = focos[i % 4]
+            partes.append(_filtro_clipe(
+                len(fotos) + 1, i, frames, inicio, fx,
+                fy, meta_vid))
+            rotulos.append(f"[b{i}]")
+            continue
+        p = c["foto"]
+        j = cont[p]
+        cont[p] += 1
+        src = (f"[sp{p}_{j}]" if usos[p] > 1
+               else f"[{p}:v]")
+        z, x, y = _zoom_mov(c["mov"], frames)
+        partes.append(
+            f"{src}split=2[abg{i}][afg{i}];"
+            f"[abg{i}]scale=1080:1920:"
+            "force_original_aspect_ratio=increase,"
+            "crop=1080:1920,gblur=sigma=50,"
+            f"fps={FPS},setsar=1,format=yuv420p"
+            f"[bg{i}];"
+            f"[afg{i}]scale=993:1766:"
+            "force_original_aspect_ratio=decrease,"
+            f"fps={FPS},setsar=1,format=rgba[fg{i}];"
+            f"[bg{i}][fg{i}]overlay=(W-w)/2:(H-h)/2,"
+            f"zoompan=z='{z}':x='{x}':y='{y}'"
+            f":d={frames}:s=1080x1920:fps={FPS},"
+            f"trim=end_frame={frames}[s{i}]")
+        rotulos.append(f"[s{i}]")
+    partes.append(
+        "".join(rotulos)
+        + f"concat=n={nc}:v=1:a=0[vimg]")
+    blocos = _blocos_legenda(narracao, dur_total,
+                             audio)
+    rotulo_video = "[vimg]"
+    if blocos:
+        cadeia = "[vimg]"
+        for k, (ini, fim, texto) in enumerate(blocos):
+            tf = WORK / f"_suba_{k + 1}.txt"
+            tf.write_text(texto, encoding="utf-8")
+            cadeia += (
+                f"drawtext=fontfile={FONT}"
+                f":textfile={tf}:expansion=none"
+                f":fontsize=54:fontcolor=white"
+                f":borderw=2:bordercolor=black"
+                f":shadowcolor=black@0.5:shadowx=2"
+                f":shadowy=2:x=(w-text_w)/2:y=1490"
+                f":enable='between(t,{ini:.2f},"
+                f"{fim:.2f})',")
+        partes.append(cadeia.rstrip(",") + "[vleg]")
+        rotulo_video = "[vleg]"
+    partes.append(
+        f"[{len(fotos)}:a]aresample=48000,"
+        "asetpts=N/SR/TB[a]")
+    filtro = ";".join(partes)
+    cmd = ["ffmpeg", "-y"]
+    for foto in fotos:
+        cmd += ["-i", str(foto)]
+    cmd += ["-i", str(audio)]
+    if meta_vid:
+        cmd += ["-stream_loop", "-1", "-i",
+                str(video_produto)]
+    cmd += ["-filter_complex", filtro,
+            "-map", rotulo_video, "-map", "[a]",
+            "-c:v", "libx264", "-preset", "veryfast",
+            "-crf", "20", "-c:a", "aac", "-b:a",
+            "160k", "-movflags", "+faststart",
+            str(saida)]
+    r = subprocess.run(cmd, capture_output=True,
+                       text=True, timeout=600)
+    if r.returncode != 0:
+        log("ffmpeg do achadinho falhou:\n"
+            + (r.stderr or "")[-1500:])
+        return False
+    log(f"achadinho pronto: {saida} "
+        f"({dur_total:.1f}s)")
+    return True
 
 def renderizar_video_pagina(arquivo, meta, saida):
     """O vídeo INTACTO da página dentro do template da casa —
@@ -5367,6 +5523,20 @@ def _extrair_produto_shopee(link):
                 imgs = ["https://cf.shopee.com.br/file/" + i
                         for i in (d.get("images") or [])
                         if isinstance(i, str)]
+                video_url = ""
+                for vent in (d.get("video_info_list")
+                             or []):
+                    if isinstance(vent, dict):
+                        for chave_v in ("video_url",
+                                        "url"):
+                            cand_v = vent.get(chave_v)
+                            if isinstance(cand_v, str) \
+                                    and cand_v.startswith(
+                                        "http"):
+                                video_url = cand_v
+                                break
+                    if video_url:
+                        break
                 if imgs:
                     return {
                         "titulo":
@@ -5378,6 +5548,7 @@ def _extrair_produto_shopee(link):
                             str(d.get("description")
                                 or "").strip(),
                         "imagens": imgs[:6],
+                        "video": video_url,
                         "itemid": iid,
                         "link": link_canonico}
     # Reserva: meta tags og: da página do produto.
@@ -5402,6 +5573,7 @@ def _extrair_produto_shopee(link):
                     if mp else "",
                     "descricao": _og("description"),
                     "imagens": [imagem],
+                    "video": "",
                     "itemid": "",
                     "link": link_canonico}
     return None
@@ -5444,29 +5616,37 @@ def _baixar_fotos_produto(urls, maximo=4):
 
 def _prompt_achadinho(prod):
     return (
-        "Você escreve o roteiro de um vídeo curto de "
-        "ACHADINHO (produto da Shopee) pra página Oxente "
-        "Visse. Tom: curioso, persuasivo e dinâmico, "
-        "estilo achadinhos virais — sem prometer o que o "
-        "produto não faz e sem inventar característica, "
-        "preço ou desconto fora dos dados abaixo.\n"
+        "Você escreve o roteiro de um vídeo CURTO de "
+        "REVIEW de produto (achadinho): estilo review "
+        "natural, de quem usa e recomenda — NÃO é "
+        "propaganda institucional da Shopee e NÃO é "
+        "notícia. Fale 100% do produto real abaixo, "
+        "sem inventar característica, preço ou "
+        "desconto fora dos dados.\n"
         f"PRODUTO: {prod['titulo']}\n"
         f"PREÇO ATUAL: {prod['preco'] or 'ver no link'}\n"
         "DESCRIÇÃO DO ANÚNCIO (resumo): "
         + (prod["descricao"] or "")[:600] + "\n\n"
+        "A narração segue 4 partes curtas, uma frase "
+        "por parte: (1) gancho de utilidade ou "
+        "surpresa com o produto; (2) o benefício "
+        "prático no dia a dia; (3) características e "
+        "detalhes reais do item; (4) fechamento "
+        "chamando pra ver o produto no link da "
+        "legenda.\n\n"
         "Responda SÓ com um JSON válido, sem markdown:\n"
-        '{"titulo": "título curto e chamativo do vídeo, '
-        'em caixa alta, até 70 caracteres", '
-        '"narracao": "texto FALADO do vídeo começando '
-        'pelo nome do produto e logo em seguida PARA '
-        'TUDO! OXENTE!, de ' + _faixa_txt() + ' palavras, '
-        'direto na curiosidade e no benefício (pode '
-        'citar o preço se ele vier nos dados); NÃO '
-        'inclua link nem a palavra Fonte", '
-        '"corpo": "2 ou 3 frases completas vendendo o '
-        'produto, terminando em frase completa", '
-        '"pergunta": "uma pergunta curta pro seguidor '
-        'comentar"}')
+        '{\"titulo\": \"título curto e chamativo do '
+        'vídeo, em caixa alta, até 70 caracteres\", '
+        '\"narracao\": \"as 4 partes do review, de '
+        + _faixa_achadinho() + ' palavras, tom de '
+        'review conversado e natural; NÃO inclua '
+        'link, NÃO grite bordão de fofoca e NÃO '
+        'trate a Shopee como anunciante\", '
+        '\"corpo\": \"2 ou 3 frases completas sobre '
+        'os benefícios do produto, terminando em '
+        'frase completa\", '
+        '\"pergunta\": \"uma pergunta curta pro '
+        'seguidor comentar\"}')
 
 
 def _interpretar_achadinho(texto):
@@ -5553,27 +5733,38 @@ def _chamar_ia_achadinho(prod):
 
 
 def _pacote_achadinho_local(prod):
-    """Sem IA: o roteiro sai dos dados do produto."""
+    """Sem IA: review curto montado dos dados do
+    produto, nas 4 partes do estilo (gancho de
+    utilidade, benefício no dia a dia, detalhes
+    reais, fechamento pro link)."""
     nome = prod["titulo"]
     preco = prod["preco"]
-    titulo = ("ACHADINHO: " + nome)[:80].upper()
-    fala_preco = (f" E o preço tá {preco}."
-                  if preco else "")
-    narracao = (
-        f"{nome}. PARA TUDO! OXENTE! Esse achadinho tá "
-        f"dando o que falar.{fala_preco} É o tipo de "
-        "produto que resolve a vida sem pesar no bolso. "
-        "O link tá na legenda pra você garantir o seu "
-        "antes que acabe.")
-    desc = cortar_na_frase(prod["descricao"] or "", 380)
-    corpo = desc if desc else (
-        f"O {nome} apareceu por aqui porque tá valendo "
-        "muito a pena.")
+    titulo = nome[:80].upper()
+    desc = (prod["descricao"] or "").strip()
+    narracao = ""
+    for limite in (110, 60, 0):
+        detalhe = (cortar_na_frase(desc, limite)
+                   if limite else "")
+        narracao = (
+            f"Olha esse achadinho: {nome}. "
+            "Ele facilita a sua vida no dia a dia, "
+            "daqueles que a gente usa toda hora."
+            + (f" {detalhe}" if detalhe else "")
+            + (f" E tá por {preco}." if preco
+               else "")
+            + " O link tá na legenda pra você "
+            "ver todos os detalhes.")
+        if len(narracao.split()) <= 55:
+            break
+    detalhe = cortar_na_frase(desc, 160)
+    corpo = detalhe if detalhe else (
+        f"O {nome} tá fazendo sucesso porque "
+        "resolve um problema real do dia a dia.")
     if preco and preco not in corpo:
         corpo += f" Preço de agora: {preco}."
     return {"titulo": titulo, "narracao": narracao,
             "corpo": corpo,
-            "pergunta": "Você compraria? 👀"}
+            "pergunta": "Você teria um desse? 👀"}
 
 
 def _avisar_achadinho(link, motivo):
@@ -5640,6 +5831,53 @@ def _foto_do_dono_achadinho():
         log(f"ACHADINHO: foto do dono inválida ({e})")
         return None
 
+def _baixar_video_produto(url):
+    """Baixa o vídeo do próprio anúncio (quando a
+    Shopee expõe a URL no item). Limite de ~30 MB e
+    validação pelo ffprobe. Devolve o Path ou None
+    (a produção segue com as fotos)."""
+    if not url:
+        return None
+    try:
+        req = urllib.request.Request(
+            url, headers={"User-Agent":
+                          ("Mozilla/5.0 (iPhone; CPU "
+                           "iPhone OS 17_0 like Mac "
+                           "OS X)")})
+        destino = WORK / "produto_video.mp4"
+        total = 0
+        with urllib.request.urlopen(
+                req, timeout=120) as r, \
+                open(destino, "wb") as f:
+            while True:
+                bloco = r.read(1 << 20)
+                if not bloco:
+                    break
+                total += len(bloco)
+                if total > 30 * 1024 * 1024:
+                    raise ValueError(
+                        "vídeo do produto grande demais")
+                f.write(bloco)
+        if not _meta_video(destino):
+            destino.unlink(missing_ok=True)
+            return None
+        return destino
+    except Exception as e:
+        log(f"ACHADINHO: vídeo do anúncio não "
+            f"baixou ({e})")
+        return None
+
+
+def _hashtags_produto(titulo_produto):
+    """5 hashtags do achadinho: a da casa, a da
+    categoria e o resto das palavras fortes do
+    nome do produto (montar_hashtags da casa já
+    filtra as palavras fracas)."""
+    tags = montar_hashtags(titulo_produto, "Shopee")
+    if "#Achadinhos" not in tags:
+        tags = tags[:4] + ["#Achadinhos"]
+    return tags[:5]
+
 def _produzir_achadinho(link, eventos):
     """ACHADINHO (pedido do Rangel, 2026-12-11): extrai
     o produto da Shopee, monta o vídeo vertical no
@@ -5681,9 +5919,27 @@ def _produzir_achadinho(link, eventos):
     foto_dono = _foto_do_dono_achadinho()
     if foto_dono:
         fotos = [foto_dono] + fotos
-    if not fotos:
-        _avisar_achadinho(link, "o produto veio sem foto "
-                                "utilizável.")
+    # Mídia em vídeo do review: a do dono (enviada
+    # no Telegram) tem prioridade; senão, o vídeo
+    # do próprio anúncio, quando a Shopee expõe.
+    video_mid = None
+    fid_vid = (os.environ.get("VIDEO_FILE_ID")
+               or "").strip()
+    if fid_vid:
+        video_mid = _baixar_video_telegram(
+            fid_vid, "produto_dono_video.mp4")
+    if not video_mid and prod.get("video"):
+        video_mid = _baixar_video_produto(
+            prod["video"])
+    if not fotos and not video_mid:
+        _avisar_achadinho(
+            link, "não consegui a mídia real desse "
+                  "produto (nem foto nem vídeo do "
+                  "anúncio, e nenhuma mídia "
+                  "enviada) — sem mídia real eu não "
+                  "gero o vídeo. Manda a foto ou o "
+                  "vídeo do produto junto com o "
+                  "link.")
         return 6
     pacote = _chamar_ia_achadinho(prod) or \
         _pacote_achadinho_local(prod)
@@ -5695,19 +5951,13 @@ def _produzir_achadinho(link, eventos):
         _avisar_achadinho(link, "a narração não saiu "
                                 "(o TTS falhou).")
         return 5
-    capa = None
-    if len(fotos) >= 2:
-        try:
-            capa = gerar_capa(titulo, fotos,
-                              WORK / "capa.png")
-        except Exception as e:
-            log(f"ACHADINHO: capa pulada ({e})")
     video = WORK / "video.mp4"
     try:
-        ok_render = renderizar(fotos, audio, titulo,
-                               narracao, video, capa=capa)
+        ok_render = renderizar_achadinho(
+            fotos, audio, narracao, video,
+            video_produto=video_mid)
     except Exception as e:
-        log(f"ACHADINHO: o renderizar estourou: {e}")
+        log(f"ACHADINHO: a montagem estourou: {e}")
         ok_render = False
     if not ok_render or not video.exists():
         _avisar_achadinho(link, "a montagem do vídeo "
@@ -5715,12 +5965,11 @@ def _produzir_achadinho(link, eventos):
         return 5
     legenda = (
         f"🛍️ {titulo} 🛍️\n\n"
-        "PARA TUDO! OXENTE! 😱\n\n"
         f"{pacote['corpo']}\n\n"
-        f"🛒 Garanta o seu aqui: {link_final}\n\n"
-        f"{pacote['pergunta']}\n\n"
-        "#OxenteVisse #Achadinhos #Shopee #Ofertas "
-        "#Promocao")
+        f"🛒 Quer um também? Tá aqui o link: "
+        f"{link_final}\n\n"
+        + " ".join(_hashtags_produto(
+            prod["titulo"])))
     chave = "achadinho:" + (
         prod["itemid"]
         or re.sub(r"[^a-z0-9]+", "-",
@@ -5730,7 +5979,7 @@ def _produzir_achadinho(link, eventos):
               "data": datetime.now(
                   timezone.utc).isoformat()}
     _carimbar_entrega(evento, "achadinho")
-    if not enviar_telegram(video, legenda, capa=capa,
+    if not enviar_telegram(video, legenda,
                            titulo=titulo,
                            id_curto=_id_curto(chave)):
         return 5
