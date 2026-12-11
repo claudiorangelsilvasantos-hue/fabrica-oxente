@@ -262,12 +262,13 @@
     },
     {
       "chave": "g1:equipe-carlinhos-brown-desiste-processo-anular-marca-mano-brown",
-      "titulo": "Equipe de Carlinhos Brown desiste de processo para anular marca 'Mano Brown'",
+      "titulo": "EQUIPE DE CARLINHOS BROWN DESISTE DE PROCESSO PARA ANULAR MARCA 'MANO BROWN'",
       "fonte": "G1",
       "link": "https://g1.globo.com/pop-arte/noticia/2026/12/10/equipe-de-carlinhos-brown-desiste-de-processo-para-anular-marca-de-mano-brown.ghtml",
-      "data": "2026-12-11T00:37:17.519646+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T00:37:17.519646+00:00"
+      "data": "2026-12-11T00:38:08.491158+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 11.5
     }
   ]
 }
