@@ -438,12 +438,18 @@
     },
     {
       "chave": "g1:juri-jeff-machado-policia-detalha-identidades-falsas-usadas-reu",
-      "titulo": "Júri de Jeff Machado: polícia detalha identidades falsas usadas por réu",
+      "titulo": "JÚRI DE JEFF MACHADO: POLÍCIA DETALHA IDENTIDADES FALSAS USADAS POR RÉU",
       "fonte": "G1",
       "link": "https://g1.globo.com/rj/rio-de-janeiro/noticia/2026/12/11/juri-de-jeff-machado-policia-detalha-identidades-falsas-usadas-por-reu.ghtml",
-      "data": "2026-12-11T03:11:50.175084+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T03:11:50.175084+00:00"
+      "data": "2026-12-11T03:12:42.124687+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 8.5,
+      "entregue_em": "2026-12-11T00:12:42.129293-03:00",
+      "tipo": "automatico",
+      "id_curto": "4a7431f1b8",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
