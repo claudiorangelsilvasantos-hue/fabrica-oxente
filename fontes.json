@@ -128,6 +128,15 @@
         "https://www.purepeople.com.br/rss/noticias.xml"
       ],
       "ativa": true
+    },
+    {
+      "nome": "Infonet",
+      "fonte": "Infonet",
+      "capa": "https://infonet.com.br/",
+      "feeds": [
+        "https://infonet.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
