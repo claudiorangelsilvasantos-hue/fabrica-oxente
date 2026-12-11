@@ -110,14 +110,19 @@ jobs:
           git add posted.json
           git diff --cached --quiet || git commit -m "$MSG"
           NET_OK=0
-          for i in 1 2 3; do
-            git pull --rebase || true
-            if git push; then NET_OK=1; break; fi
-            echo "rede de seguranca: push recusado (tentativa $i/3) - repetindo"
-            sleep 5
+          for i in 1 2 3 4 5 6 7 8; do
+            git rebase --abort 2>/dev/null || true
+            git fetch origin main
+            python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
+            git reset --soft origin/main
+            git add posted.json
+            git diff --cached --quiet || git commit -m "$MSG"
+            if git push origin main; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/8) - repetindo"
+            sleep $((i * 5))
           done
           if [ $NET_OK -ne 1 ]; then
-            echo "::error::PUSH do posted.json FALHOU nas 3 tentativas (BUSCAR/FONTE)"
+            echo "::error::PUSH do posted.json FALHOU nas 8 tentativas (BUSCAR/FONTE)"
             exit 1
           fi
 
@@ -153,14 +158,19 @@ jobs:
           git add posted.json
           git diff --cached --quiet || git commit -m "Criar entregue: ${{ github.event.inputs.tema }}"
           NET_OK=0
-          for i in 1 2 3; do
-            git pull --rebase || true
-            if git push; then NET_OK=1; break; fi
-            echo "rede de seguranca: push recusado (tentativa $i/3) - repetindo"
-            sleep 5
+          for i in 1 2 3 4 5 6 7 8; do
+            git rebase --abort 2>/dev/null || true
+            git fetch origin main
+            python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
+            git reset --soft origin/main
+            git add posted.json
+            git diff --cached --quiet || git commit -m "Criar entregue: ${{ github.event.inputs.tema }}"
+            if git push origin main; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/8) - repetindo"
+            sleep $((i * 5))
           done
           if [ $NET_OK -ne 1 ]; then
-            echo "::error::PUSH do posted.json FALHOU nas 3 tentativas (CRIAR)"
+            echo "::error::PUSH do posted.json FALHOU nas 8 tentativas (CRIAR)"
             exit 1
           fi
 
