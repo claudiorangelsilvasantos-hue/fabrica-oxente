@@ -251,6 +251,15 @@
       "acao": "off",
       "qtd": 0,
       "resumo": "desligou a fábrica"
+    },
+    {
+      "ts": "2026-12-11T20:52:28-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "ativar_fonte",
+      "qtd": 0,
+      "resumo": "fonte: G1"
     }
   ]
 }
