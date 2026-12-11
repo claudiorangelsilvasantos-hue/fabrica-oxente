@@ -136,6 +136,7 @@ jobs:
               git fetch origin main
               python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
               git reset --soft origin/main
+              git reset -q  # esvazia o índice: o commit leva SÓ o posted.json, sem reverter código publicado enquanto a execução rodava
               git add posted.json
               git diff --cached --quiet || git commit -m "Reel entregue: $(date -u +%Y-%m-%dT%H:%M)"
               if git push origin main; then NET_OK=1; break; fi
@@ -219,6 +220,7 @@ jobs:
             git fetch origin main
             python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
             git reset --soft origin/main
+            git reset -q  # esvazia o índice: o commit leva SÓ o posted.json, sem reverter código publicado enquanto a execução rodava
             git add posted.json
             git diff --cached --quiet || git commit -m "$MSG"
             if git push origin main; then NET_OK=1; break; fi
@@ -271,6 +273,7 @@ jobs:
             git fetch origin main
             python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
             git reset --soft origin/main
+            git reset -q  # esvazia o índice: o commit leva SÓ o posted.json, sem reverter código publicado enquanto a execução rodava
             git add posted.json
             git diff --cached --quiet || git commit -m "Criar entregue: ${{ github.event.inputs.tema }}"
             if git push origin main; then NET_OK=1; break; fi
