@@ -421,12 +421,18 @@
     },
     {
       "chave": "popline|:biel-critica-vitoria-anitta-premio-multishow-levam-essa-premiacao-serio",
-      "titulo": "Biel critica vitória de Anitta no Prêmio Multishow: “Como levam essa premiação à sério?”",
+      "titulo": "BIEL CRITICA VITÓRIA DE ANITTA NO PRÊMIO MULTISHOW: “COMO LEVAM ESSA PREMIAÇÃO À SÉRIO?”",
       "fonte": "POPline |",
       "link": "https://portalpopline.com.br/biel-critica-vitoria-anitta-premio-multishow/",
-      "data": "2026-12-11T02:38:24.245485+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T02:38:24.245485+00:00"
+      "data": "2026-12-11T02:38:47.718738+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 8.5,
+      "entregue_em": "2026-12-10T23:38:47.722214-03:00",
+      "tipo": "automatico",
+      "id_curto": "4f4bed042e",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
