@@ -101,6 +101,15 @@
         "https://natelinha.uol.com.br/rss/noticias.xml"
       ],
       "ativa": true
+    },
+    {
+      "nome": "TVPop",
+      "fonte": "TVPop",
+      "capa": "https://www.tvpop.com.br/",
+      "feeds": [
+        "https://www.tvpop.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
