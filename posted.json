@@ -1162,12 +1162,18 @@
     },
     {
       "chave": "léodias:jottape-revela-prejuizo-mil-desistir-fazenda-entenda",
-      "titulo": "Jottapê revela prejuízo de R$ 100 mil após desistir de “A Fazenda 18”; entenda",
+      "titulo": "JOTTAPÊ REVELA PREJUÍZO DE R$ 100 MIL APÓS DESISTIR DE “A FAZENDA 18”; ENTENDA",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/reality-show/jottape-revela-prejuizo-de-r-100-mil-apos-desistir-de-a-fazenda-18-entenda",
-      "data": "2026-12-11T15:23:55.935928+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T15:23:55.935928+00:00"
+      "data": "2026-12-11T15:24:30.843917+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 14.0,
+      "entregue_em": "2026-12-11T12:24:30.886199-03:00",
+      "tipo": "automatico",
+      "id_curto": "88cfa3a5f6",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
