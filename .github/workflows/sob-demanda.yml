@@ -42,6 +42,11 @@ on:
         required: false
         default: ''
         type: string
+      video_file_id_2:
+        description: 'Só no JUNTAR: o file_id do SEGUNDO vídeo — o bot repassa os dois e o produzir.py une os vídeos e devolve o MP4 no chat.'
+        required: false
+        default: ''
+        type: string
 
 # Fila própria, separada da fábrica: um disparo sob demanda
 # nunca espera o loop do piloto automático nem é cancelado
@@ -119,16 +124,17 @@ jobs:
       # CRIAR POST / CRIAR CARROSSEL: produz UM post do assunto
       # e termina. (Cópia do passo de mesmo nome no fabrica.yml.)
       - name: Criar post ou carrossel sob demanda (CRIAR)
-        if: ${{ github.event.inputs.modo == 'criar_post' || github.event.inputs.modo == 'criar_carrossel' }}
+        if: ${{ github.event.inputs.modo == 'criar_post' || github.event.inputs.modo == 'criar_carrossel' || github.event.inputs.modo == 'juntar' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          MODO_CRIAR: ${{ github.event.inputs.modo == 'criar_carrossel' && 'carrossel' || 'post' }}
+          MODO_CRIAR: ${{ github.event.inputs.modo == 'criar_carrossel' && 'carrossel' || github.event.inputs.modo == 'juntar' && 'juntar' || 'post' }}
           TEMA: ${{ github.event.inputs.tema }}
           FOTOS_USUARIO: ${{ github.event.inputs.fotos }}
           VIDEO_FILE_ID: ${{ github.event.inputs.video_file_id }}
+          VIDEO_FILE_ID_2: ${{ github.event.inputs.video_file_id_2 }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"
