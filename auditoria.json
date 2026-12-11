@@ -260,6 +260,15 @@
       "acao": "ativar_fonte",
       "qtd": 0,
       "resumo": "fonte: G1"
+    },
+    {
+      "ts": "2026-12-11T20:52:46-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "open",
+      "qtd": 0,
+      "resumo": "ligou a fábrica"
     }
   ]
 }
