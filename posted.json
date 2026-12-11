@@ -1803,12 +1803,18 @@
     },
     {
       "chave": "papelpop:ivete-sangalo-aquece-carnaval-musica-salvador-city-ouca",
-      "titulo": "Ivete Sangalo aquece para o Carnaval 2027 com a música “Salvador City”; ouça",
+      "titulo": "IVETE SANGALO AQUECE PARA O CARNAVAL 2027 COM A MÚSICA “SALVADOR CITY”; OUÇA",
       "fonte": "Papelpop",
       "link": "https://www.papelpop.com/2026/12/ivete-sangalo-aquece-para-o-carnaval-2027-com-a-musica-salvador-city-ouca/",
-      "data": "2026-12-11T22:59:15.725975+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T22:59:15.725975+00:00"
+      "data": "2026-12-11T22:59:43.139027+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.0,
+      "entregue_em": "2026-12-11T19:59:43.141153-03:00",
+      "tipo": "automatico",
+      "id_curto": "66eac80706",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
