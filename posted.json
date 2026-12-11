@@ -1419,12 +1419,18 @@
     },
     {
       "chave": "caras:anos-cantora-comanda-fazenda-cavalos-avaliados-milhao-virou-refugio-parana",
-      "titulo": "Aos 23 anos, cantora comanda fazenda com cavalos avaliados em R$ 1 milhão que virou refúgio no Paraná",
+      "titulo": "AOS 23 ANOS, CANTORA COMANDA FAZENDA COM CAVALOS AVALIADOS EM R$ 1 MILHÃO QUE VIROU REFÚGIO NO PARANÁ",
       "fonte": "Caras",
       "link": "https://caras.com.br/atualidades/23-anos-cantora-fazenda-cavalos-1-milhao-refugio-parana.phtml",
-      "data": "2026-12-11T17:55:46.216908+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T17:55:46.216908+00:00"
+      "data": "2026-12-11T17:56:24.381895+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 12.0,
+      "entregue_em": "2026-12-11T14:56:24.388402-03:00",
+      "tipo": "automatico",
+      "id_curto": "e1bd11ed34",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
