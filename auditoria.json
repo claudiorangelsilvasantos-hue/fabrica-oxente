@@ -179,6 +179,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "descartado: LÉO FOGUETE X SIMONE MENDES: O QUE CADA UM DIZ SOB"
+    },
+    {
+      "ts": "2026-12-11T19:54:16-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "add_fonte",
+      "qtd": 0,
+      "resumo": "fonte: G1"
     }
   ]
 }
