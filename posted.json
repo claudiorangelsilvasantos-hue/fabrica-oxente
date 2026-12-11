@@ -842,8 +842,10 @@
       "entregue_em": "2026-12-11T09:55:08.565333-03:00",
       "tipo": "automatico",
       "id_curto": "0aa45379b2",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T09:58:03-03:00"
     },
     {
       "chave": "popline:minha-primeira-vez-menina-conta-diego-martins",
