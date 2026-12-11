@@ -197,6 +197,15 @@
       "acao": "tirar_fonte",
       "qtd": 0,
       "resumo": "fonte: G1"
+    },
+    {
+      "ts": "2026-12-11T19:57:53-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "refazer",
+      "qtd": 1,
+      "resumo": "versão mais longa: FAZENDA 18: RECORD IGNORA ACUSAÇÕES DE ANA BRUNA C"
     }
   ]
 }
