@@ -1573,23 +1573,12 @@
       "data": "2026-12-11T22:37:31.100274+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 10,
+      "nota": 10.0,
       "entregue_em": "2026-12-11T19:37:31.104678-03:00",
       "tipo": "automatico",
       "id_curto": "222b0b42d6",
-      "pub_status": "descartado",
-      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
-      "quem_id": 5020739718,
-      "clicado_em": "2026-12-11T19:38:14-03:00"
-    },
-    {
-      "chave": "metropoles:quem-deve-ficar-fazenda-enquete-tem-disputa-acirrada-veja",
-      "titulo": "Quem deve ficar em A Fazenda 18? Enquete tem disputa acirrada; veja",
-      "fonte": "Metropoles",
-      "link": "https://www.metropoles.com/entretenimento/quem-deve-ficar-em-a-fazenda-18-enquete-tem-disputa-acirrada-veja",
-      "data": "2026-12-11T22:38:12.152646+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T22:38:12.152646+00:00"
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
