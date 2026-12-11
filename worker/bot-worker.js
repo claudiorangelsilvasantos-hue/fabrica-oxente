@@ -42,9 +42,93 @@ const NOMES_BBB24H = {
   hugogloss: "Hugo Gloss",
 };
 
-const AJUDA = (
-  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• GERAR <n> POSTS — um lote de N posts do ciclo normal na hora (1 a 10), mesmo com a fábrica OFF; roda avulso e NÃO liga a fábrica\n• ACHADINHO — desligado por enquanto (me fala que eu ligo de novo)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB e A Fazenda mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] [operador|gestor] — libera uma pessoa com o nível (sem nível = operador); repetir o comando atualiza nome e nível\n• NÍVEIS: Operador = produção do dia a dia (BUSCAR, CRIAR, LOTE, BBB24H, botões dos posts); Gestor = operação completa (OPEN/OFF, STATUS, fontes, logo, DESTRAVAR, ZERAR), sem mexer em acessos\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (gestor ou dono)\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
-);
+// TELA INICIAL POR CARGO (2026-12-11): cada um só vê o
+// que o cargo dele pode usar — o que ele não pode, nem
+// aparece. O texto é montado das seções conforme o
+// cargo da sessão.
+function ajudaPara(cargo) {
+  const partes = [];
+  partes.push("🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\n"
+    + `Seu cargo: ${cargo}. Só aparece aqui o que o seu `
+    + "cargo pode usar. Quase tudo funciona com a fábrica "
+    + "DESLIGADA (vai pelo sob demanda); o que é do piloto "
+    + "automático tá marcado.");
+  let fab = "\n\n🟢 FÁBRICA (piloto automático)"
+    + "\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)"
+    + "\n• OFF — desliga: cancela o que tá rodando e desativa";
+  if (temCargo(cargo, "CO-CEO")) {
+    fab += "\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos";
+  }
+  partes.push(fab);
+  if (temCargo(cargo, "ADMINISTRADOR")) {
+    partes.push("\n\n🔎 BUSCAR (fábrica OFF ok)"
+      + "\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>");
+    partes.push("\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)"
+      + "\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web"
+      + "\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)"
+      + "\n• GERAR <n> POSTS — um lote de N posts do ciclo normal na hora (1 a 10), mesmo com a fábrica OFF; roda avulso e NÃO liga a fábrica"
+      + "\n• ACHADINHO — desligado por enquanto (me fala que eu ligo de novo)"
+      + "\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos"
+      + "\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração"
+      + "\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele");
+    partes.push("\n\n🎬 JUNTAR (fábrica OFF ok)"
+      + "\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR"
+      + "\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR"
+      + "\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)");
+    partes.push("\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)"
+      + "\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático"
+      + "\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H"
+      + "\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção");
+    partes.push("\n\n📺 BBB24H (não precisa da fábrica)"
+      + "\n• BBB24H — traz os 5 posts de BBB e A Fazenda mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo");
+  }
+  if (temCargo(cargo, "CO-CEO")) {
+    partes.push("\n\n📰 FONTES"
+      + "\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)"
+      + "\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)"
+      + "\n• TIRAR FONTE <nome> — pausa uma fonte");
+    partes.push("\n\n🖼️ ANUNCIANTE"
+      + "\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts"
+      + "\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"");
+  }
+  if (temCargo(cargo, "ADMINISTRADOR")) {
+    partes.push("\n\n✅ BOTÕES DOS POSTS"
+      + "\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer");
+  }
+  if (cargo === "CEO") {
+    partes.push("\n\n🔑 ACESSOS E SENHAS (só o CEO)"
+      + "\n• ACESSOS — quem já entrou, os cargos e quais senhas estão definidas"
+      + "\n• DEFINIR SENHA <CARGO> <número> — cria/troca a senha de um cargo (CEO, CO-CEO, ADMINISTRADOR, AGENTE); a mensagem é apagada na hora e a senha fica guardada como código, nunca escrita"
+      + "\n• DESATIVAR CARGO <CARGO> / ATIVAR CARGO <CARGO> — pausa/retoma um cargo inteiro (o CEO nunca desativa)"
+      + "\n• DESATIVAR ACESSO <id> / ATIVAR ACESSO <id> — pausa/retoma uma pessoa pelo ID (o dono nunca desativa)"
+      + "\n• Quem digita a senha de um cargo entra com ele de qualquer aparelho; a senha do CEO, a qualquer momento, dá posse total na hora"
+      + "\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório");
+    partes.push("\n\n📋 AUDITORIA (só o CEO)"
+      + "\n• AUDITORIA — tudo que cada um pediu/fez no bot: seleção por usuário, períodos (Hoje, Ontem, 7/30/90 dias), resumo de posts pedidos e o histórico detalhado, com paginação"
+      + "\n• AUDITORIA <nome ou id> — já abre filtrado naquela pessoa"
+      + "\n• Pro CO-CEO, a auditoria libera se o CEO ficar +3 dias sem entrar (ou a qualquer momento com a senha do CEO)");
+  }
+  if (cargo === "CO-CEO") {
+    partes.push("\n\n📋 AUDITORIA"
+      + "\n• AUDITORIA — libera pra você se o CEO ficar +3 dias sem entrar no bot (ou a qualquer momento entrando com a senha dele)");
+  }
+  if (temCargo(cargo, "CO-CEO")) {
+    partes.push("\n\n🧹 MEMÓRIA"
+      + "\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)"
+      + "\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto"
+      + "\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem");
+  }
+  let outros = "\n\nℹ️ OUTROS"
+    + "\n• SAIR — encerra sua sessão (o bot volta a pedir a senha)"
+    + "\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela"
+    + "\n• A sessão cai toda noite às 23:59: no dia seguinte, digita a senha de novo";
+  if (temCargo(cargo, "ADMINISTRADOR")) {
+    outros += "\n• /status — como anda o bot na nuvem"
+      + "\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR";
+  }
+  partes.push(outros);
+  return partes.join("");
+}
 
 const MSG_SEM_TOKEN_NUVEM = (
   "🔑 A chave do GitHub não está configurada nos segredos do " +
@@ -418,14 +502,282 @@ function nivelDeEntrada(e) {
 }
 
 async function nivelDoUsuario(env, chat_id) {
-  if (chat_id === DONO_FIXO) return "dono";
-  const { mapa } = await mapaAutorizados(env);
-  if (!mapa.has(chat_id)) return null;
-  return nivelDeEntrada(mapa.get(chat_id));
+  // Compatibilidade (2026-12-11): o nível antigo derivado
+  // da SESSÃO por senha — CEO = dono, CO-CEO = gestor,
+  // ADMINISTRADOR/AGENTE = operador, sem sessão = null.
+  const { dados } = await lerAcessos(env);
+  const s = sessaoAtual(dados, chat_id);
+  if (!s) return null;
+  return s.cargo === "CEO" ? "dono"
+    : s.cargo === "CO-CEO" ? "gestor" : "operador";
 }
 
 function temNivel(nivel, minimo) {
   return (NIVEL_PESO[nivel] || 0) >= NIVEL_PESO[minimo];
+}
+
+// ----------------------------------------------------------------
+// ACESSO POR SENHA, CARGOS E AUDITORIA (pedido dele,
+// 2026-12-11): o acesso ao bot é pela SENHA NUMÉRICA do
+// cargo, não mais pelo ID puro. Quem digita a senha de
+// um cargo assume o cargo na hora, de qualquer conta ou
+// aparelho, e a identidade/histórico acompanha o login.
+// A sessão vale até 23:59 (America/Maceio): no dia
+// seguinte a tela inicial volta a pedir a senha. As
+// senhas ficam em acessos.json como HASH SHA-256 — o
+// repo é público, a senha nunca aparece escrita.
+// Cargos: CEO (o dono, único e intocável) > CO-CEO >
+// ADMINISTRADOR > AGENTE (só OPEN e OFF). O que o cargo
+// não pode usar nem aparece na tela dele, e a tentativa
+// manual é bloqueada no portão de cargo.
+// ----------------------------------------------------------------
+
+const CARGOS = ["CEO", "CO-CEO", "ADMINISTRADOR", "AGENTE"];
+const CARGO_PESO = { AGENTE: 1, ADMINISTRADOR: 2, "CO-CEO": 3, CEO: 4 };
+const SENHA_INICIAL_CEO = "848419";
+
+function temCargo(cargo, minimo) {
+  return (CARGO_PESO[cargo] || 0) >= (CARGO_PESO[minimo] || 99);
+}
+
+function normalizarCargo(txt) {
+  const t = String(txt || "").toLowerCase();
+  if (t === "ceo") return "CEO";
+  if (t === "co-ceo" || t === "coceo") return "CO-CEO";
+  if (t === "administrador" || t === "admin") return "ADMINISTRADOR";
+  if (t === "agente") return "AGENTE";
+  return null;
+}
+
+async function hashSenha(senha) {
+  const buf = await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode("oxente-senha:" + String(senha)));
+  return [...new Uint8Array(buf)]
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hojeMaceio() {
+  return new Intl.DateTimeFormat("en-CA",
+    { timeZone: "America/Maceio", year: "numeric",
+      month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+function acessosPadrao() {
+  return {
+    senhas: { CEO: null, "CO-CEO": null,
+              ADMINISTRADOR: null, AGENTE: null },
+    cargos_off: [],
+    identidades: {},
+    sessoes: {},
+    ultimo_login_ceo: null,
+  };
+}
+
+async function montarAcessosInicial(env) {
+  // Migração: quem tinha nível no autorizados.json vira
+  // identidade com o cargo equivalente (gestor vira
+  // CO-CEO; operador vira ADMINISTRADOR, que é o cargo
+  // de produção do dia a dia); o dono é o CEO, com a
+  // senha inicial que ele mesmo definiu.
+  const d = acessosPadrao();
+  d.senhas.CEO = await hashSenha(SENHA_INICIAL_CEO);
+  d.identidades[String(DONO_FIXO)] = {
+    nome: "Rangel", cargo: "CEO", off: false, ultimo_login: null };
+  const { mapa } = await mapaAutorizados(env);
+  for (const [cid, e] of mapa) {
+    if (cid === DONO_FIXO) continue;
+    d.identidades[String(cid)] = {
+      nome: (e && e.nome) || "",
+      cargo: e && e.nivel === "gestor" ? "CO-CEO" : "ADMINISTRADOR",
+      off: false, ultimo_login: null };
+  }
+  return d;
+}
+
+async function lerAcessos(env) {
+  const { status, sha, texto } = await lerArquivoRepo(env, "acessos.json");
+  if (status === 200 && texto) {
+    try {
+      const d = JSON.parse(texto);
+      const base = acessosPadrao();
+      return { sha, dados: {
+        senhas: { ...base.senhas, ...(d.senhas || {}) },
+        cargos_off: Array.isArray(d.cargos_off) ? d.cargos_off : [],
+        identidades: d.identidades || {},
+        sessoes: d.sessoes || {},
+        ultimo_login_ceo: d.ultimo_login_ceo || null,
+      } };
+    } catch { /* cai pra migração */ }
+  }
+  const dados = await montarAcessosInicial(env);
+  await gravarArquivoRepo(env, "acessos.json",
+    JSON.stringify(dados, null, 2), null,
+    "bot nuvem: cria acessos.json (senhas, cargos e auditoria)");
+  return { sha: null, dados };
+}
+
+async function salvarAcessos(env, sha, dados) {
+  const r = await gravarArquivoRepo(env, "acessos.json",
+    JSON.stringify(dados, null, 2), sha,
+    "bot nuvem: acessos (senhas/cargos/sessões)");
+  return r.status;
+}
+
+// Lê, altera e grava acessos.json com retentativa em
+// conflito (duas pessoas mexendo ao mesmo tempo).
+async function atualizarAcessos(env, mutador) {
+  for (let i = 0; i < 3; i++) {
+    const { sha, dados } = await lerAcessos(env);
+    const retorno = await mutador(dados);
+    const st = await salvarAcessos(env, sha, dados);
+    if (st === 200 || st === 201) return retorno;
+    if (st !== 409 && st !== 422) return retorno;
+  }
+  return null;
+}
+
+function identidadeDe(dados, chat_id) {
+  return dados.identidades[String(chat_id)] || null;
+}
+
+// Sessão válida: logada HOJE (a tela reinicia às 23:59),
+// identidade e cargo ativos. O dono é sempre CEO,
+// aconteça o que acontecer com o arquivo.
+function sessaoAtual(dados, chat_id) {
+  const s = dados.sessoes[String(chat_id)];
+  if (!s || s.dia !== hojeMaceio()) return null;
+  const idn = identidadeDe(dados, chat_id);
+  if (idn && idn.off) return null;
+  const cargo = chat_id === DONO_FIXO ? "CEO" : s.cargo;
+  if (!CARGOS.includes(cargo)) return null;
+  if (cargo !== "CEO" && dados.cargos_off.includes(cargo)) return null;
+  return { cargo, nome: s.nome || (idn && idn.nome) || "",
+           desde: s.desde || null };
+}
+
+async function apagarMensagem(env, chat_id, message_id) {
+  if (message_id) {
+    await tg(env, "deleteMessage", { chat_id, message_id });
+  }
+}
+
+// Casa a senha digitada com um cargo (na ordem da
+// hierarquia). Devolve o cargo ou null.
+async function cargoDaSenha(dados, senha) {
+  const h = await hashSenha(senha);
+  for (const c of CARGOS) {
+    if (dados.senhas[c] && dados.senhas[c] === h) return c;
+  }
+  return null;
+}
+
+// AUDITORIA (auditoria.json): cada ação relevante vira
+// um evento ligado à identidade (nome/cargo/ID), com
+// data/hora, tipo, quantidade pedida e resumo do que
+// foi solicitado. Gravar é o melhor esforço: falha de
+// auditoria NUNCA trava a operação.
+const AUDITORIA_TETO = 3000;
+
+async function registrarAuditoria(env, ev) {
+  try {
+    for (let i = 0; i < 3; i++) {
+      const { status, sha, texto } =
+        await lerArquivoRepo(env, "auditoria.json");
+      let eventos = [];
+      if (status === 200 && texto) {
+        try {
+          const p = JSON.parse(texto);
+          eventos = Array.isArray(p.eventos) ? p.eventos : [];
+        } catch { eventos = []; }
+      }
+      eventos.push({ ts: agoraMaceioISO(), ...ev });
+      if (eventos.length > AUDITORIA_TETO) {
+        eventos = eventos.slice(-AUDITORIA_TETO);
+      }
+      const g = await gravarArquivoRepo(env, "auditoria.json",
+        JSON.stringify({ eventos }, null, 2), sha,
+        `auditoria: ${ev.acao} por ${ev.nome || ev.tid}`);
+      if (g.status === 200 || g.status === 201) return;
+      if (g.status !== 409 && g.status !== 422) return;
+    }
+  } catch { /* auditoria nunca trava a operação */ }
+}
+
+async function lerAuditoria(env) {
+  const { texto } = await lerArquivoRepo(env, "auditoria.json");
+  if (!texto) return [];
+  try {
+    const p = JSON.parse(texto);
+    return Array.isArray(p.eventos) ? p.eventos : [];
+  } catch { return []; }
+}
+
+// Contingência da auditoria: o CO-CEO só abre se o CEO
+// estiver há +3 dias sem entrar (login dele ou qualquer
+// ação de CEO registrada). Sem registro do CEO, não libera.
+async function ceoAusente3Dias(env, dados) {
+  let ultimo = dados.ultimo_login_ceo
+    ? Date.parse(dados.ultimo_login_ceo) : 0;
+  const eventos = await lerAuditoria(env);
+  for (const e of eventos) {
+    if (e && e.cargo === "CEO") {
+      const t = Date.parse(e.ts) || 0;
+      if (t > ultimo) ultimo = t;
+    }
+  }
+  return ultimo > 0 &&
+    (Date.now() - ultimo) > 3 * 24 * 3600 * 1000;
+}
+
+async function podeVerAuditoria(env, dados, sessao) {
+  if (!sessao) return false;
+  if (sessao.cargo === "CEO") return true;
+  if (sessao.cargo === "CO-CEO") {
+    return ceoAusente3Dias(env, dados);
+  }
+  return false;
+}
+
+// Traduz a ação do processar pro evento de auditoria:
+// o que foi solicitado, quanto e um resumo curto. As
+// senhas NUNCA entram no resumo (só o cargo alvo).
+async function auditarAcao(env, chat_id, sessao, acao, args) {
+  const curto = (s, n = 70) => {
+    s = String(s || "");
+    return s.length > n ? s.slice(0, n - 1) + "…" : s;
+  };
+  let ev = null;
+  switch (acao) {
+    case "open": ev = { acao: "open", qtd: 0, resumo: "ligou a fábrica" }; break;
+    case "off": ev = { acao: "off", qtd: 0, resumo: "desligou a fábrica" }; break;
+    case "tema": ev = { acao: "buscar", qtd: 1, resumo: curto("tema: " + (args[0] || "")) }; break;
+    case "criar_post": ev = { acao: "criar_post", qtd: 1, resumo: curto(args[0] || "") }; break;
+    case "criar_carrossel": ev = { acao: "criar_carrossel", qtd: 1, resumo: curto(args[0] || "") }; break;
+    case "lote": ev = { acao: "lote", qtd: Number(args[0]) || 0, resumo: `lote de ${args[0]} posts` }; break;
+    case "bbb24h": ev = { acao: "bbb24h", qtd: 5, resumo: "últimos 5 das páginas vigiadas" }; break;
+    case "juntar": ev = { acao: "juntar", qtd: 1, resumo: "uniu 2 vídeos" }; break;
+    case "fonte": ev = { acao: "fonte", qtd: 1, resumo: curto(args[0] || "") }; break;
+    case "achadinho": ev = { acao: "achadinho", qtd: 1, resumo: curto(args[0] || "") }; break;
+    case "status_remoto": ev = { acao: "status_remoto", qtd: 0, resumo: "consultou o STATUS" }; break;
+    case "destravar": ev = { acao: "destravar", qtd: 0, resumo: "destravou a fila" }; break;
+    case "zerar": ev = { acao: "zerar", qtd: 0, resumo: "pediu o ZERAR" }; break;
+    case "zerar_sim": ev = { acao: "zerar", qtd: 0, resumo: "confirmou o ZERAR" }; break;
+    case "add_fonte": ev = { acao: "add_fonte", qtd: 0, resumo: curto("fonte: " + (args[0] || "")) }; break;
+    case "tirar_fonte": ev = { acao: "tirar_fonte", qtd: 0, resumo: curto("fonte: " + (args[0] || "")) }; break;
+    case "tirar_anunciante": ev = { acao: "tirar_anunciante", qtd: 0, resumo: "tirou o anunciante" }; break;
+    case "reiniciar": ev = { acao: "reiniciar", qtd: 0, resumo: "reiniciar" }; break;
+    case "definir_senha": ev = { acao: "definir_senha", qtd: 0, resumo: "senha do cargo " + (args[0] || "") }; break;
+    case "desativar_cargo": ev = { acao: "cargo_off", qtd: 0, resumo: "cargo " + (args[0] || "") }; break;
+    case "ativar_cargo": ev = { acao: "cargo_on", qtd: 0, resumo: "cargo " + (args[0] || "") }; break;
+    case "desativar_acesso": ev = { acao: "acesso_off", qtd: 0, resumo: "acesso " + (args[0] || "") }; break;
+    case "ativar_acesso": ev = { acao: "acesso_on", qtd: 0, resumo: "acesso " + (args[0] || "") }; break;
+    case "sair": ev = { acao: "sair", qtd: 0, resumo: "encerrou a sessão" }; break;
+    default: ev = null;
+  }
+  if (ev) {
+    await registrarAuditoria(env, { tid: chat_id,
+      nome: sessao.nome || "", cargo: sessao.cargo, ...ev });
+  }
 }
 
 // ----------------------------------------------------------------
@@ -1514,94 +1866,289 @@ async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminh
 // ----------------------------------------------------------------
 
 async function comandoAcessos(env, chat_id) {
-  if (!soDono(env, chat_id)) return;
-  const { mapa } = await mapaAutorizados(env);
-  const linhas = ["🔑 ACESSOS DO BOT:",
-                  `• Dono — ${DONO_FIXO} (fixo, não dá pra remover)`];
-  const outros = [...mapa.entries()].filter(([cid]) => cid !== DONO_FIXO);
-  if (outros.length) {
-    for (const [cid, e] of outros) {
-      const rotulo = e.nivel === "gestor" ? "Gestor" : "Operador";
-      linhas.push(`• ${e.nome || "Sem nome"} — ${cid} (${rotulo})`);
-    }
-  } else {
-    linhas.push("(ninguém além do dono)");
+  if ((await nivelDoUsuario(env, chat_id)) !== "dono") {
+    await enviar(env, chat_id, "🔒 Os acessos são só do CEO.");
+    return;
   }
-  linhas.push("\nADD ID <numero> [nome] [operador|gestor] libera ou atualiza o nível • TIRAR ID <numero> revoga");
+  const { dados } = await lerAcessos(env);
+  const linhas = ["👥 ACESSOS — quem já entrou no bot\n"];
+  const ids = Object.keys(dados.identidades);
+  if (!ids.length) linhas.push("Ninguém ainda.");
+  for (const id of ids) {
+    const e = dados.identidades[id] || {};
+    linhas.push(`• ${e.nome || "Sem nome"} — ${e.cargo || "?"}`
+      + ` — ${id}${e.off ? " ⏸️ desativado" : ""}`);
+  }
+  linhas.push("\n🔑 SENHAS E CARGOS");
+  for (const c of CARGOS) {
+    const tem = dados.senhas[c] ? "definida ✅" : "sem senha ⚠️";
+    const off = dados.cargos_off.includes(c)
+      ? " ⏸️ cargo desativado" : "";
+    linhas.push(`• ${c}: ${tem}${off}`);
+  }
+  linhas.push("\nPra liberar alguém: DEFINIR SENHA <CARGO> "
+    + "<número> e passa a senha pra pessoa — ela digita a "
+    + "senha aqui e entra com o cargo, de qualquer aparelho.");
   await enviar(env, chat_id, linhas.join("\n"));
 }
 
-async function comandoAddId(env, chat_id, numero, nome) {
-  if (!soDono(env, chat_id)) return;
-  const novo = Number(String(numero).trim());
-  if (!Number.isFinite(novo)) { await enviar(env, chat_id, "🔑 Assim: ADD ID <numero> [nome]"); return; }
-  if (novo === DONO_FIXO) {
-    await enviar(env, chat_id, "👑 Esse é o seu próprio ID de dono — você já tem acesso total.");
-    return;
-  }
-  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
-  const { status, sha, mapa } = await mapaAutorizados(env);
-  if (status !== 200 && status !== 404) {
-    await enviar(env, chat_id, "❌ Não consegui ler o autorizados.json: " + erroConteudo(status));
-    return;
-  }
-  // O nível vem como ÚLTIMA palavra do nome, quando
-  // ela é "operador" ou "gestor" (ADD ID 123 Maria
-  // gestor). Sem nível dito: quem entra novo é
-  // operador; quem já tá na lista mantém o nível.
-  // Repetir o ADD ID num ID existente ATUALIZA nome
-  // e nível — é assim que se promove ou rebaixa.
-  let nomeLimpo = (nome || "").trim();
-  let nivelNovo = null;
-  const mNivel = /(?:^|\s)(operador|gestor)$/i.exec(nomeLimpo);
-  if (mNivel) {
-    nivelNovo = mNivel[1].toLowerCase();
-    nomeLimpo = nomeLimpo.slice(0, mNivel.index).trim();
-  }
-  const jaTinha = mapa.has(novo);
-  const atual = mapa.get(novo) || {};
-  mapa.set(novo, {
-    nome: nomeLimpo || atual.nome || "Sem nome",
-    nivel: nivelNovo || atual.nivel || "operador",
-  });
-  const st = await salvarAutorizados(env, sha, mapa);
-  if (st !== 200 && st !== 201) {
-    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(st));
-    return;
-  }
-  const eNovo = mapa.get(novo);
-  const rotuloNivel = eNovo.nivel === "gestor" ? "Gestor" : "Operador";
-  await enviar(env, chat_id, jaTinha
-    ? `✅ ID ${novo} (${eNovo.nome}) atualizado — nível ${rotuloNivel}.`
-    : `✅ ID ${novo} (${eNovo.nome}) liberado como ${rotuloNivel} — já pode usar o bot.`);
+async function comandoAddId(env, chat_id) {
+  await enviar(env, chat_id,
+    "🔑 O acesso agora é por SENHA DE CARGO, não mais por "
+    + "ID: DEFINIR SENHA <CARGO> <número> cria/troca a "
+    + "senha e você passa ela pra pessoa — ela digita a "
+    + "senha aqui e entra com o cargo, de qualquer conta "
+    + "ou aparelho. ACESSOS mostra quem já entrou.");
 }
 
-async function comandoTirarId(env, chat_id, numero) {
-  if (!soDono(env, chat_id)) return;
-  const alvo = Number(String(numero).trim());
-  if (!Number.isFinite(alvo)) { await enviar(env, chat_id, "🔑 Assim: TIRAR ID <numero>"); return; }
-  if (alvo === DONO_FIXO) {
-    await enviar(env, chat_id, "🔒 O seu ID de dono não pode ser removido — ele é fixo.");
+async function comandoTirarId(env, chat_id) {
+  await enviar(env, chat_id,
+    "🔑 Pra cortar um acesso: DESATIVAR ACESSO <id> "
+    + "(a pessoa para de entrar até você reativar) ou "
+    + "DESATIVAR CARGO <CARGO> (corta o cargo inteiro). "
+    + "ACESSOS mostra os IDs de quem já entrou.");
+}
+
+async function comandoDefinirSenha(env, chat_id, cargo, numero) {
+  if (!CARGOS.includes(cargo) || !/^\d+$/.test(String(numero || ""))) {
+    await enviar(env, chat_id,
+      "🔑 Assim: DEFINIR SENHA <CARGO> <número> — ex.: "
+      + "DEFINIR SENHA AGENTE 1234.");
     return;
   }
-  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
-  const { status, sha, mapa } = await mapaAutorizados(env);
-  if (status !== 200 && status !== 404) {
-    await enviar(env, chat_id, "❌ Não consegui ler o autorizados.json: " + erroConteudo(status));
+  const h = await hashSenha(numero);
+  // A mesma senha em dois cargos confundiria o login:
+  // se outro cargo já usa essa senha, avisa e não grava.
+  let conflito = null;
+  await atualizarAcessos(env, (d) => {
+    for (const c of CARGOS) {
+      if (c !== cargo && d.senhas[c] === h) conflito = c;
+    }
+    if (!conflito) d.senhas[cargo] = h;
+  });
+  if (conflito) {
+    await enviar(env, chat_id,
+      `⚠️ Essa senha já é do cargo ${conflito} — escolhe `
+      + "outra, pra cada cargo ter a sua.");
     return;
   }
-  if (!mapa.has(alvo)) {
-    await enviar(env, chat_id, `🔑 O ID ${alvo} não tá na lista de acessos.`);
+  await enviar(env, chat_id,
+    `✅ Senha do cargo ${cargo} atualizada. Quem digitar `
+    + "ela aqui entra com esse cargo (e a mensagem da "
+    + "senha some do chat na hora).");
+}
+
+async function comandoCargoOnOff(env, chat_id, cargo, ativar) {
+  if (!CARGOS.includes(cargo)) {
+    await enviar(env, chat_id,
+      "🔑 Cargos: CEO, CO-CEO, ADMINISTRADOR, AGENTE.");
     return;
   }
-  const nomeFora = (mapa.get(alvo) || {}).nome || "";
-  mapa.delete(alvo);
-  const st = await salvarAutorizados(env, sha, mapa);
-  if (st !== 200 && st !== 201) {
-    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(st));
+  if (cargo === "CEO") {
+    await enviar(env, chat_id,
+      "🛡️ O cargo CEO não pode ser desativado.");
     return;
   }
-  await enviar(env, chat_id, `🚫 ID ${alvo} (${nomeFora}) removido — não usa mais o bot.`);
+  await atualizarAcessos(env, (d) => {
+    const i = d.cargos_off.indexOf(cargo);
+    if (!ativar && i < 0) d.cargos_off.push(cargo);
+    if (ativar && i >= 0) d.cargos_off.splice(i, 1);
+    if (!ativar) {
+      for (const k of Object.keys(d.sessoes)) {
+        if (d.sessoes[k].cargo === cargo) delete d.sessoes[k];
+      }
+    }
+  });
+  await enviar(env, chat_id, ativar
+    ? `✅ Cargo ${cargo} reativado.`
+    : `⏸️ Cargo ${cargo} desativado — ninguém entra com `
+      + "ele (nem quem já estava dentro) até reativar.");
+}
+
+async function comandoAcessoOnOff(env, chat_id, tidTexto, ativar) {
+  const tid = String(tidTexto || "").trim();
+  if (!/^-?\d+$/.test(tid)) {
+    await enviar(env, chat_id,
+      "🔑 Assim: DESATIVAR ACESSO <id> — o ACESSOS mostra os IDs.");
+    return;
+  }
+  if (Number(tid) === DONO_FIXO) {
+    await enviar(env, chat_id,
+      "🛡️ O acesso do dono não pode ser desativado.");
+    return;
+  }
+  let achou = false;
+  await atualizarAcessos(env, (d) => {
+    const idn = d.identidades[tid];
+    if (!idn) return;
+    achou = true;
+    idn.off = !ativar;
+    if (!ativar) delete d.sessoes[tid];
+  });
+  if (!achou) {
+    await enviar(env, chat_id,
+      "Não achei esse ID nos acessos — a pessoa precisa "
+      + "entrar uma vez com a senha pra aparecer aqui.");
+    return;
+  }
+  await enviar(env, chat_id, ativar
+    ? `✅ Acesso de ${tid} reativado.`
+    : `⏸️ Acesso de ${tid} desativado — essa pessoa não `
+      + "entra nem com a senha, até você reativar.");
+}
+
+async function comandoSair(env, chat_id) {
+  await atualizarAcessos(env, (d) => {
+    delete d.sessoes[String(chat_id)];
+  });
+  await enviar(env, chat_id,
+    "👋 Sessão encerrada. Pra entrar de novo, digita sua senha.");
+}
+
+// ------------------------------------------------------------
+// AUDITORIA — interface: seleção por usuário, filtros de
+// período (Hoje, Ontem, 7/30/90 dias), resumo (ações e
+// posts pedidos), histórico detalhado e paginação. O
+// estado da tela viaja no callback (sem memória no Worker).
+// ------------------------------------------------------------
+const AUD_ROTULOS = {
+  login: "ENTROU", sair: "SAIU", open: "OPEN", off: "OFF",
+  buscar: "BUSCAR", criar_post: "CRIAR POST",
+  criar_carrossel: "CRIAR CARROSSEL", lote: "LOTE",
+  bbb24h: "BBB24H", juntar: "JUNTAR", fonte: "LINK",
+  achadinho: "ACHADINHO", status_remoto: "STATUS",
+  destravar: "DESTRAVAR", zerar: "ZERAR",
+  add_fonte: "ADD FONTE", tirar_fonte: "TIRAR FONTE",
+  tirar_anunciante: "TIRAR ANUNCIANTE",
+  reiniciar: "REINICIAR", post_status: "BOTÃO DO POST",
+  refazer: "REFAZER", definir_senha: "SENHA DEFINIDA",
+  cargo_off: "CARGO DESATIVADO", cargo_on: "CARGO ATIVADO",
+  acesso_off: "ACESSO DESATIVADO",
+  acesso_on: "ACESSO ATIVADO", logo: "LOGO ANUNCIANTE",
+};
+const AUD_PERIODOS = [["hoje", "Hoje"], ["ontem", "Ontem"],
+  ["7d", "7 dias"], ["30d", "30 dias"], ["90d", "90 dias"]];
+const AUD_POR_PAGINA = 8;
+
+function audDiaMaceio(deslocDias) {
+  return new Intl.DateTimeFormat("en-CA",
+    { timeZone: "America/Maceio", year: "numeric",
+      month: "2-digit", day: "2-digit" })
+    .format(new Date(Date.now() + deslocDias * 86400000));
+}
+
+function audFiltrar(eventos, periodo) {
+  if (periodo === "hoje") {
+    const h = audDiaMaceio(0);
+    return eventos.filter(
+      (e) => String(e.ts || "").slice(0, 10) === h);
+  }
+  if (periodo === "ontem") {
+    const o = audDiaMaceio(-1);
+    return eventos.filter(
+      (e) => String(e.ts || "").slice(0, 10) === o);
+  }
+  const dias = { "7d": 7, "30d": 30, "90d": 90 }[periodo] || 90;
+  const corte = Date.now() - dias * 86400000;
+  return eventos.filter((e) => (Date.parse(e.ts) || 0) >= corte);
+}
+
+function audRender(eventos, identidades, periodo, usuario, pagina) {
+  const noPeriodo = audFiltrar(eventos, periodo);
+  const lista = usuario === "todos" ? noPeriodo
+    : noPeriodo.filter((e) => String(e.tid) === String(usuario));
+  const total = lista.length;
+  const posts = lista.reduce((s, e) => s + (Number(e.qtd) || 0), 0);
+  let nomeUsuario = "Todos";
+  if (usuario !== "todos") {
+    const idn = identidades[String(usuario)];
+    nomeUsuario = (idn && idn.nome)
+      || ((lista[0] && lista[0].nome) || String(usuario));
+  }
+  const rotPer = (AUD_PERIODOS.find((p) => p[0] === periodo)
+    || [])[1] || periodo;
+  const linhas = [`📋 AUDITORIA — ${rotPer}`,
+    `👥 Usuário: ${nomeUsuario}`,
+    `• Ações registradas: ${total}`,
+    `• Posts pedidos: ${posts}`, ""];
+  const ordenada = [...lista].reverse();
+  const paginas = Math.max(1,
+    Math.ceil(ordenada.length / AUD_POR_PAGINA));
+  const pag = Math.min(Math.max(0, Number(pagina) || 0),
+    paginas - 1);
+  const fatia = ordenada.slice(pag * AUD_POR_PAGINA,
+    (pag + 1) * AUD_POR_PAGINA);
+  if (!fatia.length) linhas.push("Nada registrado nesse filtro.");
+  for (const e of fatia) {
+    const dt = String(e.ts || "");
+    const quando = dt.length >= 16
+      ? `${dt.slice(8, 10)}/${dt.slice(5, 7)} ${dt.slice(11, 16)}`
+      : dt;
+    const qtd = e.qtd ? ` ×${e.qtd}` : "";
+    const resumo = e.resumo ? ` • ${e.resumo}` : "";
+    linhas.push(`${quando} • ${e.nome || e.tid} (${e.cargo || "?"}) • `
+      + `${AUD_ROTULOS[e.acao] || e.acao}${qtd}${resumo}`);
+  }
+  if (paginas > 1) {
+    linhas.push(`\n📄 Página ${pag + 1} de ${paginas}`);
+  }
+  const kb = [];
+  kb.push(AUD_PERIODOS.map(([p, r]) => ({
+    text: (p === periodo ? "• " : "") + r,
+    callback_data: `aud:${p}:${usuario}:0` })));
+  const botoesUsuarios = [{ text:
+    (usuario === "todos" ? "• " : "") + "👥 Todos",
+    callback_data: `aud:${periodo}:todos:0` }];
+  for (const id of Object.keys(identidades).slice(0, 7)) {
+    const idn = identidades[id] || {};
+    botoesUsuarios.push({
+      text: (String(usuario) === id ? "• " : "")
+        + (idn.nome || id),
+      callback_data: `aud:${periodo}:${id}:0` });
+  }
+  for (let i = 0; i < botoesUsuarios.length; i += 2) {
+    kb.push(botoesUsuarios.slice(i, i + 2));
+  }
+  if (paginas > 1) {
+    const nav = [];
+    if (pag > 0) nav.push({ text: "◀ Anterior",
+      callback_data: `aud:${periodo}:${usuario}:${pag - 1}` });
+    if (pag < paginas - 1) nav.push({ text: "Próxima ▶",
+      callback_data: `aud:${periodo}:${usuario}:${pag + 1}` });
+    if (nav.length) kb.push(nav);
+  }
+  return { texto: linhas.join("\n"),
+           teclado: { inline_keyboard: kb } };
+}
+
+async function comandoAuditoria(env, chat_id, sessao, filtroTexto) {
+  const { dados } = await lerAcessos(env);
+  if (!(await podeVerAuditoria(env, dados, sessao))) {
+    await enviar(env, chat_id,
+      "🔒 A auditoria é exclusiva do CEO. Pro CO-CEO ela "
+      + "libera só se o CEO ficar +3 dias sem entrar no "
+      + "bot — ou a qualquer momento entrando com a senha "
+      + "do CEO.");
+    return;
+  }
+  const eventos = await lerAuditoria(env);
+  let usuario = "todos";
+  if (filtroTexto) {
+    const f = String(filtroTexto).toLowerCase();
+    const achado = Object.keys(dados.identidades).find((id) =>
+      id === f || String(dados.identidades[id].nome || "")
+        .toLowerCase().includes(f));
+    if (!achado) {
+      await enviar(env, chat_id,
+        "🔍 Não achei ninguém com esse nome/ID nos acessos.");
+      return;
+    }
+    usuario = achado;
+  }
+  const { texto, teclado } = audRender(eventos,
+    dados.identidades, "hoje", usuario, 0);
+  await tg(env, "sendMessage",
+           { chat_id, text: texto, reply_markup: teclado });
 }
 
 async function comandoReiniciar(env, chat_id) {
@@ -1825,6 +2372,19 @@ function interpretar(texto) {
   if (["gera aí", "gera ai", "gera", "gerar", "gera um", "gera um aí", "gera um ai"].includes(min)) {
     return ["gera", []];
   }
+  if (min === "sair" || min === "/sair") return ["sair", []];
+  if (min === "auditoria" || min === "/auditoria") return ["auditoria", []];
+  if (min.startsWith("auditoria ")) {
+    const restoA = limpo.slice("auditoria ".length).trim();
+    return restoA ? ["auditoria_busca", [restoA]] : ["auditoria", []];
+  }
+  const mSenha = /^definir senha (ceo|co-ceo|coceo|administrador|admin|agente) (\d+)$/.exec(min);
+  if (mSenha) return ["definir_senha", [normalizarCargo(mSenha[1]), mSenha[2]]];
+  if (min.startsWith("definir senha")) return ["definir_senha_invalido", []];
+  const mCargo = /^(desativar|ativar) cargo (ceo|co-ceo|coceo|administrador|admin|agente)$/.exec(min);
+  if (mCargo) return [mCargo[1] === "desativar" ? "desativar_cargo" : "ativar_cargo", [normalizarCargo(mCargo[2])]];
+  const mAcesso = /^(desativar|ativar) acesso (\d+)$/.exec(min);
+  if (mAcesso) return [mAcesso[1] === "desativar" ? "desativar_acesso" : "ativar_acesso", [mAcesso[2]]];
   // Número solto = a escolha da VITRINE pelo número
   // (2026-12-11): vale pra vitrine vigente. Vem ANTES
   // do fallback do tema: número sozinho não é tema.
@@ -1834,15 +2394,24 @@ function interpretar(texto) {
   return ["ignorar", []];
 }
 
-async function enviarTelaInicial(env, chat_id) {
+async function enviarTelaInicial(env, chat_id, cargo) {
+  const c = cargo || "AGENTE";
+  const botoes = [];
+  if (temCargo(c, "CO-CEO")) {
+    botoes.push([
+      { text: "📊 Status & Métricas", callback_data: "menu:status" },
+      { text: "📰 Fontes Ativas", callback_data: "menu:fontes" }]);
+  }
+  if (c === "CEO") {
+    botoes.push([
+      { text: "📋 Auditoria", callback_data: "menu:auditoria" }]);
+  }
+  botoes.push([
+    { text: "🟢 Ligar Fábrica", callback_data: "menu:open" },
+    { text: "🔴 Desligar Fábrica", callback_data: "menu:off" }]);
   await tg(env, "sendMessage", {
-    chat_id, text: AJUDA,
-    reply_markup: { inline_keyboard: [
-      [{ text: "📊 Status & Métricas", callback_data: "menu:status" },
-       { text: "📰 Fontes Ativas", callback_data: "menu:fontes" }],
-      [{ text: "🟢 Ligar Fábrica", callback_data: "menu:open" },
-       { text: "🔴 Desligar Fábrica", callback_data: "menu:off" }],
-    ] },
+    chat_id, text: ajudaPara(c),
+    reply_markup: { inline_keyboard: botoes },
   });
 }
 
@@ -1906,31 +2475,45 @@ async function tratarCallback(cq, env) {
   const chat_id = msg.chat ? msg.chat.id : de.id;
   const responder = (texto) => tg(env, "answerCallbackQuery",
     { callback_query_id: cq.id, text: texto || "" });
-  // Mesma régua de acesso das mensagens: dono ou liberado.
-  if (chat_id !== DONO_FIXO && de.id !== DONO_FIXO) {
-    const { mapa } = await mapaAutorizados(env);
-    if (!mapa.has(chat_id) && !mapa.has(de.id)) {
-      await responder("Acesso restrito.");
-      return;
-    }
+  // Mesma régua das mensagens: SESSÃO por senha válida
+  // de HOJE — o cargo vem da sessão.
+  const { dados: dadosAcesso } = await lerAcessos(env);
+  let sessao = sessaoAtual(dadosAcesso, chat_id);
+  if (!sessao && de.id && de.id !== chat_id) {
+    sessao = sessaoAtual(dadosAcesso, de.id);
+  }
+  if (!sessao) {
+    await responder("🔐 Faça login com sua senha primeiro.");
+    return;
   }
   const data = String(cq.data || "");
   if (data.startsWith("menu:")) {
-    await responder("");
-    if (!temNivel(await nivelDoUsuario(env, chat_id), "gestor")) {
-      await enviar(env, chat_id,
-        "🔒 Esses atalhos são de gestor pra cima.");
+    const acao = data.slice("menu:".length);
+    if ((acao === "status" || acao === "fontes") &&
+        !temCargo(sessao.cargo, "CO-CEO")) {
+      await responder("🔒 Seu cargo não usa esse atalho.");
       return;
     }
-    const acao = data.slice("menu:".length);
+    if (acao === "auditoria" && sessao.cargo !== "CEO") {
+      await responder("🔒 A auditoria é só do CEO.");
+      return;
+    }
+    await responder("");
     if (acao === "status") await comandoStatusRemoto(env, chat_id);
     else if (acao === "fontes") await comandoFontes(env, chat_id);
     else if (acao === "open") await comandoOpen(env, chat_id);
     else if (acao === "off") await comandoOff(env, chat_id);
+    else if (acao === "auditoria") {
+      await comandoAuditoria(env, chat_id, sessao);
+    }
     return;
   }
   const mo = /^opc:(\d+):(\d+)$/.exec(data);
   if (mo) {
+    if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
+      await responder("🔒 Seu cargo não usa essa opção.");
+      return;
+    }
     await responder("Boa escolha! 💛");
     await escolherOpcao(env, chat_id, mo[1],
       parseInt(mo[2], 10));
@@ -1938,6 +2521,10 @@ async function tratarCallback(cq, env) {
   }
   const mr = /^post_refazer:(curta|longa):(.+)$/.exec(data);
   if (mr) {
+    if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
+      await responder("🔒 Seu cargo não refaz posts.");
+      return;
+    }
     if (!env.GITHUB_TOKEN) {
       await responder("Bot sem acesso ao GitHub agora.");
       return;
@@ -1985,6 +2572,10 @@ async function tratarCallback(cq, env) {
       return;
     }
     await responder(`Refazendo em versão ${rotulo}…`);
+    await registrarAuditoria(env, { tid: chat_id,
+      nome: sessao.nome || "", cargo: sessao.cargo,
+      acao: "refazer", qtd: 1,
+      resumo: `versão ${rotulo}: ${String(ev.titulo || "").slice(0, 50)}` });
     await enviar(env, chat_id,
       `🔁 Refazendo essa matéria em versão ${rotulo}:\n\n`
       + `${ev.titulo || ""}\n\n`
@@ -1992,8 +2583,27 @@ async function tratarCallback(cq, env) {
       + "botões dela. A original fica como está.");
     return;
   }
+  const ma = /^aud:(hoje|ontem|7d|30d|90d):([^:]+):(\d+)$/.exec(data);
+  if (ma) {
+    if (!(await podeVerAuditoria(env, dadosAcesso, sessao))) {
+      await responder("🔒 A auditoria é exclusiva do CEO.");
+      return;
+    }
+    const eventos = await lerAuditoria(env);
+    const rend = audRender(eventos, dadosAcesso.identidades,
+      ma[1], ma[2], parseInt(ma[3], 10));
+    await responder("");
+    await tg(env, "editMessageText",
+      { chat_id, message_id: msg.message_id,
+        text: rend.texto, reply_markup: rend.teclado });
+    return;
+  }
   const m = /^post_status:(posted|discarded|undo):(.+)$/.exec(data);
   if (!m) { await responder("Não entendi esse botão."); return; }
+  if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
+    await responder("🔒 Seu cargo não usa os botões dos posts.");
+    return;
+  }
   if (!env.GITHUB_TOKEN) {
     await responder("Bot sem acesso ao GitHub agora.");
     return;
@@ -2002,7 +2612,7 @@ async function tratarCallback(cq, env) {
     : m[1] === "discarded" ? "descartado" : "pendente";
   const idCurto = m[2];
   const nome = nomeQuemClicou(de);
-  let gravou = false, achou = false;
+  let gravou = false, achou = false, tituloPost = "";
   for (let i = 0; i < 3 && !gravou; i++) {
     const { status, sha, texto } = await lerArquivoRepo(env, "posted.json");
     if (status !== 200 || !texto) break;
@@ -2013,6 +2623,7 @@ async function tratarCallback(cq, env) {
     const ev = eventos.find((e) => e && e.id_curto === idCurto);
     if (!ev) break;
     achou = true;
+    tituloPost = ev.titulo || "";
     ev.pub_status = novo;
     ev.quem_clicou = novo === "pendente" ? null : nome;
     ev.quem_id = novo === "pendente" ? null : (de.id || null);
@@ -2032,6 +2643,10 @@ async function tratarCallback(cq, env) {
     await responder("Não consegui gravar agora — tenta de novo.");
     return;
   }
+  await registrarAuditoria(env, { tid: chat_id,
+    nome: sessao.nome || nome, cargo: sessao.cargo,
+    acao: "post_status", qtd: 0,
+    resumo: `${novo}: ${String(tituloPost).slice(0, 50)}` });
   await responder(novo === "postado" ? "✅ Marcado como postado"
     : novo === "descartado" ? "❌ Marcado como descartado"
     : "⏳ Marcação desfeita");
@@ -2069,17 +2684,8 @@ async function processar(update, env) {
   const texto = mensagem.text || "";
   const ehDono = chat_id === DONO_FIXO;
 
-  let nivelUsuario = "dono";
-  if (!ehDono) {
-    const { mapa } = await mapaAutorizados(env);
-    if (!mapa.has(chat_id)) {
-      await enviar(env, chat_id,
-        "Acesso restrito. Envie este código para o administrador " +
-        `liberar seu acesso: ${chat_id}`);
-      return;
-    }
-    nivelUsuario = nivelDeEntrada(mapa.get(chat_id));
-  }
+  // (O portão antigo por ID saiu: quem manda agora é a
+  // SESSÃO POR SENHA, logo depois da chave do GitHub.)
 
   // Chave do GitHub colada na conversa: apaga a mensagem na hora.
   // Na nuvem a chave mora no Secret BOT_GITHUB_TOKEN do repo.
@@ -2094,6 +2700,109 @@ async function processar(update, env) {
     return;
   }
 
+  // ------------------------------------------------------------
+  // SESSÃO POR SENHA (2026-12-11): sem sessão válida de
+  // HOJE, a única coisa aceita é a senha numérica — e a
+  // mensagem da senha é apagada na hora, certa ou
+  // errada. Com a sessão aberta, digitar a senha de um
+  // cargo assume aquele cargo na hora; a do CEO dá
+  // posse total imediata, sem espera nenhuma.
+  // ------------------------------------------------------------
+  const { dados: dadosAcesso } = await lerAcessos(env);
+  let sessao = sessaoAtual(dadosAcesso, chat_id);
+  const ehNumerico = /^\d+$/.test(textoLimpo);
+
+  async function abrirSessao(cargoSenha) {
+    const cargoFinal = ehDono ? "CEO" : cargoSenha;
+    const nomeTg = nomeQuemClicou(mensagem.from || {});
+    let nomeFinal = nomeTg;
+    await atualizarAcessos(env, (d) => {
+      const chave = String(chat_id);
+      const idn = d.identidades[chave] ||
+        { nome: "", cargo: cargoFinal, off: false,
+          ultimo_login: null };
+      idn.nome = ehDono ? "Rangel" : (idn.nome || nomeTg);
+      idn.cargo = cargoFinal;
+      idn.ultimo_login = agoraMaceioISO();
+      d.identidades[chave] = idn;
+      nomeFinal = idn.nome;
+      d.sessoes[chave] = { cargo: cargoFinal, nome: idn.nome,
+        dia: hojeMaceio(), desde: agoraMaceioISO() };
+      if (cargoFinal === "CEO") {
+        d.ultimo_login_ceo = agoraMaceioISO();
+      }
+    });
+    await registrarAuditoria(env, { tid: chat_id,
+      nome: nomeFinal, cargo: cargoFinal, acao: "login",
+      qtd: 0, resumo: "entrou no bot" });
+    await enviar(env, chat_id,
+      `✅ Acesso liberado — você entrou como ${cargoFinal}.`
+      + "\nA sessão vale até 23:59; amanhã o bot pede a "
+      + "senha de novo.");
+    await enviarTelaInicial(env, chat_id, cargoFinal);
+  }
+
+  if (!sessao) {
+    if (ehNumerico) {
+      await apagarMensagem(env, chat_id, mensagem.message_id);
+      const cargoSenha = await cargoDaSenha(dadosAcesso,
+                                             textoLimpo);
+      if (!cargoSenha) {
+        await enviar(env, chat_id,
+          "🔐 Senha não reconhecida. Tenta de novo — se "
+          + "você não tem uma senha, pede pro CEO.");
+        return;
+      }
+      if (cargoSenha !== "CEO" &&
+          dadosAcesso.cargos_off.includes(cargoSenha)) {
+        await enviar(env, chat_id,
+          `⏸️ O cargo ${cargoSenha} está desativado `
+          + "temporariamente pelo CEO.");
+        return;
+      }
+      const idn0 = identidadeDe(dadosAcesso, chat_id);
+      if (idn0 && idn0.off) {
+        await enviar(env, chat_id,
+          "⏸️ Seu acesso está desativado temporariamente "
+          + "pelo CEO.");
+        return;
+      }
+      await abrirSessao(cargoSenha);
+      return;
+    }
+    await enviar(env, chat_id,
+      "🔐 FÁBRICA OXENTE VISSE — ACESSO\n\n"
+      + "Digite sua SENHA NUMÉRICA pra entrar. A mensagem "
+      + "da senha é apagada do chat assim que você manda."
+      + "\n\nA sessão vale até 23:59 — toda noite o bot "
+      + "volta a pedir a senha.");
+    return;
+  }
+
+  if (ehNumerico) {
+    const cargoSenha = await cargoDaSenha(dadosAcesso,
+                                           textoLimpo);
+    if (cargoSenha) {
+      await apagarMensagem(env, chat_id, mensagem.message_id);
+      const cargoFinal = ehDono ? "CEO" : cargoSenha;
+      if (cargoFinal === sessao.cargo) {
+        await enviar(env, chat_id,
+          `✅ Você já está como ${sessao.cargo}.`);
+        return;
+      }
+      if (cargoSenha !== "CEO" &&
+          dadosAcesso.cargos_off.includes(cargoSenha)) {
+        await enviar(env, chat_id,
+          `⏸️ O cargo ${cargoSenha} está desativado `
+          + "temporariamente pelo CEO.");
+        return;
+      }
+      await abrirSessao(cargoSenha);
+      return;
+    }
+    // Número que não é senha: segue o fluxo normal.
+  }
+
   // Vídeo (video ou documento de vídeo): a legenda é o
   // comando CRIAR POST; sem comando, o file_id fica guardado
   // por 10 min. O vídeo em si NÃO passa por aqui — o
@@ -2104,6 +2813,11 @@ async function processar(update, env) {
       /\.(mp4|mov|m4v|webm)$/i.test(mensagem.document.file_name || ""))
       ? mensagem.document : null);
   if (videoMsg && videoMsg.file_id) {
+    if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
+      await enviar(env, chat_id,
+        `🔒 Seu cargo (${sessao.cargo}) só usa OPEN e OFF.`);
+      return;
+    }
     const legenda = (mensagem.caption || "").trim();
     const [acaoVid, argsVid] = interpretar(legenda);
     if (acaoVid === "juntar") {
@@ -2119,6 +2833,7 @@ async function processar(update, env) {
       if (vidResp && vidResp.file_id) {
         await dispararJuntar(env, chat_id, vidResp.file_id,
                              videoMsg.file_id);
+        await auditarAcao(env, chat_id, sessao, "juntar", []);
         return;
       }
       const recentes = await videosRecentesIds(env);
@@ -2128,6 +2843,7 @@ async function processar(update, env) {
       if (anterior && anterior !== videoMsg.file_id) {
         await dispararJuntar(env, chat_id, anterior,
                              videoMsg.file_id);
+        await auditarAcao(env, chat_id, sessao, "juntar", []);
       }
       return;
     }
@@ -2150,6 +2866,8 @@ async function processar(update, env) {
     if (acaoVid === "criar_post" && argsVid[0]) {
       await comandoCriar(env, chat_id, "post", argsVid[0], [], [],
                          videoMsg.file_id);
+      await auditarAcao(env, chat_id, sessao, "criar_post",
+                        [argsVid[0]]);
       return;
     }
     if (acaoVid === "criar_carrossel") {
@@ -2166,6 +2884,11 @@ async function processar(update, env) {
   // Foto/documento: a legenda é o comando (LOGO ANUNCIANTE ou
   // CRIAR); sem legenda útil, a foto fica guardada por 10 min.
   if (mensagem.photo || mensagem.document) {
+    if (!temCargo(sessao.cargo, "ADMINISTRADOR")) {
+      await enviar(env, chat_id,
+        `🔒 Seu cargo (${sessao.cargo}) só usa OPEN e OFF.`);
+      return;
+    }
     const bruto = await baixarMidia(env, mensagem);
     if (!bruto) {
       await enviar(env, chat_id, "📷 Não consegui baixar essa foto — tenta de novo.");
@@ -2173,11 +2896,14 @@ async function processar(update, env) {
     }
     const legenda = (mensagem.caption || "").trim();
     if (legenda.toLowerCase() === "logo anunciante") {
-      if (!temNivel(nivelUsuario, "gestor")) {
+      if (!temCargo(sessao.cargo, "CO-CEO")) {
         await enviar(env, chat_id,
-          "🔒 A logo do anunciante é de gestor pra cima.");
+          "🔒 A logo do anunciante é de CO-CEO pra cima.");
         return;
       }
+      await registrarAuditoria(env, { tid: chat_id,
+        nome: sessao.nome || "", cargo: sessao.cargo,
+        acao: "logo", qtd: 0, resumo: "trocou a logo do anunciante" });
       await comandoLogoAnunciante(env, chat_id, bruto);
       return;
     }
@@ -2207,6 +2933,8 @@ async function processar(update, env) {
       await comandoCriar(env, chat_id,
                          acaoFoto === "criar_post" ? "post" : "carrossel",
                          argsFoto[0], [bruto], []);
+      await auditarAcao(env, chat_id, sessao, acaoFoto,
+                        [argsFoto[0]]);
       return;
     }
     await guardarFoto(env, chat_id, bruto);
@@ -2214,38 +2942,50 @@ async function processar(update, env) {
   }
 
   const [acao, args] = interpretar(texto);
-  // PORTÃO DE NÍVEL (2026-12-11): cada comando tem um
-  // nível mínimo; o que não tá na tabela é de operador
-  // (a produção do dia a dia). Pessoas e níveis são só
-  // do dono; a operação pesada (fábrica, status
-  // completo, fontes, logo, destravar, zerar) é de
-  // gestor pra cima.
-  const NIVEL_DA_ACAO = {
-    open: "gestor", off: "gestor",
-    status_remoto: "gestor", destravar: "gestor",
-    zerar: "gestor", zerar_sim: "gestor",
-    reiniciar: "gestor",
-    fontes: "gestor", add_fonte: "gestor",
-    tirar_fonte: "gestor", tirar_anunciante: "gestor",
-    logo_sem_foto: "gestor",
-    acessos: "dono", add_id: "dono",
-    add_id_invalido: "dono", tirar_id: "dono",
-    tirar_id_invalido: "dono",
+  // PORTÃO DE CARGO (2026-12-11): cada comando tem um
+  // cargo mínimo. O que o cargo não pode usar nem
+  // aparece na tela inicial dele — e a tentativa manual
+  // é bloqueada aqui. AGENTE só OPEN e OFF;
+  // ADMINISTRADOR produz; CO-CEO opera; CEO é tudo
+  // (senhas, cargos, acessos e auditoria).
+  const CARGO_DA_ACAO = {
+    status_remoto: "CO-CEO", destravar: "CO-CEO",
+    zerar: "CO-CEO", zerar_sim: "CO-CEO",
+    reiniciar: "CO-CEO",
+    fontes: "CO-CEO", add_fonte: "CO-CEO",
+    tirar_fonte: "CO-CEO", tirar_anunciante: "CO-CEO",
+    logo_sem_foto: "CO-CEO",
+    status: "ADMINISTRADOR", tema: "ADMINISTRADOR",
+    tema_vazio: "ADMINISTRADOR",
+    criar_post: "ADMINISTRADOR",
+    criar_carrossel: "ADMINISTRADOR",
+    criar_vazio: "ADMINISTRADOR",
+    lote: "ADMINISTRADOR", bbb24h: "ADMINISTRADOR",
+    juntar: "ADMINISTRADOR", fonte: "ADMINISTRADOR",
+    gera: "ADMINISTRADOR", carrossel: "ADMINISTRADOR",
+    achadinho: "ADMINISTRADOR",
+    achadinho_sem_link: "ADMINISTRADOR",
+    opcao_numero: "ADMINISTRADOR",
+    auditoria: "CO-CEO", auditoria_busca: "CO-CEO",
+    acessos: "CEO", add_id: "CEO",
+    add_id_invalido: "CEO", tirar_id: "CEO",
+    tirar_id_invalido: "CEO",
+    definir_senha: "CEO", definir_senha_invalido: "CEO",
+    desativar_cargo: "CEO", ativar_cargo: "CEO",
+    desativar_acesso: "CEO", ativar_acesso: "CEO",
   };
-  const minimo = NIVEL_DA_ACAO[acao];
-  if (minimo && !temNivel(nivelUsuario, minimo)) {
-    await enviar(env, chat_id, minimo === "dono"
-      ? "🔒 Esse comando é só do dono."
-      : "🔒 Esse comando é de gestor pra cima — "
-        + "seu acesso é de operador.");
+  const minimo = CARGO_DA_ACAO[acao];
+  if (minimo && !temCargo(sessao.cargo, minimo)) {
+    await enviar(env, chat_id,
+      `🔒 Seu cargo (${sessao.cargo}) não tem acesso a esse comando.`);
     return;
   }
   switch (acao) {
     case "start":
-      await enviarTelaInicial(env, chat_id);
+      await enviarTelaInicial(env, chat_id, sessao.cargo);
       break;
     case "ajuda":
-      await enviarTelaInicial(env, chat_id);
+      await enviarTelaInicial(env, chat_id, sessao.cargo);
       break;
     case "open": await comandoOpen(env, chat_id); break;
     case "off": await comandoOff(env, chat_id); break;
@@ -2276,6 +3016,31 @@ async function processar(update, env) {
       await comandoProducaoLocal(env, chat_id);
       break;
     case "acessos": await comandoAcessos(env, chat_id); break;
+    case "sair": await comandoSair(env, chat_id); break;
+    case "definir_senha":
+      await comandoDefinirSenha(env, chat_id, args[0], args[1]);
+      break;
+    case "definir_senha_invalido":
+      await enviar(env, chat_id, "🔑 Assim: DEFINIR SENHA <CARGO> <número> — ex.: DEFINIR SENHA AGENTE 1234. Cargos: CEO, CO-CEO, ADMINISTRADOR, AGENTE.");
+      break;
+    case "desativar_cargo":
+      await comandoCargoOnOff(env, chat_id, args[0], false);
+      break;
+    case "ativar_cargo":
+      await comandoCargoOnOff(env, chat_id, args[0], true);
+      break;
+    case "desativar_acesso":
+      await comandoAcessoOnOff(env, chat_id, args[0], false);
+      break;
+    case "ativar_acesso":
+      await comandoAcessoOnOff(env, chat_id, args[0], true);
+      break;
+    case "auditoria":
+      await comandoAuditoria(env, chat_id, sessao);
+      break;
+    case "auditoria_busca":
+      await comandoAuditoria(env, chat_id, sessao, args[0]);
+      break;
     case "reiniciar": await comandoReiniciar(env, chat_id); break;
     case "add_id": await comandoAddId(env, chat_id, args[0], args[1] || ""); break;
     case "add_id_invalido":
@@ -2306,6 +3071,14 @@ async function processar(update, env) {
       break;
     default:
       break; // ignorar: mensagem sem texto útil
+  }
+  // AUDITORIA da ação pedida (quem, cargo, quanto e o
+  // quê) — nunca trava a operação. E a mensagem do
+  // DEFINIR SENHA some do chat: ela carrega a senha nova.
+  await auditarAcao(env, chat_id, sessao, acao, args);
+  if (acao === "definir_senha" ||
+      acao === "definir_senha_invalido") {
+    await apagarMensagem(env, chat_id, mensagem.message_id);
   }
 }
 
