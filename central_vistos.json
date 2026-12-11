@@ -105,14 +105,14 @@
       ],
       "marca": "2130856479133507785",
       "inicializado": true,
-      "falhas": 17,
+      "falhas": 18,
       "cega_aviso": true
     },
     "choquei": {
       "vistos": [],
       "marca": null,
       "inicializado": false,
-      "falhas": 17,
+      "falhas": 18,
       "cega_aviso": true
     },
     "bbb": {
@@ -205,7 +205,7 @@
       ],
       "marca": "2127775708566949996",
       "inicializado": true,
-      "falhas": 8,
+      "falhas": 9,
       "cega_aviso": false
     },
     "realitysocial": {
