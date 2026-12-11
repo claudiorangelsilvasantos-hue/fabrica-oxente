@@ -1456,8 +1456,10 @@
       "entregue_em": "2026-12-11T15:00:56.591604-03:00",
       "tipo": "sob-demanda",
       "id_curto": "a8c32a7712",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T15:14:43-03:00"
     },
     {
       "chave": "g1:elias-jogador-corinthians-lamenta-morte-pai-acidente-serra-ubatuba-fatalidade",
