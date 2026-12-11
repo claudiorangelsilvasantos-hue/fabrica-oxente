@@ -1939,6 +1939,15 @@
       "id_curto": "e555d34bd7",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:caso-jeff-machado-produtor-condenado-anos-prisao-assassinato-outros-crimes",
+      "titulo": "Caso Jeff Machado: produtor é condenado a 44 anos de prisão por assassinato e outros crimes",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/rj/rio-de-janeiro/noticia/2026/12/11/caso-jeff-machado-produtor-e-condenado-assassinato-do-ator.ghtml",
+      "data": "2026-12-11T23:53:57.162672+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T23:53:57.162672+00:00"
     }
   ]
 }
