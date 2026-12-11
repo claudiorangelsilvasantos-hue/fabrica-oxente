@@ -1809,12 +1809,14 @@
       "data": "2026-12-11T22:59:43.139027+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 5.0,
+      "nota": 5,
       "entregue_em": "2026-12-11T19:59:43.141153-03:00",
       "tipo": "automatico",
       "id_curto": "66eac80706",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T20:00:32-03:00"
     },
     {
       "chave": "popline:lady-gaga-entra-mundo-games-atuacao-the-witcher",
