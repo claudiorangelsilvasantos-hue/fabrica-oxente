@@ -1257,12 +1257,18 @@
     },
     {
       "chave": "léodias:gracyanne-barbosa-desabafa-expor-problemas-financeiros-belo-machucando",
-      "titulo": "Gracyanne Barbosa desabafa após expor problemas financeiros com Belo: “Me machucando”",
+      "titulo": "GRACYANNE BARBOSA DESABAFA SOBRE DÍVIDAS COM BELO",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/famosos/gracyanne-barbosa-desabafa-apos-expor-problemas-financeiros-com-belo-me-machucando",
-      "data": "2026-12-11T16:07:06.270512+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:07:06.270512+00:00"
+      "data": "2026-12-11T16:07:27.331977+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.0,
+      "entregue_em": "2026-12-11T13:07:27.333857-03:00",
+      "tipo": "automatico",
+      "id_curto": "a03d5f2a47",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
