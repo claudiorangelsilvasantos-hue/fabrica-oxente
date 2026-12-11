@@ -85,16 +85,22 @@ Telegram já usa; estes modos rodam UMA vez e saem):
   VIGIA_DURACAO_S=<segundos> → muda a duração do loop.
 
 CEGUEIRA: se TODAS as páginas falharem em TODAS as rotas, a
-falha conta; 5 checagens cegas seguidas = UM aviso no
-Telegram por episódio, e outro quando a leitura voltar.
-Durante o episódio de cegueira, o intervalo entre
-checagens espaça pra 6–9 min sorteados (martelar a rota
-limitada do X — o 429 — só prolonga o bloqueio) e volta
-aos 3 min na primeira checagem que ler alguma página.
+falha conta; 5 checagens cegas seguidas abrem o episódio
+com UM aviso no Telegram, e outro quando a leitura voltar.
+Enquanto o episódio durar, no máximo UM lembrete a cada
+60 min — TODOS os avisos de cegueira (o geral e os por
+conta) passam pela mesma janela global gravada no estado,
+então nada se repete a cada checagem nem quando a leitura
+oscila. Durante o episódio, o intervalo entre checagens
+sobe uma escada pelo número de falhas seguidas (3 min →
+6 → 10 → 15 → 20 → 30 min no teto): martelar a rota
+limitada do X — o 429 — só prolonga o bloqueio. A escada
+mora no estado em disco, continua de uma execução pra
+outra e volta aos 3 min na primeira leitura boa.
 E a cegueira também é contada POR CONTA: @centralreality
-ou @choquei mudas por 5 checagens seguidas ganham UM
-aviso próprio por episódio — mesmo com as outras páginas
-respondendo (nesse caso a cegueira geral nunca dispara).
+ou @choquei mudas por 5 checagens seguidas ganham aviso
+próprio — mesmo com as outras páginas respondendo — mas
+também respeitando a janela global de 60 min.
 
 ANTI-RAJADA (auditoria do Gemini, 2026-12-10): dentro de
 um ciclo, as 5 páginas NÃO são lidas no mesmo segundo —
@@ -165,10 +171,17 @@ JITTER_CONTAS_MAX_S = 40
 CONTAS_ALERTA_CEGA = ("centralreality", "choquei")
 FALHAS_CONTA_PRA_AVISO = 5
 # Cega (nenhuma página respondeu — o 429 do X), a vigia
-# espaça a próxima checagem pra 6–9 min sorteados, até a
-# leitura voltar (ver espera_ate_proxima).
-ESPERA_CEGA_MIN_S = 360
-ESPERA_CEGA_MAX_S = 540
+# espaça a próxima checagem numa escada pelo número de
+# checagens cegas seguidas: 3 min na primeira, depois 6,
+# 10, 15, 20 e 30 min no teto, até a leitura voltar (ver
+# espera_ate_proxima). Martelar a rota limitada só
+# prolonga o bloqueio.
+ESPERA_CEGA_ESCADA_S = (180, 360, 600, 900, 1200, 1800)
+# A janela global dos avisos de cegueira: queda e volta
+# avisam na hora; enquanto durar o episódio, no máximo
+# 1 lembrete a cada 60 min, somando TODAS as fontes de
+# aviso (geral + por conta).
+AVISO_CEGA_INTERVALO_S = 3600
 DURACAO_S = int(os.environ.get("VIGIA_DURACAO_S", "3300"))
 FALHAS_PRA_CEGUEIRA = 5
 MAX_VISTOS = 500           # ids lembrados por conta
@@ -328,7 +341,8 @@ def _posts_via_rss(conta):
     for url in (f"https://rsshub.app/twitter/user/{conta}",
                 f"https://rsshub.rssforever.com/twitter/user/"
                 f"{conta}",
-                f"https://nitter.privacydev.net/{conta}/rss"):
+                f"https://nitter.privacydev.net/{conta}/rss",
+                f"https://nitter.poast.org/{conta}/rss"):
         bruto = baixar(url)
         if not bruto:
             continue
@@ -411,7 +425,10 @@ def carregar_estado():
         c.setdefault("inicializado", False)
     return {"contas": contas,
             "falhas": int(dados.get("falhas") or 0),
-            "cega": bool(dados.get("cega"))}
+            "cega": bool(dados.get("cega")),
+            "cega_desde": dados.get("cega_desde"),
+            "ultimo_aviso_cega": float(
+                dados.get("ultimo_aviso_cega") or 0)}
 
 
 def carregar_fila():
@@ -488,18 +505,41 @@ def espera_entre_contas():
                               JITTER_CONTAS_MAX_S))
 
 
+def _pode_avisar_cega(estado, agora=None):
+    """A janela global dos avisos de cegueira: passou
+    AVISO_CEGA_INTERVALO_S desde o último aviso de
+    cegueira (de qualquer fonte)? É o que impede o
+    alerta de se repetir a cada checagem."""
+    if agora is None:
+        agora = time.time()
+    ultimo = float(estado.get("ultimo_aviso_cega") or 0)
+    return agora - ultimo >= AVISO_CEGA_INTERVALO_S
+
+
+def _registrar_aviso_cega(estado, agora=None):
+    if agora is None:
+        agora = time.time()
+    estado["ultimo_aviso_cega"] = agora
+
+
 def espera_ate_proxima(estado):
     """Quanto esperar até a próxima checagem do loop. Com
     leitura, os 3 min da palavra do Rangel. CEGA (a última
     checagem não leu nenhuma página — o episódio de 429 do
-    X), espaça pra 6–9 min sorteados: ficar batendo na
-    rota limitada a cada 3 min só prolonga o bloqueio.
-    Volta aos 3 min na primeira checagem que ler alguma
-    página (é quando o contador de falhas zera)."""
-    if int(estado.get("falhas") or 0) > 0:
-        return random.randint(ESPERA_CEGA_MIN_S,
-                              ESPERA_CEGA_MAX_S)
-    return INTERVALO_S
+    X), a espera sobe a escada pelo número de checagens
+    cegas seguidas: 3 min, 6, 10, 15, 20 e 30 min no teto
+    (com um sorteio curto por cima) — ficar batendo na
+    rota limitada a cada 3 min só prolonga o bloqueio. O
+    contador mora no estado em disco, então a escada
+    continua de uma execução pra outra. Volta aos 3 min
+    na primeira checagem que ler alguma página (é quando
+    o contador de falhas zera)."""
+    falhas = int(estado.get("falhas") or 0)
+    if falhas <= 0:
+        return INTERVALO_S
+    idx = min(falhas, len(ESPERA_CEGA_ESCADA_S)) - 1
+    return (ESPERA_CEGA_ESCADA_S[idx]
+            + random.randint(0, 60))
 
 
 def avisar_telegram(texto):
@@ -816,7 +856,8 @@ def executar_ultimos5(estado, fila):
 
 
 # --------------------------------------------------------------- checagem
-def checar_conta(conta, est, fila, postados):
+def checar_conta(conta, est, fila, postados,
+                 estado_geral=None):
     """Checa UMA página: lê, marca o visto e enfileira os
     novos de BBB. Devolve (leu, mudou)."""
     posts, rota = ler_conta(conta)
@@ -835,22 +876,23 @@ def checar_conta(conta, est, fila, postados):
         if conta in CONTAS_ALERTA_CEGA \
                 and est["falhas"] >= FALHAS_CONTA_PRA_AVISO \
                 and not est.get("cega_aviso"):
-            if avisar_telegram(
-                    "👁️⚠️ A vigia está sem leitura da "
-                    f"{NOMES[conta]} há "
-                    f"{FALHAS_CONTA_PRA_AVISO} checagens "
-                    "seguidas — as outras páginas seguem "
-                    "sendo vigiadas, mas essa está muda. "
-                    "Continuo tentando."):
-                est["cega_aviso"] = True
+            # Só MARCA a intenção: quem decide o envio
+            # é o checar_tudo, depois de saber se a
+            # checagem foi cega total (aí quem fala é
+            # o aviso geral) ou parcial (aí este aviso
+            # faz sentido) — e sempre pela janela
+            # global de 60 min.
+            est["cega_aviso_pendente"] = True
         return False, True
     # Leu: a conta se recuperou — zera o contador dela e
     # rearma o aviso (um episódio novo avisa de novo). O
     # reset é mudança de estado e entra no `mudou`.
-    recuperou = bool(est.get("falhas") or est.get("cega_aviso"))
+    recuperou = bool(est.get("falhas") or est.get("cega_aviso")
+                     or est.get("cega_aviso_pendente"))
     if recuperou:
         est["falhas"] = 0
         est["cega_aviso"] = False
+        est["cega_aviso_pendente"] = False
     vistos = {str(v) for v in est.get("vistos", [])}
     marca = int(est.get("marca") or 0)
     if not est.get("inicializado"):
@@ -913,32 +955,83 @@ def checar_tudo(estado, fila):
             # sorteado entre elas (ver espera_entre_contas).
             espera_entre_contas()
         leu, m = checar_conta(conta, estado["contas"][conta],
-                              fila, postados)
+                              fila, postados, estado)
         lidas += 1 if leu else 0
         mudou = mudou or m
+    # Avisos POR CONTA pendentes (a decisão prometida
+    # no checar_conta): com leitura parcial, o primeiro
+    # pendente sai e registra a janela global; na
+    # cegueira TOTAL os pendentes caem, porque quem
+    # fala é o aviso geral — o texto por conta diria
+    # que as outras páginas seguem lendo, o que seria
+    # mentira nesse caso.
+    if lidas > 0:
+        for conta in CONTAS_ALERTA_CEGA:
+            est_c = estado["contas"][conta]
+            if not est_c.get("cega_aviso_pendente"):
+                continue
+            est_c["cega_aviso_pendente"] = False
+            mudou = True
+            if est_c.get("cega_aviso") \
+                    or not _pode_avisar_cega(estado):
+                continue
+            if avisar_telegram(
+                    "👁️⚠️ A vigia está sem leitura da "
+                    f"{NOMES[conta]} há "
+                    f"{FALHAS_CONTA_PRA_AVISO} checagens "
+                    "seguidas — as outras páginas seguem "
+                    "sendo vigiadas, mas essa está muda. "
+                    "Continuo tentando."):
+                est_c["cega_aviso"] = True
+                _registrar_aviso_cega(estado)
+    else:
+        for conta in CONTAS_ALERTA_CEGA:
+            estado["contas"][conta][
+                "cega_aviso_pendente"] = False
     if lidas == 0:
         estado["falhas"] = int(estado.get("falhas") or 0) + 1
         log(f"checagem CEGA ({estado['falhas']} seguida(s)): "
             "nenhuma página respondeu em nenhuma rota")
+        agora = time.time()
         if estado["falhas"] >= FALHAS_PRA_CEGUEIRA \
                 and not estado.get("cega"):
-            if avisar_telegram(
+            # O episódio abre SEMPRE no estado; o
+            # aviso de queda só sai com a janela
+            # global aberta (senão o lembrete cobre).
+            estado["cega"] = True
+            estado["cega_desde"] = agora
+            if _pode_avisar_cega(estado, agora) \
+                    and avisar_telegram(
                     "👁️⚠️ BBB24H: a vigia perdeu a leitura das "
                     "páginas (Central Reality, Choquei, BBB, "
                     "Reality Social e Hugo Gloss) — checagens "
                     "seguidas sem resposta de nenhuma rota, "
-                    "nem da Cloudflare. Continuo tentando a "
-                    "cada 3 minutos e te aviso quando voltar. "
-                    "Enquanto isso, o caminho manual segue "
-                    "valendo: é só colar o link do post aqui "
-                    "no bot."):
-                estado["cega"] = True
+                    "nem da Cloudflare. Continuo tentando, "
+                    "espaçando as tentativas (até 30 min) pra "
+                    "não prolongar o bloqueio, e te aviso "
+                    "quando voltar. Enquanto isso, o caminho "
+                    "manual segue valendo: é só colar o link "
+                    "do post aqui no bot."):
+                _registrar_aviso_cega(estado, agora)
+        elif estado.get("cega") \
+                and _pode_avisar_cega(estado, agora):
+            # Lembrete do episódio em curso: no máximo 1
+            # por hora, pela janela global.
+            if avisar_telegram(
+                    "👁️⚠️ BBB24H: a vigia SEGUE sem leitura "
+                    "das páginas — já são "
+                    f"{estado['falhas']} checagens seguidas "
+                    "sem resposta. As tentativas estão "
+                    "espaçadas (até 30 min) e eu te aviso "
+                    "assim que a leitura voltar."):
+                _registrar_aviso_cega(estado, agora)
         return True
     if estado.get("cega"):
         avisar_telegram(
             "👁️✅ BBB24H: a leitura das páginas voltou — a "
             "vigia está de olho de novo.")
         estado["cega"] = False
+        estado["cega_desde"] = None
         mudou = True
     if estado.get("falhas"):
         estado["falhas"] = 0
