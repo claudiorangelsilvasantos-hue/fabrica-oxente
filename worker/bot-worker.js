@@ -274,6 +274,40 @@ async function dispararBbb24h(env, inputs) {
   return r.status;
 }
 
+async function dispararSobDemanda(env, inputs) {
+  // CRIAR POST/CARROSSEL e BUSCAR com a fábrica em OFF (pedido
+  // do dono, 2026-12-10): igual à BBB24H — se o workflow
+  // estiver desabilitado, habilita SÓ pra este disparo, dispara
+  // e desabilita de novo em seguida. O loop contínuo do OPEN
+  // NÃO fica ligado: a execução sob demanda já criada continua
+  // até o fim, e qualquer execução de AGENDA (schedule) que
+  // nasça na janelinha de segundos entre habilitar e
+  // desabilitar é cancelada na hora.
+  const { estado } = await estadoFabrica(env);
+  if (estado === "active") {
+    const d = await dispararFabrica(env, inputs);
+    return d.status;
+  }
+  const h = await habilitarFabrica(env);
+  if (h.status !== 204) return h.status;
+  const d = await dispararFabrica(env, inputs);
+  await desabilitarFabrica(env);
+  if (d.status === 204) {
+    const r = await gh(env, "GET",
+      api(`${WF_FABRICA}/runs?event=schedule&per_page=10`));
+    const agora = Date.now();
+    for (const run of (r.dados && r.dados.workflow_runs) || []) {
+      const fresca = agora - new Date(run.created_at).getTime()
+                     < 5 * 60 * 1000;
+      if (fresca && (run.status === "queued" ||
+                     run.status === "in_progress")) {
+        await cancelarExecucao(env, run.id);
+      }
+    }
+  }
+  return d.status;
+}
+
 // ----------------------------------------------------------------
 // Arquivos do repo (API Contents)
 // ----------------------------------------------------------------
@@ -410,6 +444,16 @@ async function comandoOpen(env, chat_id) {
 async function comandoOff(env, chat_id) {
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
   const { status, canceladas } = await desligarFabrica(env);
+  if (status === 403) {
+    // 403 aqui costuma ser o GitHub recusando desabilitar o que
+    // JÁ está desabilitado — confirma o estado antes de tratar
+    // como erro (pedido do dono, 2026-12-10).
+    const e = await estadoFabrica(env);
+    if (e.estado && e.estado.startsWith("disabled")) {
+      await enviar(env, chat_id, "🔴 A fábrica já estava desligada.");
+      return;
+    }
+  }
   if (status !== 204) {
     await enviar(env, chat_id, "❌ Não consegui DESLIGAR a fábrica: " + erroGithub(status));
     return;
@@ -541,21 +585,9 @@ async function comandoBuscar(env, chat_id, tema) {
   tema = (tema || "").trim();
   if (!tema) { await enviar(env, chat_id, "🔍 Manda o tema junto, assim: BUSCAR fazenda"); return; }
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
-  const { status, estado } = await estadoFabrica(env);
-  if (status !== 200 || estado === null) {
+  const status = await dispararSobDemanda(env, { modo: "buscar", tema });
+  if (status !== 204) {
     await enviar(env, chat_id, "❌ Não consegui disparar a busca: " + erroGithub(status));
-    return;
-  }
-  if (estado !== "active") {
-    await enviar(env, chat_id,
-      "🔴 A fábrica tá DESLIGADA — com ela desligada, o GitHub " +
-      "não aceita a busca. Manda OPEN pra ligar e depois repete " +
-      "o BUSCAR.");
-    return;
-  }
-  const d = await dispararFabrica(env, { modo: "buscar", tema });
-  if (d.status !== 204) {
-    await enviar(env, chat_id, "❌ Não consegui disparar a busca: " + erroGithub(d.status));
     return;
   }
   await enviar(env, chat_id,
@@ -860,15 +892,8 @@ async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminh
     return;
   }
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
-  const { status, estado } = await estadoFabrica(env);
-  if (status !== 200 || estado === null) {
-    await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(status));
-    return;
-  }
-  if (estado !== "active") {
-    await enviar(env, chat_id, `🔴 A fábrica tá DESLIGADA — manda OPEN pra ligar e depois repete o ${rotulo}.`);
-    return;
-  }
+  // Sem trava de OFF: o CRIAR dispara sob demanda mesmo com
+  // a fábrica desligada (dispararSobDemanda cuida disso).
   const caminhos = [...(fotosCaminhos || [])];
   if (fotosBytes && fotosBytes.length) {
     const base = Math.floor(Date.now() / 1000);
@@ -885,9 +910,9 @@ async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminh
   }
   const inputs = { modo: tipo === "post" ? "criar_post" : "criar_carrossel", tema: assunto };
   if (caminhos.length) inputs.fotos = caminhos.join(",");
-  const d = await dispararFabrica(env, inputs);
-  if (d.status !== 204) {
-    await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(d.status));
+  const stDisp = await dispararSobDemanda(env, inputs);
+  if (stDisp !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(stDisp));
     return;
   }
   await enviar(env, chat_id,
