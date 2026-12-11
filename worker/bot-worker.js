@@ -68,7 +68,9 @@ const AJUDA = (
   "• TIRAR FONTE <nome> — pausa uma fonte\n" +
   "• CRIAR POST <assunto> — a fábrica produz UM Reel sob " +
   "demanda do assunto; mandando 1 ou 2 fotos junto (ou logo " +
-  "antes), ela monta com as suas fotos\n" +
+  "antes), ela monta com as suas fotos; mandando 1 vídeo " +
+  "junto (ou logo antes), as cenas do Reel são os cortes " +
+  "dele\n" +
   "• CRIAR CARROSSEL <assunto> — igual ao CRIAR POST, mas " +
   "sai o Carrossel (cartão + fotos) + legenda\n" +
   "• foto com a legenda LOGO ANUNCIANTE — grava a logo do " +
@@ -627,23 +629,14 @@ async function comandoFonte(env, chat_id, url, modoLegenda) {
     return;
   }
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
-  const { status, estado } = await estadoFabrica(env);
-  if (status !== 200 || estado === null) {
-    await enviar(env, chat_id, "❌ Não consegui mandar o link pra fábrica: " + erroGithub(status));
-    return;
-  }
-  if (estado !== "active") {
-    await enviar(env, chat_id,
-      "🔴 A fábrica tá DESLIGADA — com ela desligada, o GitHub " +
-      "não aceita produzir o post. Manda OPEN pra ligar e " +
-      "depois cola o link de novo.");
-    return;
-  }
+  // Sem trava de fábrica: o link roda no workflow dedicado
+  // sob-demanda.yml, igual ao CRIAR e ao BUSCAR — funciona
+  // com a fábrica em OFF (pedido do dono, 2026-12-10).
   const inputs = { modo: "fonte", tema: url };
   if (["copiar", "video", "nova"].includes(modoLegenda)) inputs.legenda_central = modoLegenda;
-  const d = await dispararFabrica(env, inputs);
-  if (d.status !== 204) {
-    await enviar(env, chat_id, "❌ Não consegui mandar o link pra fábrica: " + erroGithub(d.status));
+  const status = await dispararSobDemanda(env, inputs);
+  if (status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui mandar o link pra produção: " + erroGithub(status));
     return;
   }
   const detalhe = {
@@ -871,7 +864,33 @@ async function fotosGuardadas(env) {
   return validas;
 }
 
-async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminhos) {
+async function guardarVideo(env, chat_id, fileId) {
+  // O vídeo NÃO é baixado aqui: guarda só o file_id por
+  // 10 min — quem baixa é o produzir.py, pela API do
+  // Telegram, quando o CRIAR POST disparar.
+  const { dados, sha } = await lerEstado(env);
+  dados.video = { file_id: fileId,
+                  quando: Math.floor(Date.now() / 1000) };
+  await gravarEstado(env, dados, sha);
+  await enviar(env, chat_id,
+    "🎬 Vídeo guardado! Agora manda CRIAR POST <assunto> " +
+    "que eu produzo o Reel com ele: os cortes do vídeo no " +
+    "nosso template, com narração e legenda do assunto — " +
+    "vale por 10 min.");
+}
+
+async function videoGuardado(env) {
+  const { dados, sha } = await lerEstado(env);
+  const v = dados.video;
+  if (!v) return "";
+  delete dados.video;
+  await gravarEstado(env, dados, sha);
+  const agora = Math.floor(Date.now() / 1000);
+  return agora - Number(v.quando || 0) < 600
+    ? (v.file_id || "") : "";
+}
+
+async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminhos, videoFileId = "") {
   assunto = (assunto || "").trim();
   const rotulo = tipo === "post" ? "CRIAR POST" : "CRIAR CARROSSEL";
   if (!assunto) {
@@ -897,6 +916,7 @@ async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminh
   }
   const inputs = { modo: tipo === "post" ? "criar_post" : "criar_carrossel", tema: assunto };
   if (caminhos.length) inputs.fotos = caminhos.join(",");
+  if (videoFileId) inputs.video_file_id = videoFileId;
   const stDisp = await dispararSobDemanda(env, inputs);
   if (stDisp !== 204) {
     await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(stDisp));
@@ -905,6 +925,7 @@ async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminh
   await enviar(env, chat_id,
     `✍️ ${rotulo} '${assunto}' disparado na fábrica` +
     (caminhos.length ? " — com suas fotos!" : "") +
+    (videoFileId ? " — com o seu vídeo! 🎬" : "") +
     " O post pronto chega aqui nesta conversa, vídeo e legenda separados.");
 }
 
@@ -1148,6 +1169,34 @@ async function processar(update, env) {
     return;
   }
 
+  // Vídeo (video ou documento de vídeo): a legenda é o
+  // comando CRIAR POST; sem comando, o file_id fica guardado
+  // por 10 min. O vídeo em si NÃO passa por aqui — o
+  // produzir.py baixa pela API do Telegram com o file_id.
+  const videoMsg = mensagem.video ||
+    (mensagem.document &&
+     ((mensagem.document.mime_type || "").startsWith("video/") ||
+      /\.(mp4|mov|m4v|webm)$/i.test(mensagem.document.file_name || ""))
+      ? mensagem.document : null);
+  if (videoMsg && videoMsg.file_id) {
+    const legenda = (mensagem.caption || "").trim();
+    const [acaoVid, argsVid] = interpretar(legenda);
+    if (acaoVid === "criar_post" && argsVid[0]) {
+      await comandoCriar(env, chat_id, "post", argsVid[0], [], [],
+                         videoMsg.file_id);
+      return;
+    }
+    if (acaoVid === "criar_carrossel") {
+      await enviar(env, chat_id,
+        "🎬 Vídeo junto só vale no CRIAR POST — manda o vídeo " +
+        "com a legenda CRIAR POST <assunto> que eu uso ele " +
+        "nas cenas do Reel.");
+      return;
+    }
+    await guardarVideo(env, chat_id, videoMsg.file_id);
+    return;
+  }
+
   // Foto/documento: a legenda é o comando (LOGO ANUNCIANTE ou
   // CRIAR); sem legenda útil, a foto fica guardada por 10 min.
   if (mensagem.photo || mensagem.document) {
@@ -1219,7 +1268,7 @@ async function processar(update, env) {
       await enviar(env, chat_id, "🖼️ Manda a FOTO do anunciante com a legenda LOGO ANUNCIANTE que eu gravo ela no lugar do 'SUA LOGO AQUI'.");
       break;
     case "criar_post":
-      await comandoCriar(env, chat_id, "post", args[0] || "", [], await fotosGuardadas(env));
+      await comandoCriar(env, chat_id, "post", args[0] || "", [], await fotosGuardadas(env), await videoGuardado(env));
       break;
     case "criar_carrossel":
       await comandoCriar(env, chat_id, "carrossel", args[0] || "", [], await fotosGuardadas(env));
