@@ -86,7 +86,9 @@ function ajudaPara(cargo) {
     partes.push("\n\n📰 FONTES"
       + "\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)"
       + "\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)"
-      + "\n• TIRAR FONTE <nome> — pausa uma fonte");
+      + "\n• TIRAR FONTE <nome> — pausa uma fonte"
+      + "\n• ATIVAR FONTE <nome> — reativa uma fonte pausada"
+      + "\n• REMOVER FONTE <nome> — exclui a fonte do cadastro (EXCLUIR FONTE vale também)");
     partes.push("\n\n🖼️ ANUNCIANTE"
       + "\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts"
       + "\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"");
@@ -778,6 +780,8 @@ async function auditarAcao(env, chat_id, sessao, acao, args) {
     case "zerar_sim": ev = { acao: "zerar", qtd: 0, resumo: "confirmou o ZERAR" }; break;
     case "add_fonte": ev = { acao: "add_fonte", qtd: 0, resumo: curto("fonte: " + (args[0] || "")) }; break;
     case "tirar_fonte": ev = { acao: "tirar_fonte", qtd: 0, resumo: curto("fonte: " + (args[0] || "")) }; break;
+    case "ativar_fonte": ev = { acao: "ativar_fonte", qtd: 0, resumo: curto("fonte: " + (args[0] || "")) }; break;
+    case "remover_fonte": ev = { acao: "remover_fonte", qtd: 0, resumo: curto("fonte: " + (args[0] || "")) }; break;
     case "tirar_anunciante": ev = { acao: "tirar_anunciante", qtd: 0, resumo: "tirou o anunciante" }; break;
     case "reiniciar": ev = { acao: "reiniciar", qtd: 0, resumo: "reiniciar" }; break;
     case "definir_senha": ev = { acao: "definir_senha", qtd: 0, resumo: "senha do cargo " + (args[0] || "") }; break;
@@ -1821,7 +1825,7 @@ async function comandoFontes(env, chat_id) {
   for (const f of fontes) {
     linhas.push(`• ${f.nome || "?"} — ${f.ativa !== false ? "✅ ativa" : "⏸️ pausada"}`);
   }
-  linhas.push("\nADD FONTE <nome> <link> adiciona • TIRAR FONTE <nome> pausa");
+  linhas.push("\nADD FONTE <nome> <link> adiciona • TIRAR FONTE <nome> pausa • ATIVAR FONTE <nome> reativa • REMOVER FONTE <nome> exclui");
   await enviar(env, chat_id, linhas.join("\n"));
 }
 
@@ -1870,7 +1874,9 @@ async function comandoAddFonte(env, chat_id, nome, link) {
   for (const f of fontes) {
     if (String(f.nome || "").toLowerCase() === nome.toLowerCase() ||
         (f.feeds || []).includes(feed)) {
-      await enviar(env, chat_id, `📰 A fonte '${nome}' já tá cadastrada.`);
+      await enviar(env, chat_id, f.ativa === false
+        ? `📰 A fonte '${f.nome}' já tá cadastrada (e tá pausada) — pra reativar: ATIVAR FONTE ${f.nome}.`
+        : `📰 A fonte '${nome}' já tá cadastrada.`);
       return;
     }
   }
@@ -1900,7 +1906,7 @@ async function comandoTirarFonte(env, chat_id, nome) {
     return;
   }
   if (alvo.ativa === false) {
-    await enviar(env, chat_id, `⏸️ A fonte '${alvo.nome}' já tá pausada.`);
+    await enviar(env, chat_id, `⏸️ A fonte '${alvo.nome}' já tá pausada. Pra reativar: ATIVAR FONTE ${alvo.nome}.`);
     return;
   }
   alvo.ativa = false;
@@ -1912,6 +1918,60 @@ async function comandoTirarFonte(env, chat_id, nome) {
     return;
   }
   await enviar(env, chat_id, `⏸️ Fonte '${alvo.nome}' pausada — a fábrica não usa mais ela.`);
+}
+
+async function comandoAtivarFonte(env, chat_id, nome) {
+  nome = (nome || "").trim();
+  if (!nome) { await enviar(env, chat_id, "📰 Assim: ATIVAR FONTE <nome>"); return; }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, sha, fontes } = await lerFontes(env);
+  if (fontes === null || !sha) {
+    await enviar(env, chat_id, "❌ Não consegui ler o fontes.json: " + erroConteudo(status));
+    return;
+  }
+  const alvo = fontes.find((f) => String(f.nome || "").toLowerCase() === nome.toLowerCase());
+  if (!alvo) {
+    await enviar(env, chat_id, `📰 Não achei a fonte '${nome}' — manda FONTES pra ver a lista.`);
+    return;
+  }
+  if (alvo.ativa !== false) {
+    await enviar(env, chat_id, `✅ A fonte '${alvo.nome}' já tá ativa.`);
+    return;
+  }
+  alvo.ativa = true;
+  const g = await gravarArquivoRepo(env, "fontes.json",
+                                    JSON.stringify({ fontes }, null, 2), sha,
+                                    `ATIVAR FONTE pelo bot: ${alvo.nome}`);
+  if (g.status !== 200 && g.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(g.status));
+    return;
+  }
+  await enviar(env, chat_id, `▶️ Fonte '${alvo.nome}' reativada — a fábrica volta a usar ela.`);
+}
+
+async function comandoRemoverFonte(env, chat_id, nome) {
+  nome = (nome || "").trim();
+  if (!nome) { await enviar(env, chat_id, "🗑️ Assim: REMOVER FONTE <nome> (ou EXCLUIR FONTE <nome>)"); return; }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, sha, fontes } = await lerFontes(env);
+  if (fontes === null || !sha) {
+    await enviar(env, chat_id, "❌ Não consegui ler o fontes.json: " + erroConteudo(status));
+    return;
+  }
+  const idx = fontes.findIndex((f) => String(f.nome || "").toLowerCase() === nome.toLowerCase());
+  if (idx < 0) {
+    await enviar(env, chat_id, `📰 Não achei a fonte '${nome}' — manda FONTES pra ver a lista.`);
+    return;
+  }
+  const removida = fontes.splice(idx, 1)[0];
+  const g = await gravarArquivoRepo(env, "fontes.json",
+                                    JSON.stringify({ fontes }, null, 2), sha,
+                                    `REMOVER FONTE pelo bot: ${removida.nome}`);
+  if (g.status !== 200 && g.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(g.status));
+    return;
+  }
+  await enviar(env, chat_id, `🗑️ Fonte '${removida.nome}' removida do cadastro — a fábrica não usa mais ela e ela sai da lista. Pra voltar, é só ADD FONTE <nome> <link> de novo.`);
 }
 
 // ----------------------------------------------------------------
@@ -2278,6 +2338,7 @@ const AUD_ROTULOS = {
   achadinho: "ACHADINHO", status_remoto: "STATUS",
   destravar: "DESTRAVAR", zerar: "ZERAR",
   add_fonte: "ADD FONTE", tirar_fonte: "TIRAR FONTE",
+  ativar_fonte: "FONTE ATIVADA", remover_fonte: "FONTE REMOVIDA",
   tirar_anunciante: "TIRAR ANUNCIANTE",
   reiniciar: "REINICIAR", post_status: "BOTÃO DO POST",
   refazer: "REFAZER", definir_senha: "SENHA DEFINIDA",
@@ -2590,6 +2651,14 @@ function interpretar(texto) {
   if (min.startsWith("tirar fonte ")) {
     const nome = limpo.slice("tirar fonte ".length).trim();
     return nome ? ["tirar_fonte", [nome]] : ["ignorar", []];
+  }
+  const mAtvFonte = /^ativar fonte (.+)$/i.exec(limpo);
+  if (mAtvFonte) return ["ativar_fonte", [mAtvFonte[1].trim()]];
+  if (min === "ativar fonte") return ["ativar_fonte", [""]];
+  const mRemFonte = /^(?:remover|excluir) fonte (.+)$/i.exec(limpo);
+  if (mRemFonte) return ["remover_fonte", [mRemFonte[1].trim()]];
+  if (min === "remover fonte" || min === "excluir fonte") {
+    return ["remover_fonte", [""]];
   }
   if (min === "tirar anunciante" || min === "/tirar anunciante") return ["tirar_anunciante", []];
   if (min === "logo anunciante" || min === "/logo anunciante") return ["logo_sem_foto", []];
@@ -3377,7 +3446,8 @@ async function processar(update, env) {
     zerar: "CO-CEO", zerar_sim: "CO-CEO",
     reiniciar: "CO-CEO",
     fontes: "CO-CEO", add_fonte: "CO-CEO",
-    tirar_fonte: "CO-CEO", tirar_anunciante: "CO-CEO",
+    tirar_fonte: "CO-CEO", ativar_fonte: "CO-CEO",
+    remover_fonte: "CO-CEO", tirar_anunciante: "CO-CEO",
     logo_sem_foto: "CO-CEO",
     status: "ADMINISTRADOR", tema: "ADMINISTRADOR",
     tema_vazio: "ADMINISTRADOR",
@@ -3494,6 +3564,8 @@ async function processar(update, env) {
       await enviar(env, chat_id, "📰 Assim: ADD FONTE <nome> <link do site ou do feed RSS> — ex.: ADD FONTE Choquei https://choquei.com");
       break;
     case "tirar_fonte": await comandoTirarFonte(env, chat_id, args[0] || ""); break;
+    case "ativar_fonte": await comandoAtivarFonte(env, chat_id, args[0] || ""); break;
+    case "remover_fonte": await comandoRemoverFonte(env, chat_id, args[0] || ""); break;
     case "tirar_anunciante": await comandoTirarAnunciante(env, chat_id); break;
     case "logo_sem_foto":
       await enviar(env, chat_id, "🖼️ Manda a FOTO do anunciante com a legenda LOGO ANUNCIANTE que eu gravo ela no lugar do 'SUA LOGO AQUI'.");
