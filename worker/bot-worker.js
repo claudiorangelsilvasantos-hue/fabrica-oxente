@@ -1,0 +1,1241 @@
+// Bot Oxente Visse — versão NUVEM (Cloudflare Worker + webhook do
+// Telegram). Porta fiel do bot.py (a ponte local): os mesmos
+// comandos e as mesmas respostas, mas rodando 100% na nuvem —
+// sem máquina ligada, sem celular, sem long polling.
+// Segredos (Worker secrets, gravados pelo deploy):
+//   TELEGRAM_BOT_TOKEN — o token do @Oxentevissebot
+//   GITHUB_TOKEN       — o token "Bot Oxente" (Actions + Contents
+//                        + Secrets, só no repo fabrica-oxente)
+// Estado que o bot.py guardava na memória vive no repo:
+//   autorizados.json — quem pode usar o bot
+//   bot_estado.json  — ZERAR pendente + fotos guardadas (10 min)
+
+const DONO_FIXO = 5020739718;
+const REPO = "claudiorangelsilvasantos-hue/fabrica-oxente";
+const WF_FABRICA = "fabrica.yml";
+const WF_VIGIA = "vigia.yml";
+const POSTED_VAZIO = '{"eventos":[]}';
+const FILA_VAZIA = '{"fila":[]}';
+const ZERAR_VALIDADE_S = 300;
+const CONTAS_BBB24H = new Set([
+  "centralreality", "choquei", "bbb", "realitysocial", "hugogloss",
+]);
+const NOMES_BBB24H = {
+  centralreality: "Central Reality",
+  choquei: "Choquei",
+  bbb: "Big Brother Brasil",
+  realitysocial: "Reality Social",
+  hugogloss: "Hugo Gloss",
+};
+
+const AJUDA = (
+  "🏭 Oxente Fábrica — comandos:\n\n" +
+  "CONTROLE DA FÁBRICA DO GITHUB:\n" +
+  "• OPEN — liga a fábrica (habilita e já dispara a produção)\n" +
+  "• OFF — desliga a fábrica (cancela o que estiver rodando e " +
+  "desabilita)\n" +
+  "• STATUS — diz se a fábrica do GitHub está ligada ou desligada\n" +
+  "• BUSCAR <tema> — a fábrica do GitHub produz UM post do tema e " +
+  "entrega aqui, ex.: BUSCAR fazenda (vale também /buscar <tema> " +
+  "ou tema: <tema>)\n" +
+  "• BBB24H — a função da Central Reality busca os 5 posts " +
+  "mais recentes da página e entrega os que ainda não saíram " +
+  "(não precisa da fábrica ligada)\n" +
+  "• link de um post do X — é só colar o link de um post do X " +
+  "que ele é produzido: o post sai com o texto e as fotos " +
+  "daquele post, e a fonte creditada é a conta que postou. " +
+  "Link de uma das páginas vigiadas (Central Reality, " +
+  "Choquei, Big Brother Brasil, Reality Social ou Hugo " +
+  "Gloss) vai pra função BBB24H (produz sem a fábrica estar " +
+  "ligada, no formato POST NOW); link de " +
+  "outra conta vai pra fábrica. No fim do link dá pra pedir " +
+  "o jeito da legenda: copiar (o texto original do post, sem " +
+  "reescrever), video (a legenda conta o que acontece no " +
+  "vídeo do post) ou nova (uma legenda nova sobre o post) — " +
+  "sem nada, o jeito é automático: vídeo vira video, o resto " +
+  "vira nova\n" +
+  "• ACESSOS — lista quem pode usar o bot (só o dono); " +
+  "ADD ID <numero> [nome] libera uma pessoa na hora; " +
+  "TIRAR ID <numero> revoga (o ID do dono nunca sai); " +
+  "REINICIAR — na nuvem não precisa: o bot acorda sozinho a " +
+  "cada mensagem\n" +
+  "• FONTES — lista as fontes da fábrica (ativas e " +
+  "pausadas)\n" +
+  "• ADD FONTE <nome> <link> — adiciona uma fonte nova: o " +
+  "link pode ser o do site (eu descubro o RSS) ou o direto " +
+  "do feed\n" +
+  "• TIRAR FONTE <nome> — pausa uma fonte\n" +
+  "• CRIAR POST <assunto> — a fábrica produz UM Reel sob " +
+  "demanda do assunto; mandando 1 ou 2 fotos junto (ou logo " +
+  "antes), ela monta com as suas fotos\n" +
+  "• CRIAR CARROSSEL <assunto> — igual ao CRIAR POST, mas " +
+  "sai o Carrossel (cartão + fotos) + legenda\n" +
+  "• foto com a legenda LOGO ANUNCIANTE — grava a logo do " +
+  "anunciante na faixa da capa dos próximos posts; TIRAR " +
+  "ANUNCIANTE volta pro texto 'SUA LOGO AQUI'\n" +
+  "• ZERAR — apaga a memória da fábrica (é ela que impede " +
+  "assunto repetido) e limpa a fila da BBB24H junto: o bot " +
+  "mostra quantos eventos e quantos posts da fila seriam " +
+  "apagados, pede a confirmação ZERAR SIM e desliga a fábrica " +
+  "junto\n\n" +
+  "NA NUVEM:\n" +
+  "• O bot roda na Cloudflare (webhook): não depende de " +
+  "máquina nem de celular ligado\n" +
+  "• /status — como anda o bot da nuvem\n" +
+  "• /ajuda — esta ajuda\n\n" +
+  "A legenda chega em texto logo antes do vídeo (ou das imagens " +
+  "do carrossel)."
+);
+
+const MSG_SEM_TOKEN_NUVEM = (
+  "🔑 A chave do GitHub não está configurada nos segredos do " +
+  "bot da nuvem — sem ela eu não consigo comandar a fábrica."
+);
+
+const MSG_SEM_PERMISSAO_CONTENTS = (
+  "🔑 A chave do GitHub que eu tenho não tem a permissão " +
+  "\"Contents: Read and write\" — sem ela eu consigo ligar e " +
+  "desligar a fábrica, mas NÃO consigo apagar a memória dela."
+);
+
+// ----------------------------------------------------------------
+// Utilidades
+// ----------------------------------------------------------------
+
+function erroGithub(status) {
+  if (status === 401) return "o GitHub não aceitou a chave (401) — ela pode ter expirado ou sido revogada.";
+  if (status === 403) return "o GitHub recusou por permissão (403) — a chave precisa da permissão Actions (Read and write) só no repositório fabrica-oxente.";
+  if (status === 404) return "não achei a fábrica no GitHub (404) — a chave precisa ser do repositório fabrica-oxente.";
+  if (status === 422) return "o GitHub não aceitou o pedido (422) — confere se a fábrica está ligada (manda OPEN) e tenta de novo.";
+  if (status === 0) return "não consegui falar com o GitHub agora (rede) — tenta de novo daqui a pouco.";
+  return `o GitHub respondeu com um erro (${status}) — tenta de novo daqui a pouco.`;
+}
+
+function erroConteudo(status) {
+  let texto = erroGithub(status);
+  if (status === 403 || status === 404) {
+    texto += " — se o token 'Bot Oxente' ainda estiver sem a permissão Contents: Read and write, é isso: ativa em github.com → Settings → Developer settings → Fine-grained tokens.";
+  }
+  return texto;
+}
+
+function b64DeBytes(bytes) {
+  let bin = "";
+  const CH = 0x8000;
+  for (let i = 0; i < bytes.length; i += CH) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + CH));
+  }
+  return btoa(bin);
+}
+
+function b64Texto(texto) {
+  return b64DeBytes(new TextEncoder().encode(texto));
+}
+
+function textoDeB64(b64) {
+  const bin = atob(String(b64 || "").replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+// ----------------------------------------------------------------
+// Telegram
+// ----------------------------------------------------------------
+
+async function tg(env, metodo, corpo) {
+  try {
+    const r = await fetch(
+      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${metodo}`,
+      { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corpo) });
+    return await r.json().catch(() => null);
+  } catch {
+    return null;
+  }
+}
+
+function enviar(env, chat_id, texto) {
+  return tg(env, "sendMessage", { chat_id, text: texto });
+}
+
+async function baixarMidia(env, mensagem) {
+  let file_id = null;
+  const fotos = mensagem.photo || [];
+  if (fotos.length) file_id = fotos[fotos.length - 1].file_id;
+  const doc = mensagem.document || {};
+  if (doc && (String(doc.mime_type || "").startsWith("image/") ||
+              /\.(png|jpe?g)$/i.test(String(doc.file_name || "")))) {
+    file_id = doc.file_id || file_id;
+  }
+  if (!file_id) return null;
+  const info = await tg(env, "getFile", { file_id });
+  const caminho = info && info.result && info.result.file_path;
+  if (!caminho) return null;
+  try {
+    const r = await fetch(
+      `https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${caminho}`);
+    if (!r.ok) return null;
+    return new Uint8Array(await r.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+// ----------------------------------------------------------------
+// GitHub (API REST, com o token dos segredos do Worker)
+// ----------------------------------------------------------------
+
+async function gh(env, metodo, caminho, corpo) {
+  let resp;
+  try {
+    resp = await fetch("https://api.github.com" + caminho, {
+      method: metodo,
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "oxente-fabrica-bot-nuvem",
+        ...(corpo ? { "Content-Type": "application/json" } : {}),
+      },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+  } catch {
+    return { status: 0, dados: null };
+  }
+  let dados = null;
+  const txt = await resp.text();
+  if (txt) { try { dados = JSON.parse(txt); } catch { dados = null; } }
+  return { status: resp.status, dados };
+}
+
+const api = (sufixo) => `/repos/${REPO}/actions/workflows/${sufixo}`;
+
+async function habilitarFabrica(env) {
+  return gh(env, "PUT", api(`${WF_FABRICA}/enable`));
+}
+async function desabilitarFabrica(env) {
+  return gh(env, "PUT", api(`${WF_FABRICA}/disable`));
+}
+async function dispararFabrica(env, inputs) {
+  const corpo = { ref: "main" };
+  if (inputs) corpo.inputs = inputs;
+  return gh(env, "POST", api(`${WF_FABRICA}/dispatches`), corpo);
+}
+async function estadoFabrica(env) {
+  const { status, dados } = await gh(env, "GET", api(WF_FABRICA));
+  if (status !== 200 || !dados) return { status, estado: null };
+  return { status, estado: String(dados.state || "") };
+}
+async function dispararVigia(env, inputs) {
+  const corpo = { ref: "main" };
+  if (inputs) corpo.inputs = inputs;
+  return gh(env, "POST", api(`${WF_VIGIA}/dispatches`), corpo);
+}
+async function habilitarVigia(env) {
+  return gh(env, "PUT", api(`${WF_VIGIA}/enable`));
+}
+async function execucoesFabrica(env, estado) {
+  const { status, dados } = await gh(
+    env, "GET", api(`${WF_FABRICA}/runs?status=${estado}&per_page=20`));
+  if (status !== 200 || !dados) return { status, ids: [] };
+  return { status,
+           ids: (dados.workflow_runs || []).map((r) => r.id).filter(Boolean) };
+}
+async function cancelarExecucao(env, run_id) {
+  return gh(env, "POST", `/repos/${REPO}/actions/runs/${run_id}/cancel`);
+}
+
+async function desligarFabrica(env) {
+  // Rotina do OFF (também usada pelo ZERAR): cancela o que está
+  // rodando/na fila e desabilita. Devolve {status, canceladas}.
+  let canceladas = 0;
+  for (const estado of ["in_progress", "queued"]) {
+    const { status, ids } = await execucoesFabrica(env, estado);
+    if (status !== 200) return { status, canceladas };
+    for (const id of ids) {
+      const c = await cancelarExecucao(env, id);
+      if (c.status === 202 || c.status === 204) canceladas += 1;
+    }
+  }
+  const d = await desabilitarFabrica(env);
+  if (d.status !== 204) return { status: d.status, canceladas };
+  return { status: 204, canceladas };
+}
+
+async function dispararBbb24h(env, inputs) {
+  // A BBB24H é pra ficar SEMPRE de pé: se o disparo voltar 422
+  // (workflow desabilitado), religa SÓ ELA e tenta de novo.
+  let r = await dispararVigia(env, inputs);
+  if (r.status === 422) {
+    const h = await habilitarVigia(env);
+    if (h.status === 204) r = await dispararVigia(env, inputs);
+  }
+  return r.status;
+}
+
+// ----------------------------------------------------------------
+// Arquivos do repo (API Contents)
+// ----------------------------------------------------------------
+
+async function lerArquivoRepo(env, arq) {
+  const { status, dados } = await gh(
+    env, "GET", `/repos/${REPO}/contents/${arq}`);
+  if (status !== 200 || !dados) return { status, sha: null, texto: null };
+  let texto = null;
+  try { texto = textoDeB64(dados.content || ""); } catch { texto = null; }
+  return { status, sha: dados.sha || null, texto };
+}
+
+async function gravarArquivoRepo(env, arq, texto, sha, mensagem) {
+  const corpo = { message: mensagem, content: b64Texto(texto) };
+  if (sha) corpo.sha = sha;
+  return gh(env, "PUT", `/repos/${REPO}/contents/${arq}`, corpo);
+}
+
+async function gravarBinarioRepo(env, arq, bytes, sha, mensagem) {
+  const corpo = { message: mensagem, content: b64DeBytes(bytes) };
+  if (sha) corpo.sha = sha;
+  return gh(env, "PUT", `/repos/${REPO}/contents/${arq}`, corpo);
+}
+
+async function apagarArquivoRepo(env, arq, sha, mensagem) {
+  return gh(env, "DELETE", `/repos/${REPO}/contents/${arq}`,
+            { message: mensagem, sha });
+}
+
+async function lerListaRepo(env, arq, chave) {
+  const { status, sha, texto } = await lerArquivoRepo(env, arq);
+  let qtd = null;
+  if (status === 200 && texto !== null) {
+    try {
+      const dados = JSON.parse(texto);
+      const lista = dados ? dados[chave] : null;
+      qtd = Array.isArray(lista) ? lista.length : null;
+    } catch { qtd = null; }
+  }
+  return { status, sha, qtd };
+}
+
+// ----------------------------------------------------------------
+// Estado do bot (bot_estado.json): ZERAR pendente + fotos guardadas
+// ----------------------------------------------------------------
+
+async function lerEstado(env) {
+  const { status, sha, texto } = await lerArquivoRepo(env, "bot_estado.json");
+  let dados = { zerar: null, fotos: [] };
+  if (status === 200 && texto) {
+    try {
+      const p = JSON.parse(texto);
+      if (p && typeof p === "object") {
+        dados = { zerar: p.zerar || null,
+                  fotos: Array.isArray(p.fotos) ? p.fotos : [] };
+      }
+    } catch { /* estado padrão */ }
+  }
+  return { dados, sha };
+}
+
+async function gravarEstado(env, dados, sha) {
+  return gravarArquivoRepo(env, "bot_estado.json",
+                           JSON.stringify(dados, null, 2), sha,
+                           "bot nuvem: estado (zerar/fotos)");
+}
+
+// ----------------------------------------------------------------
+// Acessos (autorizados.json)
+// ----------------------------------------------------------------
+
+async function mapaAutorizados(env) {
+  const { status, sha, texto } = await lerArquivoRepo(env, "autorizados.json");
+  const mapa = new Map();
+  if (status === 200 && texto) {
+    try {
+      const d = JSON.parse(texto);
+      const itens = Array.isArray(d) ? d : d.ids;
+      for (const i of itens || []) {
+        const id = Number(i && i.id);
+        if (Number.isFinite(id)) mapa.set(id, String(i.nome || ""));
+      }
+    } catch { /* mapa vazio */ }
+  }
+  return { status, sha, mapa };
+}
+
+async function salvarAutorizados(env, sha, mapa) {
+  const itens = [{ id: DONO_FIXO, nome: "Dono" }];
+  for (const [cid, nome] of mapa) {
+    if (cid !== DONO_FIXO) itens.push({ id: cid, nome });
+  }
+  const texto = JSON.stringify({ ids: itens }, null, 2);
+  if (sha) {
+    const r = await gravarArquivoRepo(env, "autorizados.json", texto, sha,
+                                      "ACESSOS pelo bot");
+    return r.status;
+  }
+  const r = await gravarBinarioRepo(
+    env, "autorizados.json", new TextEncoder().encode(texto), null,
+    "ACESSOS pelo bot: cria autorizados.json");
+  return r.status;
+}
+
+function soDono(env, chat_id) {
+  if (chat_id === DONO_FIXO) return true;
+  enviar(env, chat_id, "🔒 Esse comando é só do dono.");
+  return false;
+}
+
+// ----------------------------------------------------------------
+// Comandos
+// ----------------------------------------------------------------
+
+async function comandoOpen(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const h = await habilitarFabrica(env);
+  if (h.status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui LIGAR a fábrica: " + erroGithub(h.status));
+    return;
+  }
+  const d = await dispararFabrica(env);
+  if (d.status !== 204) {
+    await enviar(env, chat_id, "⚠️ A fábrica foi habilitada, mas o disparo da produção falhou: " + erroGithub(d.status));
+    return;
+  }
+  await enviar(env, chat_id,
+    "🟢 Fábrica LIGADA — habilitei no GitHub e já disparei a " +
+    "produção. Os posts chegam aqui, um atrás do outro.\n\n" +
+    "Pra desligar: OFF");
+}
+
+async function comandoOff(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, canceladas } = await desligarFabrica(env);
+  if (status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui DESLIGAR a fábrica: " + erroGithub(status));
+    return;
+  }
+  let texto = "🔴 Fábrica DESLIGADA — desabilitei no GitHub";
+  if (canceladas) texto += ` e cancelei ${canceladas} execução(ões) em andamento/na fila`;
+  texto += ". Nada mais sai até você mandar OPEN.";
+  await enviar(env, chat_id, texto);
+}
+
+async function comandoStatusRemoto(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, estado } = await estadoFabrica(env);
+  if (status !== 200 || estado === null) {
+    await enviar(env, chat_id, "❌ Não consegui consultar a fábrica: " + erroGithub(status));
+    return;
+  }
+  let rodando = "?", fila = "?";
+  const e1 = await execucoesFabrica(env, "in_progress");
+  if (e1.status === 200) rodando = String(e1.ids.length);
+  const e2 = await execucoesFabrica(env, "queued");
+  if (e2.status === 200) fila = String(e2.ids.length);
+  const ligada = estado === "active";
+  await enviar(env, chat_id,
+    "🏭 Fábrica Oxente Visse (GitHub)\n\n" +
+    `${ligada ? "🟢 LIGADA" : "🔴 DESLIGADA"}\n` +
+    `Execuções rodando agora: ${rodando}\n` +
+    `Execuções na fila: ${fila}\n\n` +
+    "OPEN liga • OFF desliga • STATUS consulta • " +
+    "BUSCAR <tema> produz um post do tema");
+}
+
+async function apagarMemoria(env, arq, chave, textoVazio, mensagem) {
+  // Esvazia um arquivo-memória do repo com retry no 409 (a vigia
+  // pode gravar no meio do caminho e o sha envelhece).
+  let quantidade = null, status = 0;
+  for (let i = 0; i < 3; i++) {
+    const l = await lerListaRepo(env, arq, chave);
+    status = l.status;
+    if (status !== 200 || !l.sha) return { status, quantidade };
+    if (l.qtd !== null) quantidade = l.qtd;
+    const g = await gravarArquivoRepo(env, arq, textoVazio, l.sha, mensagem);
+    status = g.status;
+    if (status !== 409) return { status, quantidade };
+  }
+  return { status, quantidade };
+}
+
+async function comandoZerar(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const p = await lerListaRepo(env, "posted.json", "eventos");
+  if (p.status === 403 || p.status === 404) { await enviar(env, chat_id, MSG_SEM_PERMISSAO_CONTENTS); return; }
+  if (p.status !== 200 || p.qtd === null) {
+    await enviar(env, chat_id, "❌ Não consegui ler a memória da fábrica: " + erroGithub(p.status));
+    return;
+  }
+  const f = await lerListaRepo(env, "fila_central.json", "fila");
+  if (f.status === 403 || f.status === 404) { await enviar(env, chat_id, MSG_SEM_PERMISSAO_CONTENTS); return; }
+  if (f.status !== 200 || f.qtd === null) {
+    await enviar(env, chat_id, "❌ Não consegui ler a fila da BBB24H: " + erroGithub(f.status));
+    return;
+  }
+  const { dados, sha } = await lerEstado(env);
+  if (p.qtd === 0 && f.qtd === 0) {
+    dados.zerar = null;
+    await gravarEstado(env, dados, sha);
+    await enviar(env, chat_id, "🧹 A memória da fábrica já tá zerada e a fila da BBB24H tá vazia — nada pra apagar.");
+    return;
+  }
+  dados.zerar = { chat_id, quantidade: p.qtd, quantidade_fila: f.qtd,
+                  quando: Math.floor(Date.now() / 1000) };
+  await gravarEstado(env, dados, sha);
+  await enviar(env, chat_id,
+    `⚠️ ZERAR apaga a memória da fábrica: são ${p.qtd} evento(s) ` +
+    "gravados — é essa memória que impede assunto repetido.\n\n" +
+    `Junto, limpa a fila da BBB24H: ${f.qtd} post(s) esperando ` +
+    "produção lá.\n\n" +
+    "Se zerar, a fábrica esquece tudo que já entregou e pode " +
+    "repetir assunto antigo. Junto, eu desligo a fábrica.\n\n" +
+    "Pra confirmar, manda: ZERAR SIM\n" +
+    "(vale por 5 minutos — sem a confirmação, nada acontece)");
+}
+
+async function comandoZerarConfirmar(env, chat_id) {
+  const { dados, sha } = await lerEstado(env);
+  const pendente = dados.zerar;
+  dados.zerar = null;
+  await gravarEstado(env, dados, sha);
+  if (!pendente || pendente.chat_id !== chat_id ||
+      Math.floor(Date.now() / 1000) - Number(pendente.quando || 0) > ZERAR_VALIDADE_S) {
+    await enviar(env, chat_id,
+      "Não tem nenhum ZERAR esperando confirmação. Manda ZERAR " +
+      "primeiro que eu te mostro quantos eventos seriam apagados.");
+    return;
+  }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const des = await desligarFabrica(env);
+  if (des.status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui desligar a fábrica, então NÃO mexi na memória: " + erroGithub(des.status));
+    return;
+  }
+  const mem = await apagarMemoria(env, "posted.json", "eventos", POSTED_VAZIO,
+                                  "ZERAR: memória da fábrica limpa pelo bot");
+  if (mem.status === 403 || mem.status === 404) {
+    await enviar(env, chat_id, "🔴 Fábrica DESLIGADA, mas a memória NÃO foi zerada.\n\n" + MSG_SEM_PERMISSAO_CONTENTS);
+    return;
+  }
+  if (mem.status !== 200 && mem.status !== 201) {
+    await enviar(env, chat_id, "🔴 Fábrica DESLIGADA, mas a gravação da memória vazia falhou: " + erroGithub(mem.status));
+    return;
+  }
+  const quantidade = mem.quantidade !== null ? mem.quantidade : Number(pendente.quantidade || 0);
+  const fila = await apagarMemoria(env, "fila_central.json", "fila", FILA_VAZIA,
+                                   "ZERAR: fila da BBB24H limpa pelo bot");
+  if (fila.status !== 200 && fila.status !== 201) {
+    const detalhe = (fila.status === 403 || fila.status === 404)
+      ? MSG_SEM_PERMISSAO_CONTENTS : erroGithub(fila.status);
+    await enviar(env, chat_id, "🔴 Fábrica DESLIGADA e memória ZERADA, mas a fila da BBB24H NÃO foi limpa.\n\n" + detalhe);
+    return;
+  }
+  const qtdFila = fila.quantidade !== null ? fila.quantidade : Number(pendente.quantidade_fila || 0);
+  let texto = `🧹 Memória ZERADA: ${quantidade} evento(s) apagados e a fila da BBB24H limpa (${qtdFila} post(s) removidos)`;
+  if (des.canceladas) texto += `; cancelei ${des.canceladas} execução(ões)`;
+  texto += ". Fábrica DESLIGADA — a partir de agora ela não lembra de nenhum assunto antigo.\n\nPra voltar a produzir: OPEN";
+  await enviar(env, chat_id, texto);
+}
+
+async function comandoBuscar(env, chat_id, tema) {
+  tema = (tema || "").trim();
+  if (!tema) { await enviar(env, chat_id, "🔍 Manda o tema junto, assim: BUSCAR fazenda"); return; }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, estado } = await estadoFabrica(env);
+  if (status !== 200 || estado === null) {
+    await enviar(env, chat_id, "❌ Não consegui disparar a busca: " + erroGithub(status));
+    return;
+  }
+  if (estado !== "active") {
+    await enviar(env, chat_id,
+      "🔴 A fábrica tá DESLIGADA — com ela desligada, o GitHub " +
+      "não aceita a busca. Manda OPEN pra ligar e depois repete " +
+      "o BUSCAR.");
+    return;
+  }
+  const d = await dispararFabrica(env, { modo: "buscar", tema });
+  if (d.status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui disparar a busca: " + erroGithub(d.status));
+    return;
+  }
+  await enviar(env, chat_id,
+    `🔍 Correndo atrás de: ${tema} 🏃\n\n` +
+    "Disparei a busca na fábrica. Se tiver matéria fresca desse " +
+    "tema, o post chega aqui em alguns minutos (vídeo e legenda " +
+    "separados). Se não tiver nada fresco e seguro, a fábrica " +
+    "não inventa — aí é só tentar outro tema ou pedir de novo " +
+    "daqui a pouco.");
+}
+
+const RE_POST_X = /(?:https?:\/\/)?(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]+)\/status\/(\d+)/i;
+
+async function comandoFonteCentral(env, chat_id, url, modoLegenda) {
+  const m = RE_POST_X.exec(url || "");
+  const conta = m ? m[1].toLowerCase() : "";
+  const nome = NOMES_BBB24H[conta] || "Central Reality";
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const inputs = { url };
+  if (["copiar", "video", "nova"].includes(modoLegenda)) inputs.legenda = modoLegenda;
+  const status = await dispararBbb24h(env, inputs);
+  if (status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui mandar o link pra função BBB24H: " + erroGithub(status));
+    return;
+  }
+  const detalhe = {
+    copiar: "\n\nLegenda no modo copiar: o texto original do post, sem reescrever.",
+    video: "\n\nLegenda no modo vídeo: compreendendo o vídeo do post.",
+    nova: "\n\nLegenda no modo nova: uma legenda nova compreendendo o post.",
+  }[modoLegenda || ""] || "";
+  await enviar(env, chat_id,
+    "📺 Recebi o link e mandei pra função BBB24H produzir esse " +
+    `post da ${nome}.\n\n` +
+    "Ela NÃO depende da fábrica estar ligada. Quando ficar " +
+    "pronto, chega aqui no formato dela: o alerta POST NOW, a " +
+    "mídia (Reel ou carrossel) e a legenda, tudo em mensagens " +
+    "separadas. Se o post não puder ser lido ou não render, a " +
+    "BBB24H avisa aqui também." + detalhe);
+}
+
+async function comandoFonte(env, chat_id, url, modoLegenda) {
+  url = (url || "").trim();
+  if (!url) {
+    await enviar(env, chat_id, "🔗 Cola o link do post do X que eu mando a fábrica produzir ele.");
+    return;
+  }
+  const m = RE_POST_X.exec(url);
+  if (m && CONTAS_BBB24H.has(m[1].toLowerCase())) {
+    await comandoFonteCentral(env, chat_id, url, modoLegenda);
+    return;
+  }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, estado } = await estadoFabrica(env);
+  if (status !== 200 || estado === null) {
+    await enviar(env, chat_id, "❌ Não consegui mandar o link pra fábrica: " + erroGithub(status));
+    return;
+  }
+  if (estado !== "active") {
+    await enviar(env, chat_id,
+      "🔴 A fábrica tá DESLIGADA — com ela desligada, o GitHub " +
+      "não aceita produzir o post. Manda OPEN pra ligar e " +
+      "depois cola o link de novo.");
+    return;
+  }
+  const inputs = { modo: "fonte", tema: url };
+  if (["copiar", "video", "nova"].includes(modoLegenda)) inputs.legenda_central = modoLegenda;
+  const d = await dispararFabrica(env, inputs);
+  if (d.status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui mandar o link pra fábrica: " + erroGithub(d.status));
+    return;
+  }
+  const detalhe = {
+    copiar: "\n\nLegenda no modo copiar: o texto original do post, sem reescrever.",
+    video: "\n\nLegenda no modo vídeo: sobre o que acontece no vídeo do post.",
+    nova: "\n\nLegenda no modo nova: uma legenda nova sobre o post.",
+  }[modoLegenda || ""] || "";
+  await enviar(env, chat_id,
+    "🔗 Recebi o link e mandei pra fábrica produzir esse post.\n\n" +
+    "Quando ficar pronto, o vídeo e a legenda chegam aqui, " +
+    "separados como sempre. Se o post não puder ser lido ou não " +
+    "render um post válido, a fábrica avisa aqui também." + detalhe);
+}
+
+async function comandoBbb24h(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const status = await dispararBbb24h(env, { modo: "ultimos5" });
+  if (status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui acionar a BBB24H: " + erroGithub(status));
+    return;
+  }
+  await enviar(env, chat_id,
+    "📺 BBB24H acionada! Mandei buscar os 5 posts mais recentes " +
+    "da Central Reality.\n\n" +
+    "Os que ainda não foram entregues chegam aqui um por um, no " +
+    "formato POST NOW (alerta, mídia e legenda separados). Post " +
+    "já entregue não repete — e não precisa da fábrica ligada " +
+    "pra isso.");
+}
+
+// ----------------------------------------------------------------
+// Fontes (fontes.json)
+// ----------------------------------------------------------------
+
+async function lerFontes(env) {
+  const { status, sha, texto } = await lerArquivoRepo(env, "fontes.json");
+  if (status !== 200 || texto === null) return { status, sha, fontes: null };
+  try {
+    const dados = JSON.parse(texto);
+    let fontes = Array.isArray(dados) ? dados : dados.fontes;
+    if (!Array.isArray(fontes)) fontes = [];
+    return { status, sha, fontes };
+  } catch {
+    return { status, sha, fontes: null };
+  }
+}
+
+async function comandoFontes(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, fontes } = await lerFontes(env);
+  if (fontes === null) {
+    await enviar(env, chat_id, "❌ Não consegui ler o fontes.json: " + erroConteudo(status));
+    return;
+  }
+  if (!fontes.length) {
+    await enviar(env, chat_id, "📰 O fontes.json tá vazio — a fábrica segue com a lista embutida de sempre.");
+    return;
+  }
+  const linhas = ["📰 FONTES DA FÁBRICA:"];
+  for (const f of fontes) {
+    linhas.push(`• ${f.nome || "?"} — ${f.ativa !== false ? "✅ ativa" : "⏸️ pausada"}`);
+  }
+  linhas.push("\nADD FONTE <nome> <link> adiciona • TIRAR FONTE <nome> pausa");
+  await enviar(env, chat_id, linhas.join("\n"));
+}
+
+async function descobrirFeed(url) {
+  let html = "";
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (bot Oxente)" }, redirect: "follow" });
+    html = await r.text();
+  } catch { return null; }
+  if (!html) return null;
+  const inicio = html.trimStart().slice(0, 300).toLowerCase();
+  if (inicio.includes("<rss") || inicio.includes("<feed")) return url;
+  const m = html.match(/<link[^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]*>/i);
+  if (m) {
+    const h = m[0].match(/href=["']([^"']+)["']/i);
+    if (h) { try { return new URL(h[1], url).href; } catch { return h[1]; } }
+  }
+  return null;
+}
+
+async function comandoAddFonte(env, chat_id, nome, link) {
+  nome = (nome || "").trim();
+  link = (link || "").trim();
+  if (!nome || !link.startsWith("http")) {
+    await enviar(env, chat_id, "📰 Assim: ADD FONTE <nome> <link do site ou do feed RSS>");
+    return;
+  }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  let feed = null, capa = link;
+  const baixo = link.toLowerCase();
+  if (baixo.endsWith(".xml") || baixo.endsWith(".rss") || baixo.includes("feed") || baixo.includes("rss")) {
+    feed = link;
+    try { const p = new URL(link); capa = `${p.protocol}//${p.host}/`; } catch { /* capa = link */ }
+  } else {
+    feed = await descobrirFeed(link);
+  }
+  if (!feed) {
+    await enviar(env, chat_id, "❌ Não achei o feed RSS desse site — manda o link direto do feed (RSS/XML) que eu cadastro.");
+    return;
+  }
+  const { status, sha, fontes } = await lerFontes(env);
+  if (fontes === null || !sha) {
+    await enviar(env, chat_id, "❌ Não consegui ler o fontes.json: " + erroConteudo(status));
+    return;
+  }
+  for (const f of fontes) {
+    if (String(f.nome || "").toLowerCase() === nome.toLowerCase() ||
+        (f.feeds || []).includes(feed)) {
+      await enviar(env, chat_id, `📰 A fonte '${nome}' já tá cadastrada.`);
+      return;
+    }
+  }
+  fontes.push({ nome, fonte: nome, capa, feeds: [feed], ativa: true });
+  const g = await gravarArquivoRepo(env, "fontes.json",
+                                    JSON.stringify({ fontes }, null, 2), sha,
+                                    `ADD FONTE pelo bot: ${nome}`);
+  if (g.status !== 200 && g.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar a fonte: " + erroConteudo(g.status));
+    return;
+  }
+  await enviar(env, chat_id, `✅ Fonte '${nome}' adicionada! Feed: ${feed}\nEla entra na próxima produção da fábrica.`);
+}
+
+async function comandoTirarFonte(env, chat_id, nome) {
+  nome = (nome || "").trim();
+  if (!nome) { await enviar(env, chat_id, "📰 Assim: TIRAR FONTE <nome>"); return; }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, sha, fontes } = await lerFontes(env);
+  if (fontes === null || !sha) {
+    await enviar(env, chat_id, "❌ Não consegui ler o fontes.json: " + erroConteudo(status));
+    return;
+  }
+  const alvo = fontes.find((f) => String(f.nome || "").toLowerCase() === nome.toLowerCase());
+  if (!alvo) {
+    await enviar(env, chat_id, `📰 Não achei a fonte '${nome}' — manda FONTES pra ver a lista.`);
+    return;
+  }
+  if (alvo.ativa === false) {
+    await enviar(env, chat_id, `⏸️ A fonte '${alvo.nome}' já tá pausada.`);
+    return;
+  }
+  alvo.ativa = false;
+  const g = await gravarArquivoRepo(env, "fontes.json",
+                                    JSON.stringify({ fontes }, null, 2), sha,
+                                    `TIRAR FONTE pelo bot: ${alvo.nome}`);
+  if (g.status !== 200 && g.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(g.status));
+    return;
+  }
+  await enviar(env, chat_id, `⏸️ Fonte '${alvo.nome}' pausada — a fábrica não usa mais ela.`);
+}
+
+// ----------------------------------------------------------------
+// Logo do anunciante
+// ----------------------------------------------------------------
+
+async function comandoLogoAnunciante(env, chat_id, bruto) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const atual = await lerArquivoRepo(env, "assets/logo_anunciante.png");
+  const g = await gravarBinarioRepo(env, "assets/logo_anunciante.png", bruto,
+                                    atual.sha, "LOGO ANUNCIANTE gravada pelo bot");
+  if (g.status !== 200 && g.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar a logo: " + erroConteudo(g.status));
+    return;
+  }
+  await enviar(env, chat_id,
+    "🖼️ Logo do anunciante gravada! As próximas capas saem com " +
+    "ela na faixa, no lugar do 'SUA LOGO AQUI'. Pra voltar ao " +
+    "texto: TIRAR ANUNCIANTE.");
+}
+
+async function comandoTirarAnunciante(env, chat_id) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, sha } = await lerArquivoRepo(env, "assets/logo_anunciante.png");
+  if (status === 404 || !sha) {
+    await enviar(env, chat_id, "🖼️ Não tem logo de anunciante gravada agora — a faixa já tá no 'SUA LOGO AQUI'.");
+    return;
+  }
+  const d = await apagarArquivoRepo(env, "assets/logo_anunciante.png", sha,
+                                    "TIRAR ANUNCIANTE pelo bot");
+  if (d.status !== 200 && d.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui apagar a logo: " + erroConteudo(d.status));
+    return;
+  }
+  await enviar(env, chat_id, "🗑️ Logo do anunciante apagada — a faixa da capa voltou pro 'SUA LOGO AQUI'.");
+}
+
+// ----------------------------------------------------------------
+// Fotos guardadas + CRIAR
+// ----------------------------------------------------------------
+
+async function guardarFoto(env, chat_id, bruto) {
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const caminho = `uploads/guardada-${Math.floor(Date.now() / 1000)}.jpg`;
+  const g = await gravarBinarioRepo(env, caminho, bruto, null, "foto guardada pelo bot");
+  if (g.status !== 200 && g.status !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui guardar a foto: " + erroConteudo(g.status));
+    return;
+  }
+  const { dados, sha } = await lerEstado(env);
+  const agora = Math.floor(Date.now() / 1000);
+  dados.fotos = (dados.fotos || []).filter((f) => agora - Number(f.quando || 0) < 600);
+  dados.fotos.push({ caminho, quando: agora });
+  await gravarEstado(env, dados, sha);
+  await enviar(env, chat_id,
+    `📷 Foto guardada (${dados.fotos.length})! Agora manda CRIAR ` +
+    "POST <assunto> ou CRIAR CARROSSEL <assunto> que eu uso ela " +
+    "— vale por 10 min. Pra gravar a logo do anunciante, manda " +
+    "a foto com a legenda LOGO ANUNCIANTE.");
+}
+
+async function fotosGuardadas(env) {
+  const { dados, sha } = await lerEstado(env);
+  const agora = Math.floor(Date.now() / 1000);
+  const validas = (dados.fotos || [])
+    .filter((f) => agora - Number(f.quando || 0) < 600)
+    .map((f) => f.caminho);
+  if ((dados.fotos || []).length) {
+    dados.fotos = [];
+    await gravarEstado(env, dados, sha);
+  }
+  return validas;
+}
+
+async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminhos) {
+  assunto = (assunto || "").trim();
+  const rotulo = tipo === "post" ? "CRIAR POST" : "CRIAR CARROSSEL";
+  if (!assunto) {
+    await enviar(env, chat_id, `✍️ Manda o assunto junto, assim: ${rotulo} gkay bbb`);
+    return;
+  }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, estado } = await estadoFabrica(env);
+  if (status !== 200 || estado === null) {
+    await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(status));
+    return;
+  }
+  if (estado !== "active") {
+    await enviar(env, chat_id, `🔴 A fábrica tá DESLIGADA — manda OPEN pra ligar e depois repete o ${rotulo}.`);
+    return;
+  }
+  const caminhos = [...(fotosCaminhos || [])];
+  if (fotosBytes && fotosBytes.length) {
+    const base = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < fotosBytes.length; i++) {
+      const caminho = `uploads/criar-${base}-${i + 1}.jpg`;
+      const g = await gravarBinarioRepo(env, caminho, fotosBytes[i], null,
+                                        `${rotulo}: foto do dono`);
+      if (g.status !== 200 && g.status !== 201) {
+        await enviar(env, chat_id, "❌ Não consegui guardar suas fotos no GitHub: " + erroConteudo(g.status));
+        return;
+      }
+      caminhos.push(caminho);
+    }
+  }
+  const inputs = { modo: tipo === "post" ? "criar_post" : "criar_carrossel", tema: assunto };
+  if (caminhos.length) inputs.fotos = caminhos.join(",");
+  const d = await dispararFabrica(env, inputs);
+  if (d.status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(d.status));
+    return;
+  }
+  await enviar(env, chat_id,
+    `✍️ ${rotulo} '${assunto}' disparado na fábrica` +
+    (caminhos.length ? " — com suas fotos!" : "") +
+    " O post pronto chega aqui nesta conversa, vídeo e legenda separados.");
+}
+
+// ----------------------------------------------------------------
+// Acessos: ACESSOS / ADD ID / TIRAR ID / REINICIAR
+// ----------------------------------------------------------------
+
+async function comandoAcessos(env, chat_id) {
+  if (!soDono(env, chat_id)) return;
+  const { mapa } = await mapaAutorizados(env);
+  const linhas = ["🔑 ACESSOS DO BOT:",
+                  `• Dono — ${DONO_FIXO} (fixo, não dá pra remover)`];
+  const outros = [...mapa.entries()].filter(([cid]) => cid !== DONO_FIXO);
+  if (outros.length) {
+    for (const [cid, nome] of outros) linhas.push(`• ${nome || "Sem nome"} — ${cid}`);
+  } else {
+    linhas.push("(ninguém além do dono)");
+  }
+  linhas.push("\nADD ID <numero> [nome] libera • TIRAR ID <numero> revoga");
+  await enviar(env, chat_id, linhas.join("\n"));
+}
+
+async function comandoAddId(env, chat_id, numero, nome) {
+  if (!soDono(env, chat_id)) return;
+  const novo = Number(String(numero).trim());
+  if (!Number.isFinite(novo)) { await enviar(env, chat_id, "🔑 Assim: ADD ID <numero> [nome]"); return; }
+  if (novo === DONO_FIXO) {
+    await enviar(env, chat_id, "👑 Esse é o seu próprio ID de dono — você já tem acesso total.");
+    return;
+  }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, sha, mapa } = await mapaAutorizados(env);
+  if (status !== 200 && status !== 404) {
+    await enviar(env, chat_id, "❌ Não consegui ler o autorizados.json: " + erroConteudo(status));
+    return;
+  }
+  if (mapa.has(novo)) { await enviar(env, chat_id, `🔑 O ID ${novo} já tá liberado.`); return; }
+  mapa.set(novo, (nome || "").trim() || "Sem nome");
+  const st = await salvarAutorizados(env, sha, mapa);
+  if (st !== 200 && st !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(st));
+    return;
+  }
+  await enviar(env, chat_id, `✅ ID ${novo} (${mapa.get(novo)}) liberado — já pode usar o bot.`);
+}
+
+async function comandoTirarId(env, chat_id, numero) {
+  if (!soDono(env, chat_id)) return;
+  const alvo = Number(String(numero).trim());
+  if (!Number.isFinite(alvo)) { await enviar(env, chat_id, "🔑 Assim: TIRAR ID <numero>"); return; }
+  if (alvo === DONO_FIXO) {
+    await enviar(env, chat_id, "🔒 O seu ID de dono não pode ser removido — ele é fixo.");
+    return;
+  }
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const { status, sha, mapa } = await mapaAutorizados(env);
+  if (status !== 200 && status !== 404) {
+    await enviar(env, chat_id, "❌ Não consegui ler o autorizados.json: " + erroConteudo(status));
+    return;
+  }
+  if (!mapa.has(alvo)) {
+    await enviar(env, chat_id, `🔑 O ID ${alvo} não tá na lista de acessos.`);
+    return;
+  }
+  const nomeFora = mapa.get(alvo);
+  mapa.delete(alvo);
+  const st = await salvarAutorizados(env, sha, mapa);
+  if (st !== 200 && st !== 201) {
+    await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(st));
+    return;
+  }
+  await enviar(env, chat_id, `🚫 ID ${alvo} (${nomeFora}) removido — não usa mais o bot.`);
+}
+
+async function comandoReiniciar(env, chat_id) {
+  if (!soDono(env, chat_id)) return;
+  await enviar(env, chat_id,
+    "☁️ Na nuvem não precisa reiniciar: o bot acorda sozinho a " +
+    "cada mensagem, sempre na versão mais nova, sem depender de " +
+    "nenhuma máquina ligada.");
+}
+
+async function comandoStatusNuvem(env, chat_id) {
+  let linha = "";
+  if (env.GITHUB_TOKEN) {
+    const { status, estado } = await estadoFabrica(env);
+    if (status === 200 && estado !== null) {
+      linha = `\nFábrica do GitHub: ${estado === "active" ? "🟢 LIGADA" : "🔴 DESLIGADA"}`;
+    }
+  }
+  await enviar(env, chat_id,
+    "☁️ Bot rodando na NUVEM (Cloudflare) — webhook ativo, sem " +
+    "depender de máquina nem de celular ligado." + linha +
+    "\n\nOPEN liga a fábrica • STATUS (sem barra) consulta • " +
+    "/ajuda lista tudo");
+}
+
+async function comandoProducaoLocal(env, chat_id) {
+  await enviar(env, chat_id,
+    "☁️ Na nuvem quem produz é a fábrica do GitHub: OPEN liga, " +
+    "BUSCAR <tema> produz um post do tema e CRIAR POST " +
+    "<assunto> produz sob demanda. A produção local (gera " +
+    "aí/carrossel na máquina) foi desligada na migração.");
+}
+
+// ----------------------------------------------------------------
+// Roteamento (porta do interpretar + processar_mensagem do bot.py)
+// ----------------------------------------------------------------
+
+function urlPostX(texto) {
+  const m = RE_POST_X.exec(texto || "");
+  return m ? `https://x.com/${m[1]}/status/${m[2]}` : null;
+}
+
+function interpretar(texto) {
+  const limpo = (texto || "").trim();
+  const min = limpo.toLowerCase();
+  if (min.startsWith("/start")) return ["start", []];
+  if (min === "open" || min === "/open") return ["open", []];
+  if (min === "off" || min === "/off") return ["off", []];
+  if (min === "zerar sim" || min === "/zerar sim") return ["zerar_sim", []];
+  if (min === "zerar" || min === "/zerar") return ["zerar", []];
+  if (min === "bbb24h" || min === "/bbb24h") return ["bbb24h", []];
+  if (min === "status") return ["status_remoto", []];
+  if (min.startsWith("/status")) return ["status", []];
+  if (min.startsWith("/ajuda") || min.startsWith("/help")) return ["ajuda", []];
+  const linkX = urlPostX(limpo);
+  if (linkX) {
+    let modo = null;
+    for (const palavra of ["copiar", "video", "nova"]) {
+      if (new RegExp("\\b" + palavra + "\\s*$", "i").test(limpo)) { modo = palavra; break; }
+    }
+    return ["fonte", modo ? [linkX, modo] : [linkX]];
+  }
+  if (min.startsWith("http://") || min.startsWith("https://")) {
+    return ["gera", ["--url", limpo.split(/\s+/)[0]]];
+  }
+  if (min === "acessos" || min === "/acessos") return ["acessos", []];
+  if (min === "reiniciar" || min === "/reiniciar") return ["reiniciar", []];
+  if (min.startsWith("add id ")) {
+    const resto = limpo.slice("add id ".length).trim();
+    const partes = resto.split(" ");
+    const numero = partes[0];
+    if (/^-?\d+$/.test(numero)) {
+      const nome = resto.slice(numero.length).trim();
+      return ["add_id", [numero, nome]];
+    }
+    return ["add_id_invalido", []];
+  }
+  if (min.startsWith("tirar id ")) {
+    const numero = limpo.slice("tirar id ".length).trim();
+    if (/^-?\d+$/.test(numero)) return ["tirar_id", [numero]];
+    return ["tirar_id_invalido", []];
+  }
+  if (min === "fontes" || min === "/fontes") return ["fontes", []];
+  if (min.startsWith("add fonte ")) {
+    const resto = limpo.slice("add fonte ".length).trim();
+    const idx = resto.lastIndexOf(" ");
+    if (idx > 0) {
+      const nome = resto.slice(0, idx).trim();
+      const link = resto.slice(idx + 1).trim();
+      if (link.startsWith("http")) return ["add_fonte", [nome, link]];
+    }
+    return ["add_fonte_invalido", []];
+  }
+  if (min.startsWith("tirar fonte ")) {
+    const nome = limpo.slice("tirar fonte ".length).trim();
+    return nome ? ["tirar_fonte", [nome]] : ["ignorar", []];
+  }
+  if (min === "tirar anunciante" || min === "/tirar anunciante") return ["tirar_anunciante", []];
+  if (min === "logo anunciante" || min === "/logo anunciante") return ["logo_sem_foto", []];
+  if (min.startsWith("criar carrossel ")) return ["criar_carrossel", [limpo.slice("criar carrossel ".length).trim()]];
+  if (min.startsWith("criar post ")) return ["criar_post", [limpo.slice("criar post ".length).trim()]];
+  if (min === "criar carrossel" || min === "criar post") return ["criar_vazio", []];
+  if (min === "buscar" || min.startsWith("buscar ")) {
+    const resto = limpo.slice("buscar".length).trim();
+    return resto ? ["tema", [resto]] : ["tema_vazio", []];
+  }
+  if (min.startsWith("/buscar")) {
+    const resto = limpo.slice("/buscar".length).trim();
+    return resto ? ["tema", [resto]] : ["tema_vazio", []];
+  }
+  if (min.startsWith("/tema")) {
+    const resto = limpo.slice("/tema".length).trim();
+    return resto ? ["tema", [resto]] : ["tema_vazio", []];
+  }
+  if (min.startsWith("tema:")) {
+    const resto = limpo.slice("tema:".length).trim();
+    return resto ? ["tema", [resto]] : ["tema_vazio", []];
+  }
+  if (min.startsWith("/gera")) {
+    const resto = limpo.slice("/gera".length).trim();
+    if (resto.startsWith("http")) return ["gera", ["--url", resto.split(/\s+/)[0]]];
+    return resto ? ["gera", ["--tema", resto]] : ["gera", []];
+  }
+  if (min.startsWith("/carrossel")) {
+    const resto = limpo.slice("/carrossel".length).trim();
+    if (resto.startsWith("http")) return ["carrossel", ["--url", resto.split(/\s+/)[0]]];
+    return resto ? ["carrossel", ["--tema", resto]] : ["carrossel", []];
+  }
+  if (min === "carrossel") return ["carrossel", []];
+  if (min.startsWith("carrossel ")) {
+    const resto = limpo.slice("carrossel ".length).trim();
+    if (resto.startsWith("http")) return ["carrossel", ["--url", resto.split(/\s+/)[0]]];
+    return resto ? ["carrossel", ["--tema", resto]] : ["carrossel", []];
+  }
+  if (["gera aí", "gera ai", "gera", "gerar", "gera um", "gera um aí", "gera um ai"].includes(min)) {
+    return ["gera", []];
+  }
+  if (limpo) return ["gera", ["--tema", limpo]];
+  return ["ignorar", []];
+}
+
+async function processar(update, env) {
+  const mensagem = update.message || update.edited_message || null;
+  if (!mensagem || !mensagem.chat || mensagem.chat.id === undefined) return;
+  const chat_id = mensagem.chat.id;
+  const texto = mensagem.text || "";
+  const ehDono = chat_id === DONO_FIXO;
+
+  if (!ehDono) {
+    const { mapa } = await mapaAutorizados(env);
+    if (!mapa.has(chat_id)) {
+      await enviar(env, chat_id,
+        "Acesso restrito. Envie este código para o administrador " +
+        `liberar seu acesso: ${chat_id}`);
+      return;
+    }
+  }
+
+  // Chave do GitHub colada na conversa: apaga a mensagem na hora.
+  // Na nuvem a chave mora no Secret BOT_GITHUB_TOKEN do repo.
+  const textoLimpo = texto.trim();
+  if (ehDono && (textoLimpo.startsWith("github_pat_") || textoLimpo.startsWith("ghp_"))) {
+    await tg(env, "deleteMessage", { chat_id, message_id: mensagem.message_id });
+    await enviar(env, chat_id,
+      "🔑 Apaguei sua mensagem. Na nuvem, a chave do GitHub fica " +
+      "guardada no Secret BOT_GITHUB_TOKEN do repositório — se " +
+      "um dia trocar a chave, atualiza lá (Settings → Secrets " +
+      "and variables → Actions).");
+    return;
+  }
+
+  // Foto/documento: a legenda é o comando (LOGO ANUNCIANTE ou
+  // CRIAR); sem legenda útil, a foto fica guardada por 10 min.
+  if (mensagem.photo || mensagem.document) {
+    const bruto = await baixarMidia(env, mensagem);
+    if (!bruto) {
+      await enviar(env, chat_id, "📷 Não consegui baixar essa foto — tenta de novo.");
+      return;
+    }
+    const legenda = (mensagem.caption || "").trim();
+    if (legenda.toLowerCase() === "logo anunciante") {
+      await comandoLogoAnunciante(env, chat_id, bruto);
+      return;
+    }
+    const [acaoFoto, argsFoto] = interpretar(legenda);
+    if ((acaoFoto === "criar_post" || acaoFoto === "criar_carrossel") && argsFoto[0]) {
+      await comandoCriar(env, chat_id,
+                         acaoFoto === "criar_post" ? "post" : "carrossel",
+                         argsFoto[0], [bruto], []);
+      return;
+    }
+    await guardarFoto(env, chat_id, bruto);
+    return;
+  }
+
+  const [acao, args] = interpretar(texto);
+  switch (acao) {
+    case "start":
+      await enviar(env, chat_id, "👋 Fábrica ligada. " + AJUDA);
+      break;
+    case "ajuda":
+      await enviar(env, chat_id, AJUDA);
+      break;
+    case "open": await comandoOpen(env, chat_id); break;
+    case "off": await comandoOff(env, chat_id); break;
+    case "zerar": await comandoZerar(env, chat_id); break;
+    case "zerar_sim": await comandoZerarConfirmar(env, chat_id); break;
+    case "bbb24h": await comandoBbb24h(env, chat_id); break;
+    case "status_remoto": await comandoStatusRemoto(env, chat_id); break;
+    case "status": await comandoStatusNuvem(env, chat_id); break;
+    case "tema": await comandoBuscar(env, chat_id, args[0] || ""); break;
+    case "tema_vazio":
+      await enviar(env, chat_id, "🔍 Manda o tema junto, assim: BUSCAR fazenda");
+      break;
+    case "fonte":
+      await comandoFonte(env, chat_id, args[0] || "", args[1] || null);
+      break;
+    case "gera":
+    case "carrossel":
+      await comandoProducaoLocal(env, chat_id);
+      break;
+    case "acessos": await comandoAcessos(env, chat_id); break;
+    case "reiniciar": await comandoReiniciar(env, chat_id); break;
+    case "add_id": await comandoAddId(env, chat_id, args[0], args[1] || ""); break;
+    case "add_id_invalido":
+      await enviar(env, chat_id, "🔑 Assim: ADD ID <numero> [nome] — ex.: ADD ID 123456789 Maria");
+      break;
+    case "tirar_id": await comandoTirarId(env, chat_id, args[0] || ""); break;
+    case "tirar_id_invalido":
+      await enviar(env, chat_id, "🔑 Assim: TIRAR ID <numero>");
+      break;
+    case "fontes": await comandoFontes(env, chat_id); break;
+    case "add_fonte": await comandoAddFonte(env, chat_id, args[0], args[1]); break;
+    case "add_fonte_invalido":
+      await enviar(env, chat_id, "📰 Assim: ADD FONTE <nome> <link do site ou do feed RSS> — ex.: ADD FONTE Choquei https://choquei.com");
+      break;
+    case "tirar_fonte": await comandoTirarFonte(env, chat_id, args[0] || ""); break;
+    case "tirar_anunciante": await comandoTirarAnunciante(env, chat_id); break;
+    case "logo_sem_foto":
+      await enviar(env, chat_id, "🖼️ Manda a FOTO do anunciante com a legenda LOGO ANUNCIANTE que eu gravo ela no lugar do 'SUA LOGO AQUI'.");
+      break;
+    case "criar_post":
+      await comandoCriar(env, chat_id, "post", args[0] || "", [], await fotosGuardadas(env));
+      break;
+    case "criar_carrossel":
+      await comandoCriar(env, chat_id, "carrossel", args[0] || "", [], await fotosGuardadas(env));
+      break;
+    case "criar_vazio":
+      await enviar(env, chat_id, "✍️ Manda o assunto junto, assim: CRIAR POST gkay bbb ou CRIAR CARROSSEL gkay bbb");
+      break;
+    default:
+      break; // ignorar: mensagem sem texto útil
+  }
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    if (request.method === "GET") {
+      return new Response("Bot Oxente Visse na nuvem — webhook ativo.",
+                          { status: 200,
+                            headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    if (request.method !== "POST") {
+      return new Response("Método não permitido", { status: 405 });
+    }
+    let update;
+    try { update = await request.json(); }
+    catch { return new Response("JSON inválido", { status: 400 }); }
+    // Responde 200 na hora e processa em seguida (waitUntil):
+    // resposta lenta faria o Telegram reenviar a mesma mensagem.
+    ctx.waitUntil(processar(update, env).catch(() => {}));
+    return new Response("ok", { status: 200 });
+  },
+};
