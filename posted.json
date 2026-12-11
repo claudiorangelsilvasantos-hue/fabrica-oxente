@@ -1954,6 +1954,15 @@
       "id_curto": "d15b64d4a4",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1sergipe:agenda-natalina-confira-programacoes-natal-aracaju",
+      "titulo": "Agenda g1 natalina: confira as programações de Natal em Aracaju",
+      "fonte": "G1 Sergipe",
+      "link": "https://g1.globo.com/se/sergipe/noticia/2026/12/05/agenda-natalina-aracaju.ghtml",
+      "data": "2026-12-11T23:59:39.323627+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T23:59:39.323627+00:00"
     }
   ]
 }
