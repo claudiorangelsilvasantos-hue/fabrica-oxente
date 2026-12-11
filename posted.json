@@ -863,6 +863,15 @@
       "quem_clicou": "Rangel Silva (@iamrangelsilva)",
       "quem_id": 5020739718,
       "clicado_em": "2026-12-11T10:08:00-03:00"
+    },
+    {
+      "chave": "areavip:fracasso-urnas-manoel-gomes-toma-decisao",
+      "titulo": "Após fracasso nas urnas, Manoel Gomes toma decisão",
+      "fonte": "AreaVIP",
+      "link": "https://www.areavip.com.br/famosos/apos-fracasso-nas-urnas-manoel-gomes-toma-decisao/",
+      "data": "2026-12-11T13:14:09.252443+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T13:14:09.252443+00:00"
     }
   ]
 }
