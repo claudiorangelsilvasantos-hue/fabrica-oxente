@@ -30,71 +30,7 @@ const NOMES_BBB24H = {
 };
 
 const AJUDA = (
-  "🏭 Oxente Fábrica — comandos:\n\n" +
-  "CONTROLE DA FÁBRICA DO GITHUB:\n" +
-  "• OPEN — liga a fábrica (habilita e já dispara a produção)\n" +
-  "• OFF — desliga a fábrica (cancela o que estiver rodando e " +
-  "desabilita)\n" +
-  "• STATUS — diz se a fábrica do GitHub está ligada ou desligada\n" +
-  "• BUSCAR <tema> — a fábrica do GitHub produz UM post do tema e " +
-  "entrega aqui, ex.: BUSCAR fazenda (vale também /buscar <tema> " +
-  "ou tema: <tema>)\n" +
-  "• BBB24H — a função da Central Reality busca os 5 posts " +
-  "mais recentes da página e entrega os que ainda não saíram " +
-  "(não precisa da fábrica ligada)\n" +
-  "• link de um post do X — é só colar o link de um post do X " +
-  "que ele é produzido: o post sai com o texto e as fotos " +
-  "daquele post, e a fonte creditada é a conta que postou. " +
-  "Link de uma das páginas vigiadas (Central Reality, " +
-  "Choquei, Big Brother Brasil, Reality Social ou Hugo " +
-  "Gloss) vai pra função BBB24H (produz sem a fábrica estar " +
-  "ligada, no formato POST NOW); link de " +
-  "outra conta vai pra fábrica. No fim do link dá pra pedir " +
-  "o jeito da legenda: copiar (o texto original do post, sem " +
-  "reescrever), video (a legenda conta o que acontece no " +
-  "vídeo do post) ou nova (uma legenda nova sobre o post) — " +
-  "sem nada, o jeito é automático: vídeo vira video, o resto " +
-  "vira nova\n" +
-  "• link de Reel do Instagram ou de vídeo do TikTok com a " +
-  "palavra video no fim — entra na mesma produção dos links " +
-  "(o post é montado a partir daquele vídeo)\n" +
-  "• JUNTAR — junta dois vídeos num só e devolve o vídeo " +
-  "unido aqui: manda os dois vídeos um atrás do outro e " +
-  "depois manda JUNTAR, ou responde um vídeo com outro " +
-  "vídeo com a legenda JUNTAR (cada vídeo até 20 MB)\n" +
-  "• ACESSOS — lista quem pode usar o bot (só o dono); " +
-  "ADD ID <numero> [nome] libera uma pessoa na hora; " +
-  "TIRAR ID <numero> revoga (o ID do dono nunca sai); " +
-  "REINICIAR — na nuvem não precisa: o bot acorda sozinho a " +
-  "cada mensagem\n" +
-  "• FONTES — lista as fontes da fábrica (ativas e " +
-  "pausadas)\n" +
-  "• ADD FONTE <nome> <link> — adiciona uma fonte nova: o " +
-  "link pode ser o do site (eu descubro o RSS) ou o direto " +
-  "do feed\n" +
-  "• TIRAR FONTE <nome> — pausa uma fonte\n" +
-  "• CRIAR POST <assunto> — a fábrica produz UM Reel sob " +
-  "demanda do assunto; mandando 1 ou 2 fotos junto (ou logo " +
-  "antes), ela monta com as suas fotos; mandando 1 vídeo " +
-  "junto (ou logo antes), as cenas do Reel são os cortes " +
-  "dele\n" +
-  "• CRIAR CARROSSEL <assunto> — igual ao CRIAR POST, mas " +
-  "sai o Carrossel (cartão + fotos) + legenda\n" +
-  "• foto com a legenda LOGO ANUNCIANTE — grava a logo do " +
-  "anunciante na faixa da capa dos próximos posts; TIRAR " +
-  "ANUNCIANTE volta pro texto 'SUA LOGO AQUI'\n" +
-  "• ZERAR — apaga a memória da fábrica (é ela que impede " +
-  "assunto repetido) e limpa a fila da BBB24H junto: o bot " +
-  "mostra quantos eventos e quantos posts da fila seriam " +
-  "apagados, pede a confirmação ZERAR SIM e desliga a fábrica " +
-  "junto\n\n" +
-  "NA NUVEM:\n" +
-  "• O bot roda na Cloudflare (webhook): não depende de " +
-  "máquina nem de celular ligado\n" +
-  "• /status — como anda o bot da nuvem\n" +
-  "• /ajuda — esta ajuda\n\n" +
-  "A legenda chega em texto logo antes do vídeo (ou das imagens " +
-  "do carrossel)."
+  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] — libera uma pessoa na hora\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (só o dono)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
 );
 
 const MSG_SEM_TOKEN_NUVEM = (
@@ -488,6 +424,8 @@ async function resumoPosts(env) {
   let total = 0, nHoje = 0, n7 = 0, n30 = 0;
   const fontes = new Map();
   let tAuto = 0, tSob = 0, tBbb = 0, temTipo = false;
+  let pubPost = 0, pubDesc = 0, pubPend = 0, temPub = false;
+  const ranking = new Map();
   for (const ev of eventos) {
     if (!ev || typeof ev !== "object") continue;
     const st = String(ev.status || "entregue");
@@ -500,6 +438,15 @@ async function resumoPosts(env) {
       if (ev.tipo === "automatico") tAuto++;
       else if (ev.tipo === "sob-demanda") tSob++;
       else if (ev.tipo === "bbb24h") tBbb++;
+    }
+    if (ev.pub_status) {
+      temPub = true;
+      if (ev.pub_status === "postado") {
+        pubPost++;
+        const quem = String(ev.quem_clicou || "").trim();
+        if (quem) ranking.set(quem, (ranking.get(quem) || 0) + 1);
+      } else if (ev.pub_status === "descartado") pubDesc++;
+      else if (ev.pub_status === "pendente") pubPend++;
     }
     const bruto = ev.entregue_em || ev.data || ev.reservado_em;
     const ms = bruto ? Date.parse(bruto) : NaN;
@@ -515,6 +462,15 @@ async function resumoPosts(env) {
   const linhas = ["📊 RESUMO DOS POSTS",
     `Total entregue: ${total}`,
     `Hoje: ${nHoje} • Últimos 7 dias: ${n7} • Últimos 30 dias: ${n30}`];
+  if (temPub) {
+    linhas.push(`✅ Postados: ${pubPost} • ❌ Descartados: ${pubDesc} • ⏳ Pendentes: ${pubPend}`);
+    const rank = [...ranking.entries()]
+      .sort((a, b) => b[1] - a[1]).slice(0, 5);
+    if (rank.length) {
+      linhas.push("🏆 Quem mais postou: " + rank
+        .map(([q, n]) => `${q}: ${n} postados`).join(" • "));
+    }
+  }
   if (top.length) {
     linhas.push("Top fontes: " +
       top.map(([f, n]) => `${f} (${n})`).join(" • "));
@@ -1181,6 +1137,10 @@ function interpretar(texto) {
   if (min === "zerar" || min === "/zerar") return ["zerar", []];
   if (min === "bbb24h" || min === "/bbb24h") return ["bbb24h", []];
   if (min === "juntar" || min === "/juntar") return ["juntar", []];
+  if (["menu", "inicio", "início", "ajuda", "comandos",
+       "/menu", "/inicio", "/comandos"].includes(min)) {
+    return ["ajuda", []];
+  }
   if (min === "status") return ["status_remoto", []];
   if (min.startsWith("/status")) return ["status", []];
   if (min.startsWith("/ajuda") || min.startsWith("/help")) return ["ajuda", []];
@@ -1278,7 +1238,148 @@ function interpretar(texto) {
   return ["ignorar", []];
 }
 
+async function enviarTelaInicial(env, chat_id) {
+  await tg(env, "sendMessage", {
+    chat_id, text: AJUDA,
+    reply_markup: { inline_keyboard: [
+      [{ text: "📊 Status & Métricas", callback_data: "menu:status" },
+       { text: "📰 Fontes Ativas", callback_data: "menu:fontes" }],
+      [{ text: "🟢 Ligar Fábrica", callback_data: "menu:open" },
+       { text: "🔴 Desligar Fábrica", callback_data: "menu:off" }],
+    ] },
+  });
+}
+
+function nomeQuemClicou(de) {
+  const nome = [de.first_name, de.last_name]
+    .filter(Boolean).join(" ").trim() || "Alguém";
+  return de.username ? `${nome} (@${de.username})` : nome;
+}
+
+function agoraMaceioISO() {
+  const partes = new Intl.DateTimeFormat("en-CA",
+    { timeZone: "America/Maceio", year: "numeric",
+      month: "2-digit", day: "2-digit", hour: "2-digit",
+      minute: "2-digit", second: "2-digit",
+      hourCycle: "h23" }).formatToParts(new Date());
+  const g = (t) => (partes.find((p) => p.type === t) || {}).value || "00";
+  return `${g("year")}-${g("month")}-${g("day")}T${g("hour")}:${g("minute")}:${g("second")}-03:00`;
+}
+
+function tecladoPosStatus(pubStatus, idCurto) {
+  if (pubStatus === "postado") {
+    return { inline_keyboard: [[
+      { text: "↩️ Desfazer", callback_data: `post_status:undo:${idCurto}` },
+      { text: "❌ Descartado", callback_data: `post_status:discarded:${idCurto}` },
+    ]] };
+  }
+  if (pubStatus === "descartado") {
+    return { inline_keyboard: [[
+      { text: "↩️ Desfazer", callback_data: `post_status:undo:${idCurto}` },
+      { text: "✅ Postado", callback_data: `post_status:posted:${idCurto}` },
+    ]] };
+  }
+  return { inline_keyboard: [[
+    { text: "✅ Postado", callback_data: `post_status:posted:${idCurto}` },
+    { text: "❌ Descartado", callback_data: `post_status:discarded:${idCurto}` },
+  ]] };
+}
+
+async function tratarCallback(cq, env) {
+  const de = cq.from || {};
+  const msg = cq.message || {};
+  const chat_id = msg.chat ? msg.chat.id : de.id;
+  const responder = (texto) => tg(env, "answerCallbackQuery",
+    { callback_query_id: cq.id, text: texto || "" });
+  // Mesma régua de acesso das mensagens: dono ou liberado.
+  if (chat_id !== DONO_FIXO && de.id !== DONO_FIXO) {
+    const { mapa } = await mapaAutorizados(env);
+    if (!mapa.has(chat_id) && !mapa.has(de.id)) {
+      await responder("Acesso restrito.");
+      return;
+    }
+  }
+  const data = String(cq.data || "");
+  if (data.startsWith("menu:")) {
+    await responder("");
+    const acao = data.slice("menu:".length);
+    if (acao === "status") await comandoStatusRemoto(env, chat_id);
+    else if (acao === "fontes") await comandoFontes(env, chat_id);
+    else if (acao === "open") await comandoOpen(env, chat_id);
+    else if (acao === "off") await comandoOff(env, chat_id);
+    return;
+  }
+  const m = /^post_status:(posted|discarded|undo):(.+)$/.exec(data);
+  if (!m) { await responder("Não entendi esse botão."); return; }
+  if (!env.GITHUB_TOKEN) {
+    await responder("Bot sem acesso ao GitHub agora.");
+    return;
+  }
+  const novo = m[1] === "posted" ? "postado"
+    : m[1] === "discarded" ? "descartado" : "pendente";
+  const idCurto = m[2];
+  const nome = nomeQuemClicou(de);
+  let gravou = false, achou = false;
+  for (let i = 0; i < 3 && !gravou; i++) {
+    const { status, sha, texto } = await lerArquivoRepo(env, "posted.json");
+    if (status !== 200 || !texto) break;
+    let p = null;
+    try { p = JSON.parse(texto); } catch { break; }
+    const eventos = Array.isArray(p) ? p
+      : (Array.isArray(p.eventos) ? p.eventos : []);
+    const ev = eventos.find((e) => e && e.id_curto === idCurto);
+    if (!ev) break;
+    achou = true;
+    ev.pub_status = novo;
+    ev.quem_clicou = novo === "pendente" ? null : nome;
+    ev.quem_id = novo === "pendente" ? null : (de.id || null);
+    ev.clicado_em = novo === "pendente" ? null : agoraMaceioISO();
+    const corpo = Array.isArray(p) ? eventos : { ...p, eventos };
+    const g = await gravarArquivoRepo(env, "posted.json",
+      JSON.stringify(corpo, null, 2), sha,
+      `bot nuvem: post ${idCurto} -> ${novo} por ${nome}`);
+    if (g.status === 409) continue;
+    gravou = g.status === 200 || g.status === 201;
+  }
+  if (!achou) {
+    await responder("Esse post não tá mais no histórico.");
+    return;
+  }
+  if (!gravou) {
+    await responder("Não consegui gravar agora — tenta de novo.");
+    return;
+  }
+  await responder(novo === "postado" ? "✅ Marcado como postado"
+    : novo === "descartado" ? "❌ Marcado como descartado"
+    : "⏳ Marcação desfeita");
+  // Edita a mensagem do post: a linha de status (sem
+  // acumular quando clica de novo) + o teclado novo, com
+  // o desfazer discreto.
+  const linha = novo === "postado"
+    ? `✅ Postado por ${nome}`
+    : novo === "descartado" ? `❌ Descartado por ${nome}`
+    : "⏳ Pendente de novo (marcação desfeita)";
+  const teclado = tecladoPosStatus(novo, idCurto);
+  if (msg.text) {
+    const base = String(msg.text).split("\n\n———\n")[0];
+    await tg(env, "editMessageText",
+      { chat_id, message_id: msg.message_id,
+        text: base + "\n\n———\n" + linha,
+        reply_markup: teclado });
+  } else if (msg.caption) {
+    const base = String(msg.caption).split("\n\n———\n")[0];
+    await tg(env, "editMessageCaption",
+      { chat_id, message_id: msg.message_id,
+        caption: base + "\n\n———\n" + linha,
+        reply_markup: teclado });
+  }
+}
+
 async function processar(update, env) {
+  if (update.callback_query) {
+    await tratarCallback(update.callback_query, env);
+    return;
+  }
   const mensagem = update.message || update.edited_message || null;
   if (!mensagem || !mensagem.chat || mensagem.chat.id === undefined) return;
   const chat_id = mensagem.chat.id;
@@ -1388,10 +1489,10 @@ async function processar(update, env) {
   const [acao, args] = interpretar(texto);
   switch (acao) {
     case "start":
-      await enviar(env, chat_id, "👋 Fábrica ligada. " + AJUDA);
+      await enviarTelaInicial(env, chat_id);
       break;
     case "ajuda":
-      await enviar(env, chat_id, AJUDA);
+      await enviarTelaInicial(env, chat_id);
       break;
     case "open": await comandoOpen(env, chat_id); break;
     case "off": await comandoOff(env, chat_id); break;
