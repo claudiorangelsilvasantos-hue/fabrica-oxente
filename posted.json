@@ -1492,12 +1492,18 @@
     },
     {
       "chave": "caras:anos-cantor-preserva-raizes-campo-gado-cavalos-pesca-fazenda-adquirida",
-      "titulo": "Aos 61 anos, cantor preserva raízes no campo com gado, cavalos e pesca em fazenda adquirida em 1998",
+      "titulo": "AOS 61 ANOS, CANTOR PRESERVA RAÍZES NO CAMPO COM GADO, CAVALOS E PESCA EM FAZENDA ADQUIRIDA EM 1998",
       "fonte": "Caras",
       "link": "https://caras.com.br/casa-dos-famosos/aos-61-anos-cantor-preserva-raizes-no-campo-com-gado-cavalos-e-pesca-em-fazenda-adquirida-em-1998.phtml",
-      "data": "2026-12-11T18:16:56.205031+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T18:16:56.205031+00:00"
+      "data": "2026-12-11T18:17:27.843733+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.5,
+      "entregue_em": "2026-12-11T15:17:27.845852-03:00",
+      "tipo": "automatico",
+      "id_curto": "6a798ff727",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
