@@ -529,12 +529,18 @@
     },
     {
       "chave": "popline|:premio-multishow-leo-foguete-faz-cara-feia-vitoria-simone-mendes-cantora-reage",
-      "titulo": "Prêmio Multishow: Léo Foguete faz cara feia para vitória de Simone Mendes e cantora reage",
+      "titulo": "PRÊMIO MULTISHOW: LÉO FOGUETE FAZ CARA FEIA PARA VITÓRIA DE SIMONE MENDES E CANTORA REAGE",
       "fonte": "POPline |",
       "link": "https://portalpopline.com.br/premio-multishow-leo-foguete-cara-feia-simone-mendes/",
-      "data": "2026-12-11T03:47:17.244291+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T03:47:17.244291+00:00"
+      "data": "2026-12-11T03:47:43.920068+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.5,
+      "entregue_em": "2026-12-11T00:47:43.924942-03:00",
+      "tipo": "automatico",
+      "id_curto": "a5772d544b",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
