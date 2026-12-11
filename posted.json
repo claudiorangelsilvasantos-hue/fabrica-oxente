@@ -1848,12 +1848,18 @@
     },
     {
       "chave": "contigo:gravar-conteudo-adulto-andressa-urach-enfrentar-polemica-fiuk-apela-nossa-senhora-aparecida",
-      "titulo": "Após gravar conteúdo adulto com Andressa Urach e enfrentar polêmica, Fiuk apela para Nossa Senhora Aparecida",
+      "titulo": "APÓS GRAVAR CONTEÚDO ADULTO COM ANDRESSA URACH E ENFRENTAR POLÊMICA, FIUK APELA PARA NOSSA SENHORA APARECIDA",
       "fonte": "Contigo",
       "link": "https://contigo.com.br/noticias/famosos/apos-gravar-conteudo-adulto-com-andressa-urach-e-enfrentar-polemica-fiuk-apela-para-nossa-senhora-aparecida.phtml",
-      "data": "2026-12-11T23:02:11.098043+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T23:02:11.098043+00:00"
+      "data": "2026-12-11T23:02:46.829154+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.5,
+      "entregue_em": "2026-12-11T20:02:46.831224-03:00",
+      "tipo": "automatico",
+      "id_curto": "b06d7c93bb",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
