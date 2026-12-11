@@ -341,6 +341,26 @@ _CADEIA_CREDITO = (
     r"|" + _SEG_CREDITO + r"(?:\s*/\s*[\wÀ-ÿ'’.&-]+)+)")
 
 
+def limpar_texto_rss(texto: str) -> str:
+    """Limpeza de lixo de RSS de QUALQUER fonte (pedido do dono,
+    2026-12-10): roda na INGESTÃO de cada item (título e resumo),
+    então vale pra todas as fontes — WordPress, G1, UOL, Léo
+    Dias, Hugo Gloss, Choquei e futuras — antes do prompt da IA
+    e de qualquer fallback. Tira rodapés de feed ("O post ...
+    apareceu primeiro em ...", "Leia mais em ..."), chamadas de
+    vídeo/galeria e créditos de agência de foto."""
+    if not texto:
+        return ""
+    # Remove rodapés padrão de qualquer feed RSS/WordPress ("O post ... apareceu primeiro em ...", "Leia mais em ...", "Veja mais no ...")
+    texto = re.sub(r"O post\s+.+?\s+apareceu primeiro em\s+[^.]+(?:\.)?", "", texto, flags=re.IGNORECASE | re.DOTALL)
+    texto = re.sub(r"(?:Leia|Veja|Confira|Saiba)\s+(?:mais|tudo)\s+(?:em|no|na)\s+[^.]+(?:\.)?", "", texto, flags=re.IGNORECASE)
+    # Remove tags de vídeo, galeria e agências de foto de qualquer portal
+    texto = re.sub(r"[;|\-–]\s*(?:assista|veja o vídeo|confira|fotos)\b.*$", "", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"\b(?:GETTY(?:\s+IMAGES)?|REUTERS|AFP|AGNEWS|DIVULGAÇÃO|REPRODUÇÃO)\b", "", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"\(\s*(?:Foto|Crédito|Imagem)\s*:.*?\)", "", texto, flags=re.IGNORECASE)
+    return re.sub(r"\s+", " ", texto).strip()
+
+
 def _tirar_caption_colada(t):
     """A legenda da foto vem COLADA no começo do resumo do feed,
     seguida da cadeia de crédito: 'Torneira sem água Jornal
@@ -519,9 +539,9 @@ def _imagens(el):
 
 def _item_rss(el):
     desc = _texto(el, "description")
-    return {"titulo": limpar_html(_texto(el, "title")),
+    return {"titulo": limpar_texto_rss(limpar_html(_texto(el, "title"))),
             "link": _texto(el, "link"),
-            "resumo": limpar_html(desc),
+            "resumo": limpar_texto_rss(limpar_html(desc)),
             "data": _texto(el, "pubDate"),
             "imagens": _imagens(el)}
 
@@ -534,8 +554,8 @@ def _item_atom(el):
         if n.get("rel") in (None, "alternate"):
             link = n.get("href") or ""
     resumo = _texto(el, ns + "summary") or _texto(el, ns + "content")
-    return {"titulo": limpar_html(titulo), "link": link,
-            "resumo": limpar_html(resumo),
+    return {"titulo": limpar_texto_rss(limpar_html(titulo)), "link": link,
+            "resumo": limpar_texto_rss(limpar_html(resumo)),
             "data": _texto(el, ns + "updated"), "imagens": []}
 
 
@@ -930,6 +950,48 @@ def texto_para_fala(texto):
     return re.sub(r"\s+", " ", texto).strip()
 
 
+def _nomes_fontes_todas():
+    """Nomes de TODAS as fontes da casa — as do fontes.json
+    (ativas E pausadas) mais as da lista embutida PORTAIS. É a
+    base da limpeza da narração: nenhum veículo pode sobrar na
+    fala, nem o de uma fonte pausada."""
+    nomes = set()
+    try:
+        dados = json.loads(
+            (RAIZ / "fontes.json").read_text(encoding="utf-8"))
+        lista = dados.get("fontes") if isinstance(dados, dict) else dados
+        for f in lista or []:
+            if isinstance(f, dict):
+                for chave in ("nome", "fonte"):
+                    v = str(f.get(chave) or "").strip()
+                    if v:
+                        nomes.add(v)
+    except Exception:
+        pass
+    for p in PORTAIS:
+        nomes.add(p["nome"])
+        nomes.add(p["fonte"])
+    return sorted(nomes)
+
+
+def limpar_narracao_tts(narracao: str, nomes_fontes: list[str]) -> str:
+    """Limpeza FINAL da narração antes do Edge TTS (pedido do
+    dono, 2026-12-10): a fala NUNCA cita fonte — tira a linha
+    "Fonte: ...", as menções "segundo/de acordo com/via/no/na/
+    do/da/pelo/pela <veículo>" e até o nome solto de qualquer
+    veículo (fontes da casa, ativas e pausadas, + portais
+    comuns), e hashtags. A fonte vive SÓ na legenda."""
+    narracao = re.sub(r"\bFonte\s*:.*$", "", narracao, flags=re.IGNORECASE | re.MULTILINE)
+    todos_veiculos = set(nomes_fontes + ["G1", "Hugo Gloss", "Léo Dias", "Leo Dias", "UOL", "Choquei", "Central Reality", "Globo", "Splash", "Metrópoles", "Quem", "Contigo"])
+    for fonte in todos_veiculos:
+        f_esc = re.escape(fonte.strip())
+        if f_esc:
+            narracao = re.sub(rf"\b(?:segundo|de acordo com|conforme|via|no|na|do|da|pelo|pela)\s+(?:o|a|portal|site|jornal|coluna)?\s*{f_esc}\b[,:]?", "", narracao, flags=re.IGNORECASE)
+            narracao = re.sub(rf"\b{f_esc}\b", "", narracao, flags=re.IGNORECASE)
+    narracao = re.sub(r"#\w+", "", narracao)
+    return re.sub(r"\s+", " ", narracao).strip()
+
+
 # ------------------------------------------------------- IA (Gemini/Groq)
 # Camada de provedor: o prompt e a interpretação da resposta são ÚNICOS;
 # o que muda entre Gemini e Groq é só o transporte (URL/formato do POST).
@@ -980,10 +1042,17 @@ def _prompt_reel(candidatos, tema=None):
         "\n\nResponda SÓ com este JSON, sem nenhum texto fora dele:\n"
         '{"indice": <número da notícia escolhida>,\n'
         ' "titulo": "<manchete curta, em MAIÚSCULAS, sem emoji>",\n'
-        ' "narracao": "<texto da narração, 90 a 130 palavras. Comece com o '
-        'tema UMA SÓ VEZ (nunca escreva \'o tema é\'), depois escreva '
-        'exatamente PARA TUDO! OXENTE! e então a notícia direto, sem '
-        'repetir o tema. Escreva números por extenso.>",\n'
+        ' "narracao": "<roteiro EXCLUSIVO pra fala (a voz do vídeo), '
+        '35 a 65 palavras, ritmo dinâmico de Reel, com gancho nos '
+        'primeiros segundos. Comece com o tema UMA SÓ VEZ (nunca '
+        'escreva \'o tema é\'), depois escreva exatamente PARA TUDO! '
+        'OXENTE! e então a notícia direto, sem repetir o tema. '
+        'Escreva números por extenso. PROIBIDO citar na narração o '
+        'nome de QUALQUER portal, site, jornal ou perfil, e proibido '
+        'usar a palavra Fonte: NUNCA escreva \'segundo o G1\', '
+        '\'de acordo com o UOL\', \'no Hugo Gloss\', \'fonte Léo Dias\' '
+        'nem nada parecido — a fonte vai SÓ na legenda, nunca na '
+        'fala.>",\n'
         ' "legenda": "<legenda completa do post, em português, com emojis: '
         'primeira linha o título com emojis, linha em branco, a frase '
         'PARA TUDO! OXENTE!, linha em branco, a história COMPLETA em '
@@ -1709,6 +1778,33 @@ def imagem_parece_marca(img):
     return dom >= 0.85 and top3 >= 0.97 and len(contagem) <= 24
 
 
+BLOCKLIST_URL_IMG = ("agoranog1", "plantao", "og-image", "og_image", "share", "default", "placeholder", "marca", "logo")
+
+
+def imagem_valida_sem_arte_g1(caminho_img: str, url_img: str = "") -> bool:
+    """Bloqueia a arte vermelha padrão do G1 ("AGORA NO G1" /
+    logo g1) e cards genéricos de qualquer portal (pedido do
+    dono, 2026-12-10): URL com cara de arte/share/placeholder
+    nem entra; imagem com mais de 42% de pixels de vermelho
+    forte (a cor chapada do cartão do G1) é arte, não foto.
+    Sem mudar resolução mínima nem corte: quem falha aqui só
+    faz o funil pegar a PRÓXIMA foto limpa da matéria."""
+    from PIL import Image
+    url_low = (url_img or "").lower()
+    if any(bad in url_low for bad in BLOCKLIST_URL_IMG):
+        return False
+    try:
+        with Image.open(caminho_img) as img:
+            rgb = img.convert("RGB").resize((120, 120))
+            pixels = list(rgb.getdata())
+            vermelhos = sum(1 for r, g, b in pixels if r > 155 and g < 65 and b < 65)
+            if (vermelhos / len(pixels)) > 0.42:
+                return False
+    except Exception:
+        return False
+    return True
+
+
 def baixar_imagens(item, destino, qtd=3):
     """Baixa as fotos da matéria. Devolve a lista de arquivos jpg."""
     if _FOTOS_DO_DONO:
@@ -1766,6 +1862,14 @@ def baixar_imagens(item, destino, qtd=3):
             continue
         alvo = destino / f"foto{len(arquivos) + 1}.jpg"
         img.save(alvo, "JPEG", quality=92)
+        if not imagem_valida_sem_arte_g1(str(alvo), u):
+            log("foto é arte padrão do portal (cartão vermelho/"
+                f"genérico) — fora: {u[:70]}")
+            try:
+                alvo.unlink()
+            except OSError:
+                pass
+            continue
         arquivos.append(alvo)
         log(f"foto {len(arquivos)}: {img.width}x{img.height} de {u[:70]}")
     # Poucas fotos? Reaproveita a melhor com outro foco (o zoom muda a cena).
@@ -1945,6 +2049,14 @@ def buscar_fotos_web(consulta, quantas, destino=None, existentes=()):
         n = len(list(destino.glob("webfoto*.jpg"))) + 1
         alvo = destino / f"webfoto{n}.jpg"
         img.save(alvo, "JPEG", quality=92)
+        if not imagem_valida_sem_arte_g1(str(alvo), u):
+            log("foto web é arte padrão do portal — fora: "
+                + u[:70])
+            try:
+                alvo.unlink()
+            except OSError:
+                pass
+            continue
         ok.append(alvo)
         log(f"foto web {len(ok)}: {img.width}x{img.height} de {u[:70]}")
     log(f"busca web '{consulta}': {len(candidatas)} candidatas, "
@@ -4437,6 +4549,13 @@ def main():
             titulo = cand["titulo"].strip().upper()
             narracao = texto_para_fala(nar)
             legenda = leg
+        # Limpeza final da narração (pedido do dono,
+        # 2026-12-10): a FALA nunca cita fonte/portal — a fonte
+        # vive só na legenda. Um ponto só, pros três caminhos
+        # (IA, copiar e local), antes de qualquer uso da
+        # narração (TTS e frases de cena).
+        narracao = limpar_narracao_tts(
+            narracao, _nomes_fontes_todas())
         if cand.get("fonte_fixa"):
             # Modo FONTE: o crédito é o nome da conta do post do
             # X, exatamente — a IA às vezes troca o veículo na
