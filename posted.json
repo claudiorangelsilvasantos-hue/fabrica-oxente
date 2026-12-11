@@ -665,6 +665,15 @@
       "id_curto": "19b46f45f1",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "léodias:propria-culpada-aperto-passando",
+      "titulo": "A própria TV é culpada pelo aperto que está passando",
+      "fonte": "Léo Dias",
+      "link": "https://portalleodias.com/colunas/flavio-ricco/a-propria-tv-e-culpada-pelo-aperto-que-esta-passando",
+      "data": "2026-12-11T10:11:21.363994+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-11T10:11:21.363994+00:00"
     }
   ]
 }
