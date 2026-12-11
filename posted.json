@@ -1766,8 +1766,10 @@
       "entregue_em": "2026-12-11T19:55:54.771250-03:00",
       "tipo": "automatico",
       "id_curto": "b0578e66cc",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T19:58:08-03:00"
     },
     {
       "chave": "metropoles:fazenda-record-ignora-acusacoes-ana-bruna-contra-sergio-web-reage",
@@ -1777,7 +1779,7 @@
       "data": "2026-12-11T22:57:14.357801+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 6.0,
+      "nota": 6,
       "entregue_em": "2026-12-11T19:57:14.359996-03:00",
       "tipo": "automatico",
       "id_curto": "ae4c0c9e9f",
