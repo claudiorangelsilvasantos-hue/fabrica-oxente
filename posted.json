@@ -1185,8 +1185,10 @@
       "entregue_em": "2026-12-11T12:31:23.393147-03:00",
       "tipo": "sob-demanda",
       "id_curto": "e8c45214d2",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T12:55:45-03:00"
     },
     {
       "chave": "portalleodias:jottape-revela-prejuizo-mil-desistir-fazenda-entenda",
