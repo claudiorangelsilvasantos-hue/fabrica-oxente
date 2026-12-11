@@ -47,6 +47,11 @@ on:
         required: false
         default: ''
         type: string
+      foto_file_id:
+        description: 'Só no ACHADINHO com foto do dono: o file_id da foto anexada no Telegram — o bot repassa e o produzir.py baixa a foto pela API do Telegram e usa como imagem principal do vídeo.'
+        required: false
+        default: ''
+        type: string
       versao:
         description: 'Só no REFAZER (botões ✂️ Mais curta / 📜 Mais longa do post no Telegram): curta = a mesma matéria em versão mais curta, longa = mais longa e completa. Vazio = tamanho padrão da casa.'
         required: false
@@ -194,6 +199,7 @@ jobs:
           MODO_ACHADINHO: "1"
           TEMA: ${{ github.event.inputs.tema }}
           VERSAO_REF: ${{ github.event.inputs.versao }}
+          FOTO_FILE_ID: ${{ github.event.inputs.foto_file_id }}
         run: |
           git config user.name "oxente-fabrica"
           git config user.email "fabrica@oxente.visse"

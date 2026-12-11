@@ -890,7 +890,8 @@ async function disparoAchadinhoVerificado(env, inputs) {
   return st;
 }
 
-async function comandoAchadinho(env, chatId, link) {
+async function comandoAchadinho(env, chatId, link,
+    fotoFileId) {
   // Confirmação IMEDIATA no chat (correção
   // 2026-12-11): ele sabe na hora que o comando
   // chegou, antes de qualquer disparo.
@@ -901,7 +902,9 @@ async function comandoAchadinho(env, chatId, link) {
   const ehShopee = /(^|\.)shopee\.[a-z.]+$/.test(host)
     || host === "shope.ee";
   const ehId = /^id:\d{6,}$/.test(link || "");
-  if (!ehShopee && !ehId) {
+  const ehCod = /^cod:[A-Za-z0-9]{3}-[A-Za-z0-9]{3}-[A-Za-z0-9]{3}$/
+    .test(link || "");
+  if (!ehShopee && !ehId && !ehCod) {
     await enviar(env, chatId,
       "🛍️ Esse link não parece ser da Shopee. "
       + "Manda assim: ACHADINHO <link do produto> "
@@ -909,8 +912,10 @@ async function comandoAchadinho(env, chatId, link) {
       + "código no formato <loja>.<produto>");
     return;
   }
+  const inputsAch = { modo: "achadinho", tema: link };
+  if (fotoFileId) inputsAch.foto_file_id = fotoFileId;
   const st = await disparoAchadinhoVerificado(env,
-    { modo: "achadinho", tema: link });
+    inputsAch);
   if (st === 204) {
     await enviar(env, chatId,
       "🛍️ Achadinho a caminho! Vou extrair o produto, "
@@ -1492,6 +1497,21 @@ function urlReelOuTiktok(texto) {
   return m ? m[0] : null;
 }
 
+const RE_LINK_SHOPEE =
+  /https?:\/\/[^\s]*?(?:shopee\.[a-z.]+|shope\.ee)[^\s]*/i;
+const RE_COD_AFILIADO =
+  /\b([A-Za-z0-9]{3}-[A-Za-z0-9]{3}-[A-Za-z0-9]{3})\b/;
+
+function linkShopee(texto) {
+  const m = RE_LINK_SHOPEE.exec(texto || "");
+  return m ? m[0].replace(/[)\]>,.!?;]+$/, "") : null;
+}
+
+function codigoAfiliado(texto) {
+  const m = RE_COD_AFILIADO.exec(texto || "");
+  return m ? m[1].toUpperCase() : null;
+}
+
 function interpretar(texto) {
   const limpo = (texto || "").trim();
   const min = limpo.toLowerCase();
@@ -1559,6 +1579,19 @@ function interpretar(texto) {
   const linkMidia = urlReelOuTiktok(limpo);
   if (linkMidia && /\bvideo\s*$/i.test(limpo)) {
     return ["fonte", [linkMidia, "video"]];
+  }
+  // Detecção AUTOMÁTICA de Shopee (pedido dele,
+  // 2026-12-11): link da Shopee ou código de
+  // afiliado em qualquer mensagem vira ACHADINHO,
+  // sem precisar do comando — antes, isso caía na
+  // resposta padrão da nuvem. Comandos explícitos
+  // (CRIAR/BUSCAR/ADD/TIRAR/LOGO) têm prioridade.
+  if (!/^\/?(criar|buscar|add|tirar|logo)\b/i
+        .test(limpo)) {
+    const lsh = linkShopee(limpo);
+    if (lsh) return ["achadinho", [lsh]];
+    const cod = codigoAfiliado(limpo);
+    if (cod) return ["achadinho", [`cod:${cod}`]];
   }
   if (min.startsWith("http://") || min.startsWith("https://")) {
     return ["gera", ["--url", limpo.split(/\s+/)[0]]];
@@ -1951,7 +1984,28 @@ async function processar(update, env) {
       await comandoLogoAnunciante(env, chat_id, bruto);
       return;
     }
+    const fotosMsg = mensagem.photo || [];
+    const fidFoto = fotosMsg.length
+      ? fotosMsg[fotosMsg.length - 1].file_id
+      : ((mensagem.document || {}).file_id || null);
+    // Foto com link/código da Shopee na legenda:
+    // vira ACHADINHO e a foto dele é o asset
+    // principal do vídeo (a fábrica baixa pelo
+    // file_id) — não depende do scraping.
+    const codFoto = codigoAfiliado(legenda);
+    const alvoFoto = linkShopee(legenda)
+      || (codFoto ? `cod:${codFoto}` : null);
+    if (alvoFoto) {
+      await comandoAchadinho(env, chat_id, alvoFoto,
+                             fidFoto);
+      return;
+    }
     const [acaoFoto, argsFoto] = interpretar(legenda);
+    if (acaoFoto === "achadinho" && argsFoto[0]) {
+      await comandoAchadinho(env, chat_id, argsFoto[0],
+                             fidFoto);
+      return;
+    }
     if ((acaoFoto === "criar_post" || acaoFoto === "criar_carrossel") && argsFoto[0]) {
       await comandoCriar(env, chat_id,
                          acaoFoto === "criar_post" ? "post" : "carrossel",

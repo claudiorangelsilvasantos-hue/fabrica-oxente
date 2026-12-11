@@ -5286,6 +5286,32 @@ def _resolver_shopid(itemid):
         log(f"achadinho: busca do shopid falhou ({e})")
     return None
 
+
+def _resolver_codigo(codigo):
+    """Resolve o código curto de afiliado
+    (XXX-XXX-XXX) pela busca pública da Shopee:
+    devolve o link canônico do primeiro produto
+    encontrado, ou None."""
+    try:
+        _, txt = _http_texto(
+            "https://shopee.com.br/api/v4/search/"
+            "search_items?by=relevancy"
+            f"&keyword={codigo}&limit=3&newest=0"
+            "&order=desc&page_type=search"
+            "&scenario=PAGE_GLOBAL_SEARCH&version=2")
+        if not txt:
+            return None
+        for it in (json.loads(txt).get("items")
+                   or []):
+            bas = (it or {}).get("item_basic") or {}
+            if bas.get("shopid") and bas.get("itemid"):
+                return ("https://shopee.com.br/"
+                        "product/"
+                        f"{bas['shopid']}/{bas['itemid']}")
+    except Exception as e:
+        log(f"achadinho: busca do código falhou ({e})")
+    return None
+
 def _extrair_produto_shopee(link):
     """Título, preço, descrição e imagens de um produto
     da Shopee. Caminho principal: a API pública do item
@@ -5294,6 +5320,19 @@ def _extrair_produto_shopee(link):
     Devolve dict ou None (sem título ou sem imagem não
     tem achadinho)."""
     link_canonico = None
+    if link.startswith("cod:"):
+        # Código curto de afiliado XXX-XXX-XXX
+        # (pedido dele, 2026-12-11): resolve pela
+        # busca da Shopee; sem retorno, o chamador
+        # avisa pedindo o link de compartilhamento.
+        cod0 = link[4:].strip().upper()
+        link_c = _resolver_codigo(cod0)
+        if not link_c:
+            log(f"achadinho: código {cod0} sem "
+                "produto na busca da Shopee")
+            return None
+        link = link_c
+        link_canonico = link
     if link.startswith("id:"):
         # Só o código do produto (pedido dele,
         # 2026-12-11): resolve a loja pela busca e
@@ -5567,6 +5606,40 @@ def _autopost_ig_hook(video, legenda):
             "entrega segue normal")
 
 
+
+def _foto_do_dono_achadinho():
+    """Foto que o dono mandou junto com o link ou
+    código da Shopee (env FOTO_FILE_ID, repassada
+    pelo bot): baixa pela API do Telegram e valida
+    como imagem de verdade. É o asset principal do
+    vídeo — a produção não depende só do scraping
+    da Shopee. Devolve o Path ou None (a produção
+    segue com as fotos do anúncio)."""
+    fid = (os.environ.get("FOTO_FILE_ID")
+           or "").strip()
+    if not fid:
+        return None
+    bruto = _baixar_video_telegram(
+        fid, "produto_dono.bin")
+    if not bruto:
+        return None
+    try:
+        from PIL import Image
+        img = Image.open(bruto)
+        img.load()
+        if min(img.size) < 300:
+            log("ACHADINHO: foto do dono pequena "
+                f"demais ({img.size}) — ignorada")
+            return None
+        saida = WORK / "produto_dono.jpg"
+        img.convert("RGB").save(saida, quality=92)
+        log("ACHADINHO: foto do dono aproveitada "
+            "como asset principal")
+        return saida
+    except Exception as e:
+        log(f"ACHADINHO: foto do dono inválida ({e})")
+        return None
+
 def _produzir_achadinho(link, eventos):
     """ACHADINHO (pedido do Rangel, 2026-12-11): extrai
     o produto da Shopee, monta o vídeo vertical no
@@ -5581,7 +5654,16 @@ def _produzir_achadinho(link, eventos):
         _VERSAO_REF.append(_v)
     prod = _extrair_produto_shopee(link)
     if not prod:
-        if link.startswith("id:"):
+        if link.startswith("cod:"):
+            _avisar_achadinho(
+                link, "não achei produto nenhum pelo "
+                      "código "
+                      + link[4:].upper()
+                      + " — a Shopee não retornou "
+                      "nada por ele. Manda o link de "
+                      "compartilhamento do produto "
+                      "que eu produzo na hora.")
+        elif link.startswith("id:"):
             _avisar_achadinho(
                 link, "não achei a loja desse produto "
                       "só pelo código — manda o link "
@@ -5596,6 +5678,9 @@ def _produzir_achadinho(link, eventos):
         return 6
     link_final = prod.get("link") or link
     fotos = _baixar_fotos_produto(prod["imagens"])
+    foto_dono = _foto_do_dono_achadinho()
+    if foto_dono:
+        fotos = [foto_dono] + fotos
     if not fotos:
         _avisar_achadinho(link, "o produto veio sem foto "
                                 "utilizável.")
