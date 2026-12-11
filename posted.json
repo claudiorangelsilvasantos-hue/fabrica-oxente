@@ -1310,12 +1310,18 @@
     },
     {
       "chave": "caras:tom-holland-revela-rivalidade-inusitada-familia-zendaya-causa-futebol-americano",
-      "titulo": "Tom Holland revela rivalidade inusitada na família de Zendaya por causa de futebol americano",
+      "titulo": "TOM HOLLAND REVELA RIVALIDADE INUSITADA NA FAMÍLIA DE ZENDAYA POR CAUSA DE FUTEBOL AMERICANO",
       "fonte": "Caras",
       "link": "https://caras.com.br/atualidades/tom-holland-revela-rivalidade-inusitada-na-familia-de-zendaya-por-causa-de-futebol-americano.phtml",
-      "data": "2026-12-11T16:09:26.692128+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:09:26.692128+00:00"
+      "data": "2026-12-11T16:10:00.435914+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.5,
+      "entregue_em": "2026-12-11T13:10:00.437773-03:00",
+      "tipo": "automatico",
+      "id_curto": "3f4c410ce1",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
