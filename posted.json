@@ -1434,12 +1434,18 @@
     },
     {
       "chave": "caras:anos-pai-jogador-corinthians-morre-serra-ubatuba-filho-lamenta-fatalidade",
-      "titulo": "Aos 73 anos, pai de ex-jogador do Corinthians morre na serra de Ubatuba; filho lamenta: ‘Fatalidade’",
+      "titulo": "AOS 73 ANOS, PAI DE EX-JOGADOR DO CORINTHIANS MORRE NA SERRA DE UBATUBA; FILHO LAMENTA: ‘FATALIDADE’",
       "fonte": "Caras",
       "link": "https://caras.com.br/atualidades/aos-73-anos-pai-de-ex-jogador-do-corinthians-morre-na-serra-de-ubatuba-filho-lamenta-fatalidade.phtml",
-      "data": "2026-12-11T17:57:02.123737+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T17:57:02.123737+00:00"
+      "data": "2026-12-11T17:57:34.661538+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 10.5,
+      "entregue_em": "2026-12-11T14:57:34.663553-03:00",
+      "tipo": "automatico",
+      "id_curto": "acde0cf11d",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
