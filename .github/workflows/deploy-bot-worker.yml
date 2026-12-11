@@ -1,0 +1,93 @@
+name: Deploy Bot Worker
+
+# Publica o Worker "bot-oxente" (o bot do Telegram na nuvem) na
+# Cloudflare via API REST, sem navegador e sem Wrangler: mexeu em
+# worker/bot-worker.js no main = publicou sozinho. Depois de
+# publicar, grava os segredos do Worker (token do Telegram e a
+# chave do GitHub) a partir dos Secrets DESTE repositório e
+# registra o webhook do Telegram apontando pro Worker.
+# Nenhum segredo é impresso — só as respostas JSON das APIs
+# (que não contêm os valores).
+# Formato: o bot-worker.js é ES Modules
+# (export default { async fetch ... }), então o metadata usa
+# main_module e o campo do arquivo é o nome do arquivo.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/bot-worker.js'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-bot-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publicar o Worker na Cloudflare (API REST)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' '{"main_module":"bot-worker.js","compatibility_date":"2026-12-01"}' > /tmp/metadata.json
+          RESP=$(curl -sS -X PUT \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/workers/scripts/bot-oxente" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -F "metadata=@/tmp/metadata.json;type=application/json" \
+            -F "bot-worker.js=@worker/bot-worker.js;type=application/javascript+module")
+          echo "$RESP"
+          if ! printf '%s' "$RESP" | grep -Eq '"success"[[:space:]]*:[[:space:]]*true'; then
+            echo "ERRO: a Cloudflare nao confirmou o deploy (success != true)."
+            exit 1
+          fi
+          echo "Worker bot-oxente publicado com sucesso."
+
+      - name: Gravar os segredos do Worker (Telegram + GitHub)
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GH_TOKEN: ${{ secrets.BOT_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for par in "TELEGRAM_BOT_TOKEN:$TG_TOKEN" "GITHUB_TOKEN:$GH_TOKEN"; do
+            NOME="${par%%:*}"
+            VALOR="${par#*:}"
+            if [ -z "$VALOR" ]; then
+              echo "ERRO: o Secret $NOME esta vazio neste repositorio."
+              exit 1
+            fi
+            RESP=$(curl -sS -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/workers/scripts/bot-oxente/secrets" \
+              -H "Authorization: Bearer ${CF_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"name\":\"$NOME\",\"text\":\"$VALOR\",\"type\":\"secret_text\"}")
+            echo "$RESP"
+            if ! printf '%s' "$RESP" | grep -Eq '"success"[[:space:]]*:[[:space:]]*true'; then
+              echo "ERRO: a Cloudflare nao gravou o segredo $NOME."
+              exit 1
+            fi
+            echo "Segredo $NOME gravado no Worker."
+          done
+
+      - name: Registrar o webhook do Telegram no Worker
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          RESP=$(curl -sS -X POST \
+            "https://api.telegram.org/bot${TG_TOKEN}/setWebhook" \
+            -H "Content-Type: application/json" \
+            -d '{"url":"https://bot-oxente.claudiorangelsilvasantos.workers.dev","drop_pending_updates":false}')
+          echo "$RESP"
+          if ! printf '%s' "$RESP" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
+            echo "ERRO: o Telegram nao aceitou o webhook."
+            exit 1
+          fi
+          echo "Webhook do Telegram registrado no bot-oxente."
