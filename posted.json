@@ -783,8 +783,10 @@
       "entregue_em": "2026-12-11T09:32:26.148694-03:00",
       "tipo": "automatico",
       "id_curto": "90bbad8fad",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T09:35:26-03:00"
     },
     {
       "chave": "portalleodias:gala-voce-thiago-lacerda-rompe-silencio-separacao-fase-coragem",
