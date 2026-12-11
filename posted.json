@@ -621,12 +621,18 @@
     },
     {
       "chave": "hugogloss:quem-ama-cuida-descoberta-documentos-secretos-coloca-ademir-mira-policia-assassinato-arthur-personagem-volta-ser-principal-suspeito-assassinato",
-      "titulo": "Quem Ama Cuida: descoberta de documentos secretos coloca Ademir na mira da polícia pelo assassinato de Arthur Personagem volta a ser principal suspeito de assassinato.",
+      "titulo": "QUEM AMA CUIDA: DESCOBERTA DE DOCUMENTOS SECRETOS COLOCA ADEMIR NA MIRA DA POLÍCIA PELO ASSASSINATO DE ARTHUR PERSONAGEM VOLTA A SER PRINCIPAL SUSPEITO DE ASSASSINATO.",
       "fonte": "Hugo Gloss",
       "link": "https://hugogloss.uol.com.br/tv/novelas/quem-ama-cuida-ademir-vira-suspeito/",
-      "data": "2026-12-11T10:00:09.827695+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T10:00:09.827695+00:00"
+      "data": "2026-12-11T10:00:47.481988+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 3.0,
+      "entregue_em": "2026-12-11T07:00:47.483811-03:00",
+      "tipo": "automatico",
+      "id_curto": "50b4ada1c5",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
