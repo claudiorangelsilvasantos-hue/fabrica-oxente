@@ -47,6 +47,15 @@
         "https://choquei.com/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "Papelpop |",
+      "fonte": "Papelpop |",
+      "capa": "https://www.papelpop.com/",
+      "feeds": [
+        "https://www.papelpop.com/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
