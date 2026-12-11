@@ -84,6 +84,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           VIGIA_URL: ${{ inputs.url }}
           VIGIA_MODO: ${{ inputs.modo }}
           LEGENDA_CENTRAL: ${{ inputs.legenda }}

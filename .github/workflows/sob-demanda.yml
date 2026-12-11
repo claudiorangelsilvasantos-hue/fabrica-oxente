@@ -86,6 +86,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}  # opcional: plano B automático se a cota do Gemini acabar
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MODO: ${{ github.event.inputs.modo }}
@@ -142,6 +143,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
@@ -181,11 +183,56 @@ jobs:
 
       # CRIAR POST / CRIAR CARROSSEL: produz UM post do assunto
       # e termina. (Cópia do passo de mesmo nome no fabrica.yml.)
+      - name: Produzir ACHADINHO da Shopee (video do produto)
+        if: ${{ github.event.inputs.modo == 'achadinho' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODO_ACHADINHO: "1"
+          TEMA: ${{ github.event.inputs.tema }}
+          VERSAO_REF: ${{ github.event.inputs.versao }}
+        run: |
+          git config user.name "oxente-fabrica"
+          git config user.email "fabrica@oxente.visse"
+          set +e
+          python3 produzir.py
+          CODIGO=$?
+          set -e
+          if [ $CODIGO -eq 6 ]; then
+            echo "ACHADINHO: nada valido pra entregar ('${{ github.event.inputs.tema }}') - nada entregue, nada gravado"
+            exit 0
+          fi
+          if [ $CODIGO -ne 0 ]; then
+            echo "ACHADINHO falhou com o codigo $CODIGO"
+            exit $CODIGO
+          fi
+          git add posted.json
+          git diff --cached --quiet || git commit -m "Achadinho entregue: ${{ github.event.inputs.tema }}"
+          NET_OK=0
+          for i in 1 2 3 4 5 6 7 8; do
+            git rebase --abort 2>/dev/null || true
+            git fetch origin main
+            python3 unir_posted.py || { echo "rede de seguranca: nao consegui ler o posted.json do GitHub (tentativa $i/8) - repetindo"; sleep $((i * 5)); continue; }
+            git reset --soft origin/main
+            git add posted.json
+            git diff --cached --quiet || git commit -m "Achadinho entregue: ${{ github.event.inputs.tema }}"
+            if git push origin main; then NET_OK=1; break; fi
+            echo "rede de seguranca: push recusado (tentativa $i/8) - repetindo"
+            sleep $((i * 5))
+          done
+          if [ $NET_OK -ne 1 ]; then
+            echo "PUSH do posted.json FALHOU nas 8 tentativas (ACHADINHO)"
+            exit 1
+          fi
       - name: Criar post ou carrossel sob demanda (CRIAR)
         if: ${{ github.event.inputs.modo == 'criar_post' || github.event.inputs.modo == 'criar_carrossel' || github.event.inputs.modo == 'juntar' }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           MODO_CRIAR: ${{ github.event.inputs.modo == 'criar_carrossel' && 'carrossel' || github.event.inputs.modo == 'juntar' && 'juntar' || 'post' }}

@@ -1252,8 +1252,47 @@ def chamar_gemini(candidatos, tema=None):
             log(f"Gemini/{modelo} falhou: {e} — tentando o próximo modelo")
             continue
         return _interpretar_pacote(texto, "Gemini")
-    log("Gemini falhou em todos os modelos da cadeia — modo RSS")
-    return None
+    log("Gemini falhou em todos os modelos da cadeia — "
+        "tentando o Groq (plano B) e o Claude (plano C)")
+    return chamar_groq(candidatos, tema)
+
+
+
+def chamar_claude_texto(prompt, max_tokens=1200):
+    """Transporte de TEXTO do Claude — o PLANO C da cadeia
+    de IA da casa (Gemini -> Groq -> Claude), pedido do
+    Rangel em 2026-12-11. Lê ANTHROPIC_API_KEY do
+    ambiente (Secret do repo); SEM a chave, devolve None
+    na hora e a cadeia segue exatamente como sempre foi.
+    Falha, timeout ou cota do Claude também devolvem
+    None — quem chama cai pras reservas de sempre, sem
+    interromper a produção. Devolve o texto da resposta
+    ou None."""
+    chave = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not chave:
+        return None
+    modelo = (os.environ.get("ANTHROPIC_MODEL", "").strip()
+              or "claude-haiku-4-5")
+    corpo = {"model": modelo, "max_tokens": max_tokens,
+             "messages": [{"role": "user",
+                           "content": prompt}]}
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages",
+        data=json.dumps(corpo).encode(), method="POST",
+        headers={"Content-Type": "application/json",
+                 "x-api-key": chave,
+                 "anthropic-version": "2023-06-01"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            resp = json.loads(r.read())
+        partes = [b.get("text", "")
+                  for b in resp.get("content", [])
+                  if b.get("type") == "text"]
+        texto = "".join(partes).strip()
+        return texto or None
+    except Exception as e:
+        log(f"Claude falhou: {e}")
+        return None
 
 
 def chamar_groq(candidatos, tema=None):
@@ -1278,8 +1317,16 @@ def chamar_groq(candidatos, tema=None):
             resp = json.loads(r.read())
         texto = resp["choices"][0]["message"]["content"]
     except Exception as e:
-        log(f"Groq falhou: {e}")
-        return None
+        log(f"Groq falhou: {e} — tentando o Claude (plano C)")
+        texto = chamar_claude_texto(
+            _prompt_reel(candidatos, tema))
+        if not texto:
+            return None
+        dados = _interpretar_pacote(texto, "Claude")
+        if dados:
+            log("roteiro e legenda gerados pelo Claude "
+                "(plano C)")
+        return dados
     dados = _interpretar_pacote(texto, "Groq")
     if dados:
         log("roteiro e legenda gerados pelo Groq (plano B)")
@@ -1319,7 +1366,7 @@ def _resposta_sim_nao(prompt):
                 continue
     chave_g = os.environ.get("GROQ_API_KEY", "").strip()
     if not chave_g:
-        return None
+        return chamar_claude_texto(prompt)
     corpo = {"model": GROQ_MODELO_LEVE,
              "messages": [{"role": "user", "content": prompt}]}
     req = urllib.request.Request(
@@ -1332,8 +1379,9 @@ def _resposta_sim_nao(prompt):
             resp = json.loads(r.read())
         return resp["choices"][0]["message"]["content"]
     except Exception as e:
-        log(f"Groq falhou na pergunta curta: {e}")
-        return None
+        log(f"Groq falhou na pergunta curta: {e} — "
+            "tentando o Claude")
+        return chamar_claude_texto(prompt)
 
 
 def eh_duplicata_semantica(cand, eventos):
@@ -1343,19 +1391,50 @@ def eh_duplicata_semantica(cand, eventos):
     a chave canônica e a similaridade de palavras não pegam.
     Antes de produzir, pergunta ao modelo leve: o fato do
     candidato é o MESMO acontecimento de algum dos últimos
-    ~30 eventos ENTREGUES? A lista inclui os eventos x: da
+    ~60 eventos ENTREGUES ou reservados na fila.
+    Antes da pergunta, um portão determinístico por
+    palavras-chave (Jaccard do vocabulário do título)
+    barra a repetição óbvia sem gastar IA. A lista
+    inclui os eventos x: da
     BBB24H PELO TÍTULO salvo (a chave deles é o id numérico —
     é o cruzamento do titulo_ja_entregue, agora também pelo
     significado). Devolve True (é duplicata), False (não é)
     ou None ('não sei': sem IA, sem cota ou resposta fora do
     esperado — quem chama cai pras checagens de sempre e a
     produção NÃO trava)."""
-    entregues = [e for e in eventos
-                 if _status_evento(e) == "entregue"]
-    if not entregues:
+    recentes = [e for e in eventos
+                if _status_evento(e) in ("entregue",
+                                         "processando")]
+    if not recentes:
         return False
+    recentes = recentes[-60:]
+    # Portão determinístico por PALAVRAS-CHAVE (reforço
+    # de 2026-12-11, sem custo de IA): compara o
+    # vocabulário do fato (o mesmo conjunto das chaves
+    # de evento) com o dos últimos 60 registros
+    # (entregues + os reservados da fila recente).
+    # Jaccard alto = o mesmo fato com o título
+    # reescrito — bloqueia ANTES da pergunta semântica
+    # e de qualquer geração de áudio ou vídeo.
+    _vocab = set(_palavras_chave(cand["titulo"]))
+    if len(_vocab) >= 3:
+        for _e in recentes:
+            _outro = set(_palavras_chave(
+                str(_e.get("titulo", ""))))
+            if not _outro:
+                continue
+            _uniao = len(_vocab | _outro)
+            _sim = (len(_vocab & _outro) / _uniao
+                    if _uniao else 0)
+            if _sim >= 0.55:
+                log("duplicata por palavras-chave "
+                    f"(similaridade {_sim:.2f}): "
+                    f"{cand['titulo'][:60]!r} repete "
+                    f"{str(_e.get('titulo', ''))[:60]!r}")
+                return True
+    entregues = recentes
     lista = "\n".join("- " + str(e.get("titulo", ""))
-                      for e in entregues[-30:])
+                      for e in entregues[-60:])
     prompt = (
         "Um post novo tem o título \"" + cand["titulo"]
         + "\" e o resumo \"" + (cand.get("resumo", "") or "")[:300]
@@ -4714,9 +4793,18 @@ def _chamar_ia_livre(tema, contexto):
                 resp = json.loads(r.read())
             texto = resp["choices"][0]["message"]["content"]
         except Exception as e:
-            log(f"CRIAR LIVRE: Groq falhou: {e}")
-            return None
-        return _interpretar_livre(texto, "Groq")
+            log(f"CRIAR LIVRE: Groq falhou: {e} — "
+                "tentando o Claude (plano C)")
+            texto = None
+        if texto:
+            return _interpretar_livre(texto, "Groq")
+    texto = chamar_claude_texto(prompt)
+    if texto:
+        pacote = _interpretar_livre(texto, "Claude")
+        if pacote:
+            log("CRIAR LIVRE: pacote gerado pelo Claude "
+                "(plano C)")
+        return pacote
     return None
 
 
@@ -4928,6 +5016,385 @@ def _concatenar_videos(clipes, saida):
             "normalizados pro vertical de Reels)")
         return True
     return False
+
+
+
+# ------------------------------------------------------------ ACHADINHO
+def _desescapar(s):
+    return (s.replace("&amp;", "&").replace("&quot;", '"')
+             .replace("&#39;", "'").replace("&lt;", "<")
+             .replace("&gt;", ">"))
+
+
+def _http_texto(url, timeout=30):
+    """GET com cara de navegador (a Shopee trata robô
+    mal). Devolve (url_final, texto) ou (None, None)."""
+    req = urllib.request.Request(url, headers={
+        "User-Agent": ("Mozilla/5.0 (iPhone; CPU iPhone OS "
+                       "17_0 like Mac OS X) "
+                       "AppleWebKit/605.1.15 (KHTML, like "
+                       "Safari) Version/17.0 Mobile/15E148"),
+        "Accept-Language": "pt-BR,pt;q=0.9"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            bruto = r.read()
+            return r.geturl(), bruto.decode("utf-8", "ignore")
+    except Exception as e:
+        log(f"ACHADINHO: GET falhou ({url[:60]}...): {e}")
+        return None, None
+
+
+def _preco_txt(valor):
+    try:
+        v = float(valor)
+    except Exception:
+        return ""
+    return ("R$ " + f"{v:,.2f}").replace(",", "X") \
+        .replace(".", ",").replace("X", ".")
+
+
+def _extrair_produto_shopee(link):
+    """Título, preço, descrição e imagens de um produto
+    da Shopee. Caminho principal: a API pública do item
+    (api/v4/item/get, com shopid/itemid tirados da URL
+    já resolvida). Reserva: as meta tags og: da página.
+    Devolve dict ou None (sem título ou sem imagem não
+    tem achadinho)."""
+    final, _ = _http_texto(link)
+    alvo = final or link
+    m = re.search(r"i\.(\d+)\.(\d+)", alvo) or \
+        re.search(r"/product/(\d+)/(\d+)", alvo)
+    if m:
+        sid, iid = m.group(1), m.group(2)
+        _, txt = _http_texto(
+            "https://shopee.com.br/api/v4/item/get"
+            f"?itemid={iid}&shopid={sid}")
+        if txt:
+            try:
+                d = (json.loads(txt).get("data") or {})
+            except Exception:
+                d = {}
+            if d.get("name"):
+                preco = d.get("price") or \
+                    d.get("price_min") or 0
+                imgs = ["https://cf.shopee.com.br/file/" + i
+                        for i in (d.get("images") or [])
+                        if isinstance(i, str)]
+                if imgs:
+                    return {
+                        "titulo":
+                            _desescapar(str(d["name"])
+                                        .strip()),
+                        "preco": _preco_txt(
+                            preco / 100000) if preco else "",
+                        "descricao":
+                            str(d.get("description")
+                                or "").strip(),
+                        "imagens": imgs[:6],
+                        "itemid": iid}
+    # Reserva: meta tags og: da página do produto.
+    _, html = _http_texto(alvo)
+    if html:
+        def _og(prop):
+            mm = re.search(
+                r'property="og:' + prop
+                + r'"\s+content="([^"]+)"', html) or \
+                re.search(r'content="([^"]+)"\s+property='
+                          r'"og:' + prop + '"', html)
+            return (_desescapar(mm.group(1).strip())
+                    if mm else "")
+        titulo = _og("title")
+        imagem = _og("image")
+        if titulo and imagem:
+            mp = re.search(
+                r'"price":\s*"?(\d+(?:[.,]\d+)?)"?', html)
+            return {"titulo": titulo,
+                    "preco": _preco_txt(
+                        mp.group(1).replace(",", "."))
+                    if mp else "",
+                    "descricao": _og("description"),
+                    "imagens": [imagem],
+                    "itemid": ""}
+    return None
+
+
+def _baixar_fotos_produto(urls, maximo=4):
+    """Baixa as fotos do produto pro WORK. Gate próprio
+    (foto de produto é quadrada — o gate de notícia
+    1000x560 não se aplica): arquivo de verdade, lado
+    menor >= 600, sem repetir a mesma imagem."""
+    from PIL import Image
+    salvas, vistos = [], set()
+    for url in urls:
+        if len(salvas) >= maximo:
+            break
+        if url in vistos:
+            continue
+        vistos.add(url)
+        destino = WORK / f"produto_{len(salvas)}.jpg"
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req,
+                                        timeout=30) as r:
+                destino.write_bytes(r.read())
+            with Image.open(destino) as im:
+                w, h = im.size
+                im.convert("RGB").save(destino, quality=92)
+            if min(w, h) < 600:
+                log(f"ACHADINHO: foto pequena demais "
+                    f"({w}x{h}) — fora")
+                destino.unlink(missing_ok=True)
+                continue
+            salvas.append(str(destino))
+        except Exception as e:
+            log(f"ACHADINHO: foto falhou ({e})")
+            destino.unlink(missing_ok=True)
+    return salvas
+
+
+def _prompt_achadinho(prod):
+    return (
+        "Você escreve o roteiro de um vídeo curto de "
+        "ACHADINHO (produto da Shopee) pra página Oxente "
+        "Visse. Tom: curioso, persuasivo e dinâmico, "
+        "estilo achadinhos virais — sem prometer o que o "
+        "produto não faz e sem inventar característica, "
+        "preço ou desconto fora dos dados abaixo.\n"
+        f"PRODUTO: {prod['titulo']}\n"
+        f"PREÇO ATUAL: {prod['preco'] or 'ver no link'}\n"
+        "DESCRIÇÃO DO ANÚNCIO (resumo): "
+        + (prod["descricao"] or "")[:600] + "\n\n"
+        "Responda SÓ com um JSON válido, sem markdown:\n"
+        '{"titulo": "título curto e chamativo do vídeo, '
+        'em caixa alta, até 70 caracteres", '
+        '"narracao": "texto FALADO do vídeo começando '
+        'pelo nome do produto e logo em seguida PARA '
+        'TUDO! OXENTE!, de ' + _faixa_txt() + ' palavras, '
+        'direto na curiosidade e no benefício (pode '
+        'citar o preço se ele vier nos dados); NÃO '
+        'inclua link nem a palavra Fonte", '
+        '"corpo": "2 ou 3 frases completas vendendo o '
+        'produto, terminando em frase completa", '
+        '"pergunta": "uma pergunta curta pro seguidor '
+        'comentar"}')
+
+
+def _interpretar_achadinho(texto):
+    if not texto:
+        return None
+    ini, fim = texto.find("{"), texto.rfind("}")
+    if ini < 0 or fim <= ini:
+        return None
+    try:
+        d = json.loads(texto[ini:fim + 1])
+    except Exception:
+        return None
+    titulo = str(d.get("titulo") or "").strip()
+    narracao = str(d.get("narracao") or "").strip()
+    corpo = str(d.get("corpo") or "").strip()
+    pergunta = str(d.get("pergunta") or "").strip()
+    if not titulo or not narracao or not corpo:
+        return None
+    if _termina_truncado(narracao) or \
+            _termina_truncado(corpo):
+        return None
+    if not pergunta:
+        pergunta = "Você compraria? 👀"
+    return {"titulo": titulo.upper()[:80],
+            "narracao": narracao, "corpo": corpo,
+            "pergunta": pergunta}
+
+
+def _chamar_ia_achadinho(prod):
+    """Cadeia da casa (Gemini -> Groq -> Claude) pro
+    roteiro do achadinho. Devolve o pacote ou None."""
+    global _GEMINI_ESGOTADO
+    prompt = _prompt_achadinho(prod)
+    chave = os.environ.get("GEMINI_API_KEY", "").strip()
+    if chave and not _GEMINI_ESGOTADO:
+        corpo = {"contents": [{"parts": [{"text": prompt}]}]}
+        for modelo in MODELOS_GEMINI:
+            req = urllib.request.Request(
+                GEMINI_URL_BASE + modelo
+                + ":generateContent",
+                data=json.dumps(corpo).encode(),
+                method="POST",
+                headers={"Content-Type": "application/json",
+                         "x-goog-api-key": chave})
+            try:
+                with urllib.request.urlopen(
+                        req, timeout=60) as r:
+                    resp = json.loads(r.read())
+                texto = (resp["candidates"][0]["content"]
+                         ["parts"][0]["text"])
+            except Exception as e:
+                if _erro_de_cota(e):
+                    _GEMINI_ESGOTADO = True
+                    break
+                log(f"ACHADINHO: Gemini/{modelo} "
+                    f"falhou: {e}")
+                continue
+            pacote = _interpretar_achadinho(texto)
+            if pacote:
+                return pacote
+    chave_g = os.environ.get("GROQ_API_KEY", "").strip()
+    if chave_g:
+        corpo = {"model": GROQ_MODELO_GERACAO,
+                 "messages": [{"role": "user",
+                               "content": prompt}]}
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/chat/completions",
+            data=json.dumps(corpo).encode(), method="POST",
+            headers={"Content-Type": "application/json",
+                     "Authorization": "Bearer " + chave_g})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                resp = json.loads(r.read())
+            pacote = _interpretar_achadinho(
+                resp["choices"][0]["message"]["content"])
+            if pacote:
+                return pacote
+        except Exception as e:
+            log(f"ACHADINHO: Groq falhou: {e}")
+    texto = chamar_claude_texto(prompt)
+    if texto:
+        return _interpretar_achadinho(texto)
+    return None
+
+
+def _pacote_achadinho_local(prod):
+    """Sem IA: o roteiro sai dos dados do produto."""
+    nome = prod["titulo"]
+    preco = prod["preco"]
+    titulo = ("ACHADINHO: " + nome)[:80].upper()
+    fala_preco = (f" E o preço tá {preco}."
+                  if preco else "")
+    narracao = (
+        f"{nome}. PARA TUDO! OXENTE! Esse achadinho tá "
+        f"dando o que falar.{fala_preco} É o tipo de "
+        "produto que resolve a vida sem pesar no bolso. "
+        "O link tá na legenda pra você garantir o seu "
+        "antes que acabe.")
+    desc = cortar_na_frase(prod["descricao"] or "", 380)
+    corpo = desc if desc else (
+        f"O {nome} apareceu por aqui porque tá valendo "
+        "muito a pena.")
+    if preco and preco not in corpo:
+        corpo += f" Preço de agora: {preco}."
+    return {"titulo": titulo, "narracao": narracao,
+            "corpo": corpo,
+            "pergunta": "Você compraria? 👀"}
+
+
+def _avisar_achadinho(link, motivo):
+    _avisar_fonte("", "🛍️ ACHADINHO não saiu: " + motivo
+                  + f"\nLink: {link}")
+
+
+def _autopost_ig_hook(video, legenda):
+    """Gancho do módulo ISOLADO de autopostagem no
+    Instagram (autopost_ig.py, Parte 2 do pacote de
+    2026-12-11): roda como subprocesso DEPOIS da entrega
+    no Telegram. O módulo é DESLIGADO por padrão
+    (AUTO_POST_IG) e qualquer falha dele é só logada
+    aqui — NUNCA trava nem desfaz a entrega."""
+    try:
+        leg = WORK / "legenda_achadinho.txt"
+        leg.write_text(legenda, encoding="utf-8")
+        r = subprocess.run(
+            [sys.executable, str(RAIZ / "autopost_ig.py"),
+             str(video), str(leg)],
+            capture_output=True, text=True, timeout=900)
+        for linha in (r.stdout or "").splitlines()[-5:]:
+            log("autopost_ig: " + linha)
+        if r.returncode != 0:
+            log(f"autopost_ig saiu com o código "
+                f"{r.returncode} (só log — a entrega no "
+                "Telegram já foi feita)")
+    except Exception as e:
+        log(f"autopost_ig: o gancho falhou ({e}) — a "
+            "entrega segue normal")
+
+
+def _produzir_achadinho(link, eventos):
+    """ACHADINHO (pedido do Rangel, 2026-12-11): extrai
+    o produto da Shopee, monta o vídeo vertical no
+    padrão visual da Oxente com roteiro de achadinhos,
+    legenda com o link dele, e entrega no Telegram com
+    os botões (✅/❌ e ✂️/📜). NUNCA posta no Instagram
+    por padrão — a autopostagem é o módulo isolado."""
+    log(f"ACHADINHO: produzindo de {link}")
+    _v = (os.environ.get("VERSAO_REF")
+          or "").strip().lower()
+    if _v in ("curta", "longa"):
+        _VERSAO_REF.append(_v)
+    prod = _extrair_produto_shopee(link)
+    if not prod:
+        _avisar_achadinho(
+            link, "não consegui extrair o produto desse "
+                  "link — a Shopee não respondeu ou o "
+                  "link não é de um produto.")
+        return 6
+    fotos = _baixar_fotos_produto(prod["imagens"])
+    if not fotos:
+        _avisar_achadinho(link, "o produto veio sem foto "
+                                "utilizável.")
+        return 6
+    pacote = _chamar_ia_achadinho(prod) or \
+        _pacote_achadinho_local(prod)
+    titulo = pacote["titulo"]
+    narracao = limpar_narracao_tts(pacote["narracao"], [])
+    audio = WORK / "narracao.mp3"
+    if not gerar_narracao(texto_para_fala(narracao),
+                          audio):
+        _avisar_achadinho(link, "a narração não saiu "
+                                "(o TTS falhou).")
+        return 5
+    capa = None
+    if len(fotos) >= 2:
+        try:
+            capa = gerar_capa(titulo, fotos,
+                              WORK / "capa.png")
+        except Exception as e:
+            log(f"ACHADINHO: capa pulada ({e})")
+    video = WORK / "video.mp4"
+    try:
+        ok_render = renderizar(fotos, audio, titulo,
+                               narracao, video, capa=capa)
+    except Exception as e:
+        log(f"ACHADINHO: o renderizar estourou: {e}")
+        ok_render = False
+    if not ok_render or not video.exists():
+        _avisar_achadinho(link, "a montagem do vídeo "
+                                "falhou.")
+        return 5
+    legenda = (
+        f"🛍️ {titulo} 🛍️\n\n"
+        "PARA TUDO! OXENTE! 😱\n\n"
+        f"{pacote['corpo']}\n\n"
+        f"🛒 Garanta o seu aqui: {link}\n\n"
+        f"{pacote['pergunta']}\n\n"
+        "#OxenteVisse #Achadinhos #Shopee #Ofertas "
+        "#Promocao")
+    chave = "achadinho:" + (
+        prod["itemid"]
+        or re.sub(r"[^a-z0-9]+", "-",
+                  prod["titulo"].lower()).strip("-")[:40])
+    evento = {"chave": chave, "titulo": titulo,
+              "fonte": "Shopee", "link": link,
+              "data": datetime.now(
+                  timezone.utc).isoformat()}
+    _carimbar_entrega(evento, "achadinho")
+    if not enviar_telegram(video, legenda, capa=capa,
+                           titulo=titulo,
+                           id_curto=_id_curto(chave)):
+        return 5
+    eventos.append(evento)
+    _gravar_posted(eventos)
+    log("ACHADINHO entregue no Telegram com os botões")
+    _autopost_ig_hook(video, legenda)
+    return 0
 
 
 def _juntar_videos():
@@ -5510,6 +5977,10 @@ def main():
     # pelo fluxo do tema (TEMA) logo abaixo, com as fotos do dono
     # quando elas vêm (env FOTOS_USUARIO: caminhos no repo, em
     # uploads/, que o baixar_imagens passa a devolver).
+    if os.environ.get("MODO_ACHADINHO", "").strip():
+        return _produzir_achadinho(
+            os.environ.get("TEMA", "").strip(), eventos)
+
     modo_criar = os.environ.get("MODO_CRIAR", "").strip().lower()
     if modo_criar == "juntar":
         return _juntar_videos()
