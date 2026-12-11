@@ -866,12 +866,18 @@
     },
     {
       "chave": "papelpop:estrus-tour-tove-anuncia-show-extra-brasil-mostra-tem-muita-demanda",
-      "titulo": "“ESTRUS TOUR”: Tove Lo anuncia show extra no Brasil em 2027 e mostra que tem muita demanda!",
+      "titulo": "“ESTRUS TOUR”: TOVE LO ANUNCIA SHOW EXTRA NO BRASIL EM 2027 E MOSTRA QUE TEM MUITA DEMANDA!",
       "fonte": "Papelpop",
       "link": "https://www.papelpop.com/2026/12/estrus-tour-tove-lo-anuncia-show-extra-no-brasil-em-2027-e-mostra-que-tem-muita-demanda/",
-      "data": "2026-12-11T13:14:31.540723+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T13:14:31.540723+00:00"
+      "data": "2026-12-11T13:14:54.849287+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 1.5,
+      "entregue_em": "2026-12-11T10:14:54.858667-03:00",
+      "tipo": "automatico",
+      "id_curto": "45a0a3a2fb",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
