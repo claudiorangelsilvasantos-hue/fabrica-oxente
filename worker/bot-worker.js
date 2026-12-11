@@ -43,7 +43,7 @@ const NOMES_BBB24H = {
 };
 
 const AJUDA = (
-  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• GERAR <n> POSTS — um lote de N posts do ciclo normal na hora (1 a 10), mesmo com a fábrica OFF; roda avulso e NÃO liga a fábrica\n• ACHADINHO — desligado por enquanto (me fala que eu ligo de novo)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB e A Fazenda mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] — libera uma pessoa na hora\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (só o dono)\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
+  "🏭 FÁBRICA OXENTE VISSE — TELA INICIAL\n\nTudo que eu sei fazer tá aqui. Quase tudo funciona com a fábrica DESLIGADA (vai pelo sob demanda); o que é do piloto automático tá marcado.\n\n🟢 FÁBRICA (piloto automático)\n• OPEN — liga a fábrica e já dispara a produção, post atrás de post (precisa estar OFF pra ligar)\n• OFF — desliga: cancela o que tá rodando e desativa\n• STATUS — situação da fábrica + 📊 métricas: produzidos hoje, 7 e 30 dias e total; ✅ postados, ❌ descartados e ⏳ pendentes; quem mais postou; top fontes e tipos\n\n🔎 BUSCAR (fábrica OFF ok)\n• BUSCAR <tema> — produz UM post do tema na hora. Vale também /buscar <tema>, tema: <tema> e /tema <tema>\n\n✍️ CRIAR SOB DEMANDA (fábrica OFF ok)\n• CRIAR POST <assunto> — um Reel do assunto: acha nos feeds ou cria livre com o contexto fresco da web\n• CRIAR CARROSSEL <assunto> — igual, mas sai o carrossel (cartão + fotos)\n• GERAR <n> POSTS — um lote de N posts do ciclo normal na hora (1 a 10), mesmo com a fábrica OFF; roda avulso e NÃO liga a fábrica\n• ACHADINHO — desligado por enquanto (me fala que eu ligo de novo)\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele\n\n🎬 JUNTAR (fábrica OFF ok)\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR\nSai um vídeo só, sempre vertical 1080x1920 (cada vídeo até 20 MB)\n\n🔗 LINKS QUE VIRAM POST (fábrica OFF ok)\n• Link de post do X: é só colar que eu produzo aquele post. No fim do link dá pra pedir o jeito da legenda: copiar (o texto original), video (a legenda conta o vídeo) ou nova (legenda nova). Sem nada, o jeito é automático\n• Link das páginas vigiadas (Central Reality, Choquei, Big Brother Brasil, Reality Social, Hugo Gloss) vai pra função BBB24H\n• Link de Reel do Instagram ou de vídeo do TikTok com a palavra video no fim: entra na mesma produção\n\n📺 BBB24H (não precisa da fábrica)\n• BBB24H — traz os 5 posts de BBB e A Fazenda mais recentes das páginas vigiadas que ainda não saíram. A vigia também entrega sozinha, no formato POST NOW, quando sai post novo\n\n📰 FONTES\n• FONTES — lista as fontes (ativas ✅ e pausadas ⏸️)\n• ADD FONTE <nome> <link> — adiciona uma fonte nova (o link pode ser o do site ou o do feed RSS)\n• TIRAR FONTE <nome> — pausa uma fonte\n\n🖼️ ANUNCIANTE\n• Foto com a legenda LOGO ANUNCIANTE — grava a logo do anunciante na faixa da capa dos posts\n• TIRAR ANUNCIANTE — volta pro texto \"SUA LOGO AQUI\"\n\n✅ BOTÕES DOS POSTS\nTodo post pronto chega com os botões ✅ Postado e ❌ Descartado embaixo da legenda: toca que fica registrado quem marcou (nome e @), e dá pra desfazer se tocar sem querer\n\n🔑 ACESSOS (só o dono)\n• ACESSOS — lista quem pode usar o bot\n• ADD ID <numero> [nome] [operador|gestor] — libera uma pessoa com o nível (sem nível = operador); repetir o comando atualiza nome e nível\n• NÍVEIS: Operador = produção do dia a dia (BUSCAR, CRIAR, LOTE, BBB24H, botões dos posts); Gestor = operação completa (OPEN/OFF, STATUS, fontes, logo, DESTRAVAR, ZERAR), sem mexer em acessos\n• TIRAR ID <numero> — revoga (o ID do dono nunca sai)\n• REINICIAR — na nuvem não precisa: o bot acorda sozinho a cada mensagem\n• Colar uma chave do GitHub (github_pat_...) aqui: eu apago a mensagem na hora — a chave mora no Secret do repositório\n\n🧹 MEMÓRIA (gestor ou dono)\n• DESTRAVAR — tenta limpar as execuções presas na fila da fábrica (as cascas fantasmas)\n• ZERAR — mostra quantos eventos e posts da fila seriam apagados; ZERAR SIM confirma: apaga a memória anti-repetição e a fila da BBB24H, e desliga a fábrica junto\n\nℹ️ OUTROS\n• /status — como anda o bot na nuvem\n• MENU, INICIO, AJUDA, COMANDOS ou /start — mostram esta tela\n• Foto ou vídeo sem legenda: fica guardado por 10 min pro próximo CRIAR\n• gera aí / carrossel: era a produção local antiga — foi desligada na migração pra nuvem"
 );
 
 const MSG_SEM_TOKEN_NUVEM = (
@@ -366,7 +366,12 @@ async function mapaAutorizados(env) {
       const itens = Array.isArray(d) ? d : d.ids;
       for (const i of itens || []) {
         const id = Number(i && i.id);
-        if (Number.isFinite(id)) mapa.set(id, String(i.nome || ""));
+        if (Number.isFinite(id)) {
+          mapa.set(id, {
+            nome: String(i.nome || ""),
+            nivel: i.nivel === "gestor" ? "gestor" : "operador",
+          });
+        }
       }
     } catch { /* mapa vazio */ }
   }
@@ -375,8 +380,12 @@ async function mapaAutorizados(env) {
 
 async function salvarAutorizados(env, sha, mapa) {
   const itens = [{ id: DONO_FIXO, nome: "Dono" }];
-  for (const [cid, nome] of mapa) {
-    if (cid !== DONO_FIXO) itens.push({ id: cid, nome });
+  for (const [cid, e] of mapa) {
+    if (cid !== DONO_FIXO) {
+      itens.push({ id: cid, nome: (e && e.nome) || "",
+                   nivel: e && e.nivel === "gestor"
+                     ? "gestor" : "operador" });
+    }
   }
   const texto = JSON.stringify({ ids: itens }, null, 2);
   if (sha) {
@@ -394,6 +403,29 @@ function soDono(env, chat_id) {
   if (chat_id === DONO_FIXO) return true;
   enviar(env, chat_id, "🔒 Esse comando é só do dono.");
   return false;
+}
+
+// NÍVEIS DE PERMISSÃO (pedido dele, 2026-12-11): cada
+// ID liberado tem um nível — operador (a produção do
+// dia a dia), gestor (a operação completa, menos
+// pessoas e acessos) e dono (tudo, e o ID dele é
+// intocável). Entrada sem nível no arquivo = operador,
+// o menor privilégio.
+const NIVEL_PESO = { operador: 1, gestor: 2, dono: 3 };
+
+function nivelDeEntrada(e) {
+  return e && e.nivel === "gestor" ? "gestor" : "operador";
+}
+
+async function nivelDoUsuario(env, chat_id) {
+  if (chat_id === DONO_FIXO) return "dono";
+  const { mapa } = await mapaAutorizados(env);
+  if (!mapa.has(chat_id)) return null;
+  return nivelDeEntrada(mapa.get(chat_id));
+}
+
+function temNivel(nivel, minimo) {
+  return (NIVEL_PESO[nivel] || 0) >= NIVEL_PESO[minimo];
 }
 
 // ----------------------------------------------------------------
@@ -693,8 +725,8 @@ async function comandoDestravar(env, chat_id) {
   // NÃO é tocado. Não mexe no posted.json, nas métricas,
   // nas fontes nem nos acessos — é só a fila.
   if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
-  if (chat_id !== DONO_FIXO) {
-    await enviar(env, chat_id, "🔒 Só o dono pode destravar a fila.");
+  if (!temNivel(await nivelDoUsuario(env, chat_id), "gestor")) {
+    await enviar(env, chat_id, "🔒 Destravar a fila é de gestor pra cima.");
     return;
   }
   const rod = await gh(env, "GET",
@@ -1488,11 +1520,14 @@ async function comandoAcessos(env, chat_id) {
                   `• Dono — ${DONO_FIXO} (fixo, não dá pra remover)`];
   const outros = [...mapa.entries()].filter(([cid]) => cid !== DONO_FIXO);
   if (outros.length) {
-    for (const [cid, nome] of outros) linhas.push(`• ${nome || "Sem nome"} — ${cid}`);
+    for (const [cid, e] of outros) {
+      const rotulo = e.nivel === "gestor" ? "Gestor" : "Operador";
+      linhas.push(`• ${e.nome || "Sem nome"} — ${cid} (${rotulo})`);
+    }
   } else {
     linhas.push("(ninguém além do dono)");
   }
-  linhas.push("\nADD ID <numero> [nome] libera • TIRAR ID <numero> revoga");
+  linhas.push("\nADD ID <numero> [nome] [operador|gestor] libera ou atualiza o nível • TIRAR ID <numero> revoga");
   await enviar(env, chat_id, linhas.join("\n"));
 }
 
@@ -1510,14 +1545,35 @@ async function comandoAddId(env, chat_id, numero, nome) {
     await enviar(env, chat_id, "❌ Não consegui ler o autorizados.json: " + erroConteudo(status));
     return;
   }
-  if (mapa.has(novo)) { await enviar(env, chat_id, `🔑 O ID ${novo} já tá liberado.`); return; }
-  mapa.set(novo, (nome || "").trim() || "Sem nome");
+  // O nível vem como ÚLTIMA palavra do nome, quando
+  // ela é "operador" ou "gestor" (ADD ID 123 Maria
+  // gestor). Sem nível dito: quem entra novo é
+  // operador; quem já tá na lista mantém o nível.
+  // Repetir o ADD ID num ID existente ATUALIZA nome
+  // e nível — é assim que se promove ou rebaixa.
+  let nomeLimpo = (nome || "").trim();
+  let nivelNovo = null;
+  const mNivel = /(?:^|\s)(operador|gestor)$/i.exec(nomeLimpo);
+  if (mNivel) {
+    nivelNovo = mNivel[1].toLowerCase();
+    nomeLimpo = nomeLimpo.slice(0, mNivel.index).trim();
+  }
+  const jaTinha = mapa.has(novo);
+  const atual = mapa.get(novo) || {};
+  mapa.set(novo, {
+    nome: nomeLimpo || atual.nome || "Sem nome",
+    nivel: nivelNovo || atual.nivel || "operador",
+  });
   const st = await salvarAutorizados(env, sha, mapa);
   if (st !== 200 && st !== 201) {
     await enviar(env, chat_id, "❌ Não consegui gravar: " + erroConteudo(st));
     return;
   }
-  await enviar(env, chat_id, `✅ ID ${novo} (${mapa.get(novo)}) liberado — já pode usar o bot.`);
+  const eNovo = mapa.get(novo);
+  const rotuloNivel = eNovo.nivel === "gestor" ? "Gestor" : "Operador";
+  await enviar(env, chat_id, jaTinha
+    ? `✅ ID ${novo} (${eNovo.nome}) atualizado — nível ${rotuloNivel}.`
+    : `✅ ID ${novo} (${eNovo.nome}) liberado como ${rotuloNivel} — já pode usar o bot.`);
 }
 
 async function comandoTirarId(env, chat_id, numero) {
@@ -1538,7 +1594,7 @@ async function comandoTirarId(env, chat_id, numero) {
     await enviar(env, chat_id, `🔑 O ID ${alvo} não tá na lista de acessos.`);
     return;
   }
-  const nomeFora = mapa.get(alvo);
+  const nomeFora = (mapa.get(alvo) || {}).nome || "";
   mapa.delete(alvo);
   const st = await salvarAutorizados(env, sha, mapa);
   if (st !== 200 && st !== 201) {
@@ -1549,7 +1605,10 @@ async function comandoTirarId(env, chat_id, numero) {
 }
 
 async function comandoReiniciar(env, chat_id) {
-  if (!soDono(env, chat_id)) return;
+  if (!temNivel(await nivelDoUsuario(env, chat_id), "gestor")) {
+    await enviar(env, chat_id, "🔒 Esse comando é de gestor pra cima.");
+    return;
+  }
   await enviar(env, chat_id,
     "☁️ Na nuvem não precisa reiniciar: o bot acorda sozinho a " +
     "cada mensagem, sempre na versão mais nova, sem depender de " +
@@ -1858,6 +1917,11 @@ async function tratarCallback(cq, env) {
   const data = String(cq.data || "");
   if (data.startsWith("menu:")) {
     await responder("");
+    if (!temNivel(await nivelDoUsuario(env, chat_id), "gestor")) {
+      await enviar(env, chat_id,
+        "🔒 Esses atalhos são de gestor pra cima.");
+      return;
+    }
     const acao = data.slice("menu:".length);
     if (acao === "status") await comandoStatusRemoto(env, chat_id);
     else if (acao === "fontes") await comandoFontes(env, chat_id);
@@ -2005,6 +2069,7 @@ async function processar(update, env) {
   const texto = mensagem.text || "";
   const ehDono = chat_id === DONO_FIXO;
 
+  let nivelUsuario = "dono";
   if (!ehDono) {
     const { mapa } = await mapaAutorizados(env);
     if (!mapa.has(chat_id)) {
@@ -2013,6 +2078,7 @@ async function processar(update, env) {
         `liberar seu acesso: ${chat_id}`);
       return;
     }
+    nivelUsuario = nivelDeEntrada(mapa.get(chat_id));
   }
 
   // Chave do GitHub colada na conversa: apaga a mensagem na hora.
@@ -2107,6 +2173,11 @@ async function processar(update, env) {
     }
     const legenda = (mensagem.caption || "").trim();
     if (legenda.toLowerCase() === "logo anunciante") {
+      if (!temNivel(nivelUsuario, "gestor")) {
+        await enviar(env, chat_id,
+          "🔒 A logo do anunciante é de gestor pra cima.");
+        return;
+      }
       await comandoLogoAnunciante(env, chat_id, bruto);
       return;
     }
@@ -2143,6 +2214,32 @@ async function processar(update, env) {
   }
 
   const [acao, args] = interpretar(texto);
+  // PORTÃO DE NÍVEL (2026-12-11): cada comando tem um
+  // nível mínimo; o que não tá na tabela é de operador
+  // (a produção do dia a dia). Pessoas e níveis são só
+  // do dono; a operação pesada (fábrica, status
+  // completo, fontes, logo, destravar, zerar) é de
+  // gestor pra cima.
+  const NIVEL_DA_ACAO = {
+    open: "gestor", off: "gestor",
+    status_remoto: "gestor", destravar: "gestor",
+    zerar: "gestor", zerar_sim: "gestor",
+    reiniciar: "gestor",
+    fontes: "gestor", add_fonte: "gestor",
+    tirar_fonte: "gestor", tirar_anunciante: "gestor",
+    logo_sem_foto: "gestor",
+    acessos: "dono", add_id: "dono",
+    add_id_invalido: "dono", tirar_id: "dono",
+    tirar_id_invalido: "dono",
+  };
+  const minimo = NIVEL_DA_ACAO[acao];
+  if (minimo && !temNivel(nivelUsuario, minimo)) {
+    await enviar(env, chat_id, minimo === "dono"
+      ? "🔒 Esse comando é só do dono."
+      : "🔒 Esse comando é de gestor pra cima — "
+        + "seu acesso é de operador.");
+    return;
+  }
   switch (acao) {
     case "start":
       await enviarTelaInicial(env, chat_id);
