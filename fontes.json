@@ -65,6 +65,15 @@
         "https://tracklist.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "POPline |",
+      "fonte": "POPline |",
+      "capa": "https://portalpopline.com.br/",
+      "feeds": [
+        "https://portalpopline.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
