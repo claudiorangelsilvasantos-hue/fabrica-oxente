@@ -3067,138 +3067,347 @@ def _corte_largura_cover(largura, altura):
     return 1 - alvo / aspecto
 
 
+
+def _acabamento_audio(audio):
+    """Acabamento da narração (pacote editorial de
+    2026-12-11): apara os silêncios longos ENTRE as
+    frases (trecho de silêncio acima de ~0,7s vira
+    ~0,25s, a fala fica contínua e conversacional) e
+    aplica fade-in de 0,15s e fade-out de 0,45s.
+    Devolve o caminho do áudio acabado — ou o
+    original, se qualquer passo falhar (o acabamento
+    nunca trava a produção)."""
+    try:
+        bruto = WORK / "narracao_bruta.mp3"
+        r = subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-i",
+             str(audio),
+             "-af", ("silenceremove=stop_periods=-1:"
+                     "stop_duration=0.7:"
+                     "stop_threshold=-42dB:"
+                     "stop_silence=0.25"),
+             str(bruto)],
+            capture_output=True, text=True, timeout=300)
+        if r.returncode != 0 or not bruto.exists():
+            return audio
+        dur = duracao_audio(bruto)
+        if dur <= 0:
+            return audio
+        saida = WORK / "narracao_final.mp3"
+        ini_fade = max(0.0, dur - 0.45)
+        r = subprocess.run(
+            ["ffmpeg", "-y", "-v", "error", "-i",
+             str(bruto),
+             "-af", (f"afade=t=in:st=0:d=0.15,"
+                     f"afade=t=out:st={ini_fade:.2f}"
+                     ":d=0.45"),
+             str(saida)],
+            capture_output=True, text=True, timeout=300)
+        if r.returncode != 0 or not saida.exists():
+            return audio
+        log(f"acabamento de áudio: "
+            f"{duracao_audio(audio):.1f}s -> {dur:.1f}s "
+            "(silêncios aparados + fades)")
+        return saida
+    except Exception as e:
+        log(f"acabamento de áudio falhou ({e}) — "
+            "áudio original mantido")
+        return audio
+
+
+def _tempos_whisper(audio):
+    """Tempos por PALAVRA da narração, pelo Whisper da
+    Groq (verbose_json com granularidade de palavra).
+    Devolve [(inicio, fim, palavra)] ou None (sem
+    GROQ_API_KEY ou qualquer falha) — sem ele, a
+    legenda usa os tempos proporcionais."""
+    chave = os.environ.get("GROQ_API_KEY", "").strip()
+    if not chave:
+        return None
+    try:
+        import io
+        limite = ("---------------------------"
+                  + hashlib.md5(
+                      os.urandom(16)).hexdigest())
+        corpo = io.BytesIO()
+        for nome, valor in [
+                ("model", "whisper-large-v3-turbo"),
+                ("language", "pt"),
+                ("response_format", "verbose_json"),
+                ("timestamp_granularities[]", "word")]:
+            corpo.write(
+                f"--{limite}\r\nContent-Disposition: "
+                f'form-data; name="{nome}"\r\n\r\n'
+                f"{valor}\r\n".encode())
+        corpo.write(
+            f"--{limite}\r\nContent-Disposition: "
+            f'form-data; name="file"; '
+            f'filename="narracao.mp3"\r\n'
+            f"Content-Type: audio/mpeg\r\n\r\n"
+            .encode())
+        corpo.write(pathlib.Path(audio).read_bytes())
+        corpo.write(f"\r\n--{limite}--\r\n".encode())
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/audio/"
+            "transcriptions",
+            data=corpo.getvalue(), method="POST",
+            headers={
+                "Authorization": f"Bearer {chave}",
+                "Content-Type":
+                    "multipart/form-data; boundary="
+                    f"{limite}"})
+        with urllib.request.urlopen(req, timeout=120)                 as resp:
+            dados = json.loads(resp.read())
+        palavras = []
+        for w in dados.get("words") or []:
+            texto_w = (w.get("word") or "").strip()
+            if texto_w:
+                palavras.append((float(w["start"]),
+                                 float(w["end"]), texto_w))
+        if palavras:
+            log(f"legenda: {len(palavras)} palavras com "
+                "tempo real do Whisper")
+        return palavras or None
+    except Exception as e:
+        log(f"tempos do Whisper indisponíveis ({e}) "
+            "— legenda proporcional")
+        return None
+
+
+def _blocos_legenda(narracao, dur_total, audio=None):
+    """Quebra a narração em blocos curtos de legenda
+    editorial (2 a 4 palavras por vez) com o tempo de
+    cada bloco. Com os tempos do Whisper, os blocos
+    nascem das palavras REALMENTE faladas (sincronia
+    de verdade); sem Whisper, os tempos são
+    proporcionais à posição das palavras no roteiro
+    (o TTS fala em ritmo quase constante). Devolve
+    [(inicio, fim, texto)]."""
+    palavras = [p for p in narracao.split() if p]
+    if not palavras or dur_total <= 0:
+        return []
+    tempos = _tempos_whisper(audio) if audio else None
+    if tempos:
+        grupos = [tempos[i:i + 3]
+                  for i in range(0, len(tempos), 3)]
+        if len(grupos) > 1 and len(grupos[-1]) == 1:
+            grupos[-2] = grupos[-2] + grupos[-1]
+            grupos.pop()
+        return [(max(0.0, g[0][0]),
+                 min(dur_total, g[-1][1]),
+                 " ".join(w for _, _, w in g))
+                for g in grupos]
+    grupos = [palavras[i:i + 3]
+              for i in range(0, len(palavras), 3)]
+    if len(grupos) > 1 and len(grupos[-1]) == 1:
+        grupos[-2].append(grupos[-1][0])
+        grupos.pop()
+    spp = dur_total / len(palavras)
+    blocos, k = [], 0
+    for g in grupos:
+        ini = k * spp
+        k += len(g)
+        blocos.append((ini, min(dur_total, k * spp),
+                       " ".join(g)))
+    return blocos
+
+
+def _cortes(dur_total, n_fotos):
+    """Cortes dinâmicos de 2,5s a 4s sobre a narração:
+    quantos cortes couberem no áudio, as fotos em
+    ciclo e o movimento de câmera alternando entre
+    aproximar, afastar e deslizar pros lados — ritmo
+    de edição humana. Devolve [{ini, fim, foto, mov}].
+    """
+    if dur_total <= 5 or n_fotos <= 1:
+        n = max(1, n_fotos)
+    else:
+        n = int(round(dur_total / 3.2))
+        n = max(n_fotos, min(16, n))
+        while n > 1 and dur_total / n < 2.5:
+            n -= 1
+        while dur_total / n > 4.0:
+            n += 1
+    dur = dur_total / n
+    movs = ("in", "out", "panx", "pany")
+    return [{"ini": i * dur, "fim": (i + 1) * dur,
+             "foto": i % n_fotos, "mov": movs[i % 4]}
+            for i in range(n)]
+
+
+def _zoom_mov(mov, frames):
+    """Expressões (z, x, y) do zoompan pro movimento
+    do corte. O zoom é de no máximo 5% e a foto entra
+    a 92% do quadro: a janela do zoompan nunca alcança
+    a foto — ela aparece INTEIRA o corte todo (só a
+    margem desfocada é que entra/sai do quadro)."""
+    centro_x = "iw/2-(iw/zoom/2)"
+    centro_y = "ih/2-(ih/zoom/2)"
+    if mov == "in":
+        return (f"1+0.03*on/{frames}", centro_x,
+                centro_y)
+    if mov == "out":
+        return (f"1.03-0.03*on/{frames}", centro_x,
+                centro_y)
+    if mov == "panx":
+        return ("1.05",
+                f"(iw-iw/zoom)*(0.35+0.3*on/{frames})",
+                centro_y)
+    return ("1.05", centro_x,
+            f"(ih-ih/zoom)*(0.35+0.3*on/{frames})")
+
 def renderizar(fotos, audio, titulo, narracao, saida, capa=None,
                clipe=None, clipe_meta=None):
-    """Monta o Reel 1080x1920. Filtros copiados do render_reel.py da casa
-    (zoompan 1,00 -> 1,07) e do build_reel_v8.sh (logo, título, final).
-    Com `capa` (a imagem do cartão expandido), o vídeo ABRE com ela:
-    a capa é o visual dos primeiros ~2,5s da cena 1 (a narração da
-    cena 1 toca por cima) e o visual da cena 1 entra pelo restante —
-    duração total e sincronia narração↔cenas não mudam.
-    Com `clipe` (o vídeo da própria matéria), TODAS as cenas usam
-    cortes MUDOS dele em vez das fotos — o áudio original do clipe
-    nunca entra, quem fala é a narração TTS (regra da casa)."""
+    """Monta o Reel 1080x1920 na EDIÇÃO PROFISSIONAL
+    (pacote de 2026-12-11): a foto entra INTEIRA e
+    nítida (encaixe a 92%) sobre o fundo desfocado
+    dela mesma — nada de tarja, caixa ou título sobre
+    a imagem. Cortes dinâmicos de 2,5s a 4s com o
+    movimento de câmera alternando, legenda editorial
+    em blocos curtos de 2 a 4 palavras sincronizados
+    com a fala na zona segura inferior (sem caixa,
+    só contorno fino e sombra suave) e a narração com
+    o acabamento de áudio (silêncios aparados + fades).
+    Com `capa` (a imagem do cartão expandido), o vídeo
+    ABRE com ela: a capa é o visual dos primeiros
+    ~2,5s do corte 1 (a narração toca por cima) e o
+    visual do corte 1 entra pelo restante.
+    Com `clipe` (o vídeo da própria matéria), os
+    cortes usam trechos MUDOS dele em vez das fotos —
+    o áudio original do clipe nunca entra, quem fala
+    é a narração TTS (regra da casa)."""
+    audio = _acabamento_audio(audio)
     dur_total = duracao_audio(audio)
     n = len(fotos)
-    dur_cena = dur_total / n
+    cortes = _cortes(dur_total, n)
+    nc = len(cortes)
     logo = logo_transparente()
     if clipe and not clipe_meta:
         log("clipe sem metadados — ignorando o clipe")
         clipe = None
     capa_frames = 0
     if capa:
-        # A capa mora DENTRO da cena 1: ela toma os primeiros frames
-        # e a foto da cena 1 fica com o resto (total da cena intacto).
+        # A capa mora DENTRO do corte 1: ela toma os
+        # primeiros frames e o visual do corte 1 fica
+        # com o resto (total do corte intacto).
+        dur_corte1 = cortes[0]["fim"] - cortes[0]["ini"]
         capa_frames = min(round(CAPA_DUR * FPS),
-                          max(1, round(dur_cena * FPS)) - 1)
+                          max(1, round(dur_corte1 * FPS)) - 1)
         if capa_frames < 1:
             capa_frames = 0
-    # Índice da entrada do clipe no ffmpeg: depois de fotos, áudio,
-    # encerramento, silêncio, logo e (se houver) capa.
+    # Índice da entrada do clipe no ffmpeg: depois de
+    # fotos, áudio, encerramento, silêncio, logo e
+    # (se houver) capa.
     idx_clipe = None
     if clipe:
         idx_clipe = n + 4 + (1 if capa_frames else 0)
-    trechos = dividir_roteiro(narracao, n)
-    textos = [titulo] + [(trechos[i] or titulo) for i in range(1, n)]
-
-    partes = [f"[{n + 3}:v]scale=200:200,split={n}"
-              + "".join(f"[lg{i}]" for i in range(n))]
-    for i, foto in enumerate(fotos):
-        frames = max(1, round(dur_cena * FPS))
+    partes = [f"[{n + 3}:v]scale=200:200,split={nc}"
+              + "".join(f"[lg{i}]" for i in range(nc))]
+    # Cada foto é dividida entre os cortes que a usam
+    # (um fluxo por corte; dentro do corte ela se
+    # divide de novo em fundo + frente).
+    usos = {}
+    for ci, corte in enumerate(cortes):
+        usos.setdefault(corte["foto"], []).append(ci)
+    for p, lista in usos.items():
+        partes.append(
+            f"[{p}:v]split={len(lista)}"
+            + "".join(f"[sp{p}_{j}]"
+                      for j in range(len(lista))))
+    for i, corte in enumerate(cortes):
+        frames = max(1, round(
+            (corte["fim"] - corte["ini"]) * FPS))
         if i == 0 and capa_frames:
             frames = max(1, frames - capa_frames)
-        tf = WORK / f"_txt_{i + 1}.txt"
-        prep = preparar_texto(textos[i], tf)
-        fs, y_texto, y_linha = prep["fs"], prep["y_texto"], prep["y_linha"]
-        fx, fy = [(0.50, 0.38), (0.35, 0.30), (0.65, 0.45)][i % 3]
-        try:
-            from PIL import Image as _Img
-            with _Img.open(foto) as _im:
-                _fw, _fh = _im.size
-        except Exception:
-            _fw = _fh = 0
         if clipe:
-            # Cena com corte do vídeo da matéria: cada cena pega um
-            # trecho novo do clipe (a cena 1 começa depois da capa).
-            inicio = i * dur_cena + (capa_frames / FPS if i == 0
-                                     else 0.0)
-            base = _filtro_clipe(idx_clipe, i, frames, inicio, fx, fy,
+            # Corte com trecho do vídeo da matéria: cada
+            # corte pega um trecho novo do clipe (o
+            # corte 1 começa depois da capa).
+            fx, fy = [(0.50, 0.38), (0.35, 0.30),
+                      (0.65, 0.45)][i % 3]
+            inicio = corte["ini"] + (
+                capa_frames / FPS if i == 0 else 0.0)
+            base = _filtro_clipe(idx_clipe, i, frames,
+                                 inicio, fx, fy,
                                  clipe_meta)
-        elif _corte_largura_cover(_fw, _fh) > 0.35:
-            # Foto larga demais pro cover: cortaria mais de ~35% da
-            # largura e comeria os rostos das pontas (regra da casa:
-            # rosto sempre inteiro, com margem). Vai de ENCAIXE: a foto
-            # inteira, 100% visível e parada, sobre o fundo desfocado
-            # dela mesma ampliada — o zoom lento continua, no fundo.
-            base = (
-                f"[{i}:v]split=2[fgb{i}][fgg{i}];"
-                f"[fgg{i}]scale=2160:3840:"
-                "force_original_aspect_ratio=increase,crop=2160:3840,"
-                "gblur=sigma=50,"
-                f"zoompan=z='1+{ZOOM_FIM}*on/{frames}'"
-                ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s=1080x1920:fps={FPS},setsar=1,"
-                f"format=yuv420p[bg{i}];"
-                f"[fgb{i}]scale=1080:1920:"
-                "force_original_aspect_ratio=decrease,setsar=1,"
-                f"format=rgba[fgi{i}];"
-                f"[bg{i}][fgi{i}]overlay=(W-w)/2:(H-h)/2,"
-                f"format=yuv420p[b{i}]")
         else:
+            # EDIÇÃO LIMPA: a foto INTEIRA (encaixe a
+            # 92%, 100% visível) sobre o fundo
+            # desfocado dela mesma ampliada; o
+            # movimento de câmera do corte é um zoompan
+            # suave sobre o quadro composto — a janela
+            # nunca alcança a foto (ver _zoom_mov).
+            p = corte["foto"]
+            j = usos[p].index(i)
+            z, zx, zy = _zoom_mov(corte["mov"], frames)
             base = (
-                f"[{i}:v]"
-                "scale=2160:3840:force_original_aspect_ratio=increase,"
-                f"crop=2160:3840:x='(in_w-2160)*{fx:.3f}':y='(in_h-3840)*{fy:.3f}',"
-                f"zoompan=z='1+{ZOOM_FIM}*on/{frames}'"
-                ":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                f":d={frames}:s=1080x1920:fps={FPS},setsar=1,format=yuv420p"
-                f"[b{i}]")
+                f"[sp{p}_{j}]split=2[cbg{i}][cfg{i}];"
+                f"[cbg{i}]scale=1080:1920:"
+                "force_original_aspect_ratio=increase,"
+                "crop=1080:1920,gblur=sigma=50,setsar=1,"
+                f"format=yuv420p[cbb{i}];"
+                f"[cfg{i}]scale=993:1766:"
+                "force_original_aspect_ratio=decrease,"
+                f"setsar=1,format=rgba[cfgf{i}];"
+                f"[cbb{i}][cfgf{i}]"
+                "overlay=(W-w)/2:(H-h)/2,setsar=1,"
+                f"zoompan=z='{z}':x='{zx}':y='{zy}'"
+                f":d={frames}:s=1080x1920:fps={FPS},"
+                f"format=yuv420p[b{i}]")
         partes.append(
             base + ";"
-            f"[b{i}][lg{i}]overlay=x=W-w-40:y=40:shortest=1,"
-            # Linha branca: x=0 (560px a partir da borda esquerda) —
-            # é o padrão do render_reel.py, o renderizador de
-            # referência dos Reels feitos aqui (conferido no vídeo
-            # pronto dele). NÃO "corrigir" pra centrada sem falar
-            # com o dono: a igualdade com a referência é o combinado.
-            f"drawbox=x=0:y={y_linha}:w=560:h=6:color=white:t=fill,"
-            # Caixa preta do bloco como drawbox próprio e UM drawtext
-            # POR LINHA (arquivo de uma linha só, sem \n) — no ffmpeg
-            # 8.0.1 do runner o drawtext multilinha desenha o \n como
-            # □ no fim de cada linha. Ver preparar_texto().
-            f"drawbox=x={prep['caixa_x']:.1f}:y={prep['caixa_y']}"
-            f":w={prep['caixa_w']:.1f}:h={prep['caixa_h']}"
-            f":color=black@0.55:t=fill,"
-            + ",".join(
-                f"drawtext=fontfile={FONT}:textfile={arq}"
-                f":fontsize={fs}:fontcolor=white:borderw=3:bordercolor=black"
-                f":x={prep['x_texto']:.1f}"
-                f":y={y_texto + j * prep['passo']}"
-                for j, arq in enumerate(prep["arquivos"]))
-            + f"[v{i}]")
+            f"[b{i}][lg{i}]overlay=x=W-w-40:y=40"
+            f":shortest=1,format=yuv420p[v{i}]")
     partes.append(
         f"[{n + 1}:v]scale=1080:1920:"
         "force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,"
         f"fps={FPS},format=yuv420p[vf]")
     if capa_frames:
-        # A capa é a ÚLTIMA entrada (índice n+4, depois da logo):
-        # imagem parada, exatamente capa_frames frames.
+        # A capa é a ÚLTIMA entrada (índice n+4, depois
+        # da logo): imagem parada, exatamente
+        # capa_frames frames.
         partes.append(
             f"[{n + 4}:v]scale=1080:1920:"
             "force_original_aspect_ratio=increase,crop=1080:1920,"
             f"setsar=1,fps={FPS},format=yuv420p,"
             f"trim=end_frame={capa_frames},setpts=PTS-STARTPTS[vcapa]")
-    videos = "".join(f"[v{i}]" for i in range(n))
+    videos = "".join(f"[v{i}]" for i in range(nc))
     if capa_frames:
         videos = "[vcapa]" + videos
-        partes.append(f"{videos}concat=n={n + 1}:v=1:a=0[vimg]")
+        partes.append(
+            f"{videos}concat=n={nc + 1}:v=1:a=0[vimg]")
     else:
-        partes.append(f"{videos}concat=n={n}:v=1:a=0[vimg]")
+        partes.append(
+            f"{videos}concat=n={nc}:v=1:a=0[vimg]")
+    # LEGENDA EDITORIAL: blocos curtos de 2 a 4
+    # palavras sincronizados com a fala, na zona
+    # segura inferior (y=1490, acima dos botões do
+    # Reels), tipografia limpa de alto contraste com
+    # contorno fino e sombra suave — SEM caixa e sem
+    # nada tampando a imagem.
+    blocos = _blocos_legenda(narracao, dur_total, audio)
+    rotulo_video = "[vimg]"
+    if blocos:
+        cadeia = "[vimg]"
+        for k, (ini, fim, texto) in enumerate(blocos):
+            tf = WORK / f"_sub_{k + 1}.txt"
+            tf.write_text(texto, encoding="utf-8")
+            cadeia += (
+                f"drawtext=fontfile={FONT}"
+                f":textfile={tf}:expansion=none"
+                f":fontsize=54:fontcolor=white"
+                f":borderw=2:bordercolor=black"
+                f":shadowcolor=black@0.5:shadowx=2"
+                f":shadowy=2:x=(w-text_w)/2:y=1490"
+                f":enable='between(t,{ini:.2f},"
+                f"{fim:.2f})',")
+        partes.append(cadeia.rstrip(",") + "[vleg]")
+        rotulo_video = "[vleg]"
     partes.append(f"[{n}:a]aresample=48000,asetpts=N/SR/TB[a0]")
     partes.append(f"[{n + 2}:a]aresample=48000,asetpts=N/SR/TB[a1]")
-    partes.append("[vimg][a0][vf][a1]concat=n=2:v=1:a=1[v][a]")
+    partes.append(
+        f"{rotulo_video}[a0][vf][a1]concat=n=2:v=1:a=1[v][a]")
     filtro = ";".join(partes)
-
     cmd = ["ffmpeg", "-y"]
     for foto in fotos:
         cmd += ["-i", str(foto)]
