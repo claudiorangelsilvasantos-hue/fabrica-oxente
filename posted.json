@@ -292,12 +292,13 @@
     },
     {
       "chave": "hugogloss:jogadores-chelsea-levam-mulheres-fazer-festa-hotel-caso-termina-policia-diz-jornal-jogadores-chelsea-levam-mulheres-fazer-festa-hotel-caso-termina-policia-diz-jornal",
-      "titulo": "Jogadores do Chelsea levam 12 mulheres para fazer festa em hotel, e caso termina em polícia, diz jornal Jogadores do Chelsea levam 12 mulheres para fazer festa em hotel, e caso termina em polícia, diz jornal",
+      "titulo": "FESTA DE JOGADORES DO CHELSEA TERMINA COM POLICIA EM HOTEL",
       "fonte": "Hugo Gloss",
       "link": "https://hugogloss.uol.com.br/esportes/jogadores-chelsea/",
-      "data": "2026-12-11T00:40:41.101589+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T00:40:41.101589+00:00"
+      "data": "2026-12-11T00:41:30.217087+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 4.5
     }
   ]
 }
