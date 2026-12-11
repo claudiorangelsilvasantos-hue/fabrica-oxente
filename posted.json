@@ -1567,12 +1567,18 @@
     },
     {
       "chave": "caras:anos-influenciadora-transforma-fazenda-mil-refugio-curtir-filha-recem-nascida",
-      "titulo": "Aos 27 anos, influenciadora transforma fazenda de 600 mil m² em refúgio para curtir com a filha recém-nascida",
+      "titulo": "AOS 27 ANOS, INFLUENCIADORA TRANSFORMA FAZENDA DE 600 MIL M² EM REFÚGIO PARA CURTIR COM A FILHA RECÉM-NASCIDA",
       "fonte": "Caras",
       "link": "https://caras.com.br/casa-dos-famosos/aos-27-anos-influenciadora-transforma-fazenda-de-600-mil-m%c2%b2-em-refugio-para-curtir-com-a-filha-recem-nascida.phtml",
-      "data": "2026-12-11T22:36:57.988401+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T22:36:57.988401+00:00"
+      "data": "2026-12-11T22:37:31.100274+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 10.0,
+      "entregue_em": "2026-12-11T19:37:31.104678-03:00",
+      "tipo": "automatico",
+      "id_curto": "222b0b42d6",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
