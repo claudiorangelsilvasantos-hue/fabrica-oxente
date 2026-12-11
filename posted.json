@@ -1342,12 +1342,18 @@
     },
     {
       "chave": "caras:anos-filha-discreta-renata-sorrah-constroi-carreira-sucesso-longe",
-      "titulo": "Aos 45 anos, filha discreta de Renata Sorrah constrói carreira de sucesso longe da TV",
+      "titulo": "AOS 45 ANOS, FILHA DISCRETA DE RENATA SORRAH CONSTRÓI CARREIRA DE SUCESSO LONGE DA TV",
       "fonte": "Caras",
       "link": "https://caras.com.br/atualidades/aos-45-anos-filha-discreta-de-renata-sorrah-constroi-carreira-de-sucesso-longe-da-tv.phtml",
-      "data": "2026-12-11T16:11:39.978842+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-11T16:11:39.978842+00:00"
+      "data": "2026-12-11T16:12:10.666947+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.5,
+      "entregue_em": "2026-12-11T13:12:10.668889-03:00",
+      "tipo": "automatico",
+      "id_curto": "82584d649f",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
