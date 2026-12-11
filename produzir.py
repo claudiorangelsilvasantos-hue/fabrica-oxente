@@ -4148,10 +4148,11 @@ FILA_CENTRAL = RAIZ / "fila_central.json"
 #       a maioria e notícia dura + cidade (a linha Sergipe
 #       mora DENTRO do teto) somam no máximo 5 — com a
 #       exceção da notícia dura GRANDE demais pra ignorar;
-#   (3) RITMO DE PICO (pausa_ritmo, consumida pelo loop do
-#       fabrica.yml): pico 11:30–13:30 e 18:00–22:30 de
-#       Brasília = post atrás de post; fora do pico, pausa
-#       sorteada de 10–20 min pra guardar cota pro pico;
+#   (3) RITMO (pausa_ritmo, consumida pelo loop do
+#       fabrica.yml): SEMPRE post atrás de post, em qualquer
+#       hora — o antigo ritmo de pico (pausa de 10–20 min
+#       fora das janelas) foi removido em 2026-12-11, por
+#       ordem do dono (fábrica sem limite de horário);
 #   (4) TRIAGEM BARATA: a nota é determinística (custo zero
 #       de IA) e roda ANTES de qualquer geração — candidato
 #       descartado pela nota ou pelo teto NÃO chama a geração
@@ -4395,27 +4396,17 @@ def aplicar_estrategia(frescos, eventos):
 
 
 def pausa_ritmo(agora=None):
-    """O RITMO DE PICO da estratégia (pilar 3), em segundos: o
-    loop do fabrica.yml chama `produzir.py --pausa-ritmo` e
-    dorme o que sair daqui entre um post entregue e o próximo.
-    Nas janelas de pico (11:30–13:30 e 18:00–22:30, horário
-    de Brasília) a pausa é ZERO — post atrás de post, como o
-    dono pediu. Fora do pico, pausa sorteada de 10–20 min:
-    guarda a cota do Gemini pros horários em que o Reel
-    entrega mais."""
-    if agora is None:
-        try:
-            from zoneinfo import ZoneInfo
-            agora = datetime.now(ZoneInfo("America/Sao_Paulo"))
-        except Exception:
-            agora = datetime.now(timezone.utc) - timedelta(
-                hours=3)
-    minutos = agora.hour * 60 + agora.minute
-    for ini, fim in ((11 * 60 + 30, 13 * 60 + 30),
-                     (18 * 60, 22 * 60 + 30)):
-        if ini <= minutos < fim:
-            return 0
-    return random.randint(600, 1200)
+    """A pausa entre um post entregue e o próximo, em
+    segundos — o loop do fabrica.yml chama
+    `produzir.py --pausa-ritmo` e dorme o que sair daqui.
+
+    SEMPRE ZERO desde 2026-12-11 (pedido do dono: remover
+    qualquer limite de horário da fábrica). Antes havia o
+    "ritmo de pico" da estratégia: 0 nas janelas de pico
+    de Brasília e pausa sorteada de 10–20 min fora delas
+    pra guardar cota — removido por ordem dele: ligada, a
+    fábrica é post atrás de post em qualquer hora."""
+    return 0
 
 
 # -------------------------------------------------------------------- main

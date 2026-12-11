@@ -23,19 +23,19 @@
 # env BBB24H_URL — a fábrica não consome mais a fila.
 # ESTRATÉGIA (2026-12-10): no modo normal, o produzir.py ordena os
 # candidatos pela nota de potencial viral (triagem e teto de notícia
-# dura lá dentro) e este loop dorme a pausa do ritmo entre um post
-# entregue e o próximo — 0 nas janelas de pico de Brasília
-# (11:30–13:30 e 18:00–22:30), 10–20 min sorteados fora delas,
-# perguntando ao `produzir.py --pausa-ritmo`.
+# dura lá dentro). A pausa do ritmo entre posts foi REMOVIDA em
+# 2026-12-11 (pedido do dono: fábrica sem limite de horário) — o
+# `produzir.py --pausa-ritmo` devolve sempre 0, post atrás de post
+# em qualquer hora.
 name: Fabrica Oxente Visse
 
 on:
   schedule:
-    # Horário de Brasília (UTC-3). O cron do GitHub é em UTC:
-    # 11h UTC = 8h em Brasília e 1h UTC = 22h em Brasília.
-    # Gatilho a cada 5 min só pra engatar a próxima execução.
-    - cron: '*/5 11-23 * * *'
-    - cron: '*/5 0-1 * * *'
+    # SEM limite de horário (pedido do dono, 2026-12-11):
+    # gatilho a cada 5 min, 24h por dia — com a fábrica
+    # ligada, ela produz em qualquer hora, madrugada
+    # incluída. (Antes era só 8h–22:59 de Brasília.)
+    - cron: '*/5 * * * *'
   workflow_dispatch:  # botão "Run workflow" pra testar na hora
     inputs:
       modo:
@@ -145,11 +145,10 @@ jobs:
             if [ $NET_OK -ne 1 ]; then
               echo "::error::PUSH do posted.json FALHOU nas 8 tentativas da rede de seguranca"
             fi
-            # O RITMO da estratégia: depois de um post ENTREGUE,
-            # fora das janelas de pico o loop dorme a pausa que o
-            # `produzir.py --pausa-ritmo` devolver (10–20 min
-            # sorteados; 0 no pico) — sem passar do fim desta
-            # execução, pra próxima engatar no horário.
+            # RITMO: depois de um post ENTREGUE o loop dorme a
+            # pausa que o `produzir.py --pausa-ritmo` devolver —
+            # desde 2026-12-11 é sempre 0 (fábrica sem limite de
+            # horário, pedido do dono): post atrás de post.
             if [ $SUCESSO -eq 1 ]; then
               PAUSA=$(python3 produzir.py --pausa-ritmo || echo 0)
               RESTAM=$(( DEADLINE - $(date +%s) ))
