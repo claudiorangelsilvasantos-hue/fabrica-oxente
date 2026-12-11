@@ -173,6 +173,15 @@
         "https://ofuxico.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "Contigo",
+      "fonte": "Contigo",
+      "capa": "https://contigo.com.br/",
+      "feeds": [
+        "https://contigo.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
