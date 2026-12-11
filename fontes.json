@@ -92,6 +92,15 @@
         "https://www.areavip.com.br/feed/"
       ],
       "ativa": true
+    },
+    {
+      "nome": "NaTelinha",
+      "fonte": "NaTelinha",
+      "capa": "https://natelinha.uol.com.br/",
+      "feeds": [
+        "https://natelinha.uol.com.br/rss/noticias.xml"
+      ],
+      "ativa": true
     }
   ]
 }
