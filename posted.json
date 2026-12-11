@@ -812,12 +812,14 @@
       "data": "2026-12-11T12:41:51.445458+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 3.0,
+      "nota": 3,
       "entregue_em": "2026-12-11T09:41:51.453057-03:00",
       "tipo": "automatico",
       "id_curto": "58000788fd",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "postado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T09:44:31-03:00"
     }
   ]
 }
