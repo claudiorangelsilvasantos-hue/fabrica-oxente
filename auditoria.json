@@ -287,6 +287,15 @@
       "acao": "off",
       "qtd": 0,
       "resumo": "desligou a fábrica"
+    },
+    {
+      "ts": "2026-12-11T20:58:30-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "open",
+      "qtd": 0,
+      "resumo": "ligou a fábrica"
     }
   ]
 }
