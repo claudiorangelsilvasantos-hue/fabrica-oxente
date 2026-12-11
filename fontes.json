@@ -83,6 +83,15 @@
         "https://observatoriodatv.com.br/feed"
       ],
       "ativa": true
+    },
+    {
+      "nome": "AreaVIP",
+      "fonte": "AreaVIP",
+      "capa": "https://www.areavip.com.br/",
+      "feeds": [
+        "https://www.areavip.com.br/feed/"
+      ],
+      "ativa": true
     }
   ]
 }
