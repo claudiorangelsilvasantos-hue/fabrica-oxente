@@ -548,6 +548,15 @@
       "acao": "criar_post",
       "qtd": 1,
       "resumo": "SEM NARRAÇÃO\n \nA CASA DO #BBB27 SERÁ DIFERENTE 👀 A natureza resolveu…"
+    },
+    {
+      "ts": "2026-12-12T12:46:10-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "refazer",
+      "qtd": 1,
+      "resumo": "versão mais curta: A CASA DO BBB VINTE E SETE TERÁ A FORÇA DA NATUREZ"
     }
   ]
 }
