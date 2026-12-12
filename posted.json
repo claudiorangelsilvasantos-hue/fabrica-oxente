@@ -2287,6 +2287,15 @@
       "id_curto": "c5b0b20512",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:historico-criminal-quem-suspeito-matar-padre-paulo-regis",
+      "titulo": "Histórico criminal: quem é o suspeito de matar o padre Paulo Régis no ES",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/es/espirito-santo/noticia/2026/12/12/historico-criminal-quem-e-o-suspeito-de-matar-o-padre-paulo-regis-no-es.ghtml",
+      "data": "2026-12-12T12:48:49.492408+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T12:48:49.492408+00:00"
     }
   ]
 }
