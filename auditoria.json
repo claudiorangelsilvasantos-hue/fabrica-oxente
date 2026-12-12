@@ -539,6 +539,15 @@
       "acao": "lote",
       "qtd": 10,
       "resumo": "lote de 10 posts"
+    },
+    {
+      "ts": "2026-12-12T12:42:47-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "criar_post",
+      "qtd": 1,
+      "resumo": "SEM NARRAÇÃO\n \nA CASA DO #BBB27 SERÁ DIFERENTE 👀 A natureza resolveu…"
     }
   ]
 }
