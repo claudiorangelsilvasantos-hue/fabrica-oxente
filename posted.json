@@ -2243,12 +2243,18 @@
     },
     {
       "chave": "g1:orquestra-migrantes-apresentou-the-town-faz-show-ate-idiomas-interior",
-      "titulo": "Orquestra de migrantes que se apresentou no The Town faz show em até 15 idiomas no interior de SP",
+      "titulo": "ORQUESTRA DE MIGRANTES QUE SE APRESENTOU NO THE TOWN FAZ SHOW EM ATÉ 15 IDIOMAS NO INTERIOR DE SP",
       "fonte": "G1",
       "link": "https://g1.globo.com/sp/sao-jose-do-rio-preto-aracatuba/noticia/2026/12/12/orquestra-de-migrantes-que-se-apresentou-no-the-town-faz-show-em-ate-15-idiomas-no-interior-de-sp.ghtml",
-      "data": "2026-12-12T12:43:01.435559+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T12:43:01.435559+00:00"
+      "data": "2026-12-12T12:43:39.437162+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.0,
+      "entregue_em": "2026-12-12T09:43:39.440584-03:00",
+      "tipo": "automatico",
+      "id_curto": "bb3d90480a",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
