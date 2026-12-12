@@ -2122,12 +2122,18 @@
     },
     {
       "chave": "tvpop:record-discute-volta-power-couple-felipe-andreoli-rafa-brites",
-      "titulo": "Record discute volta do Power Couple com Felipe Andreoli e Rafa Brites",
+      "titulo": "RECORD DISCUTE VOLTA DO POWER COUPLE COM FELIPE ANDREOLI E RAFA BRITES",
       "fonte": "TVPop",
       "link": "https://www.tvpop.com.br/408836/record-discute-volta-do-power-couple-com-felipe-andreoli-e-rafa-brites/",
-      "data": "2026-12-12T10:54:27.409318+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:54:27.409318+00:00"
+      "data": "2026-12-12T10:54:58.343422+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.0,
+      "entregue_em": "2026-12-12T07:54:58.345498-03:00",
+      "tipo": "automatico",
+      "id_curto": "ceedad9f87",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
