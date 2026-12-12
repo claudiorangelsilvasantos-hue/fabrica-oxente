@@ -2326,12 +2326,18 @@
     },
     {
       "chave": "g1:pede-condenacao-perda-cargo-delegado-acusado-abuso-autoridade-contra-medica-amapa",
-      "titulo": "MP pede condenação e perda do cargo de delegado acusado de abuso de autoridade contra médica no Amapá",
+      "titulo": "MP PEDE CONDENAÇÃO E PERDA DO CARGO DE DELEGADO ACUSADO DE ABUSO DE AUTORIDADE CONTRA MÉDICA NO AMAPÁ",
       "fonte": "G1",
       "link": "https://g1.globo.com/ap/amapa/noticia/2026/12/12/mp-pede-condenacao-e-perda-do-cargo-de-delegado-acusado-de-abuso-de-autoridade-contra-medica-no-amapa.ghtml",
-      "data": "2026-12-12T12:50:14.459512+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T12:50:14.459512+00:00"
+      "data": "2026-12-12T12:50:55.214631+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.5,
+      "entregue_em": "2026-12-12T09:50:55.216425-03:00",
+      "tipo": "automatico",
+      "id_curto": "22631dad94",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
