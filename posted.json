@@ -2461,12 +2461,18 @@
     },
     {
       "chave": "contigo:fazenda-serginho-abre-jogo-fragilidade-confessa-fico-envergonhado",
-      "titulo": "‘A Fazenda 18’: Serginho abre o jogo sobre fragilidade e confessa: ‘Fico envergonhado’",
+      "titulo": "‘A FAZENDA 18’: SERGINHO ABRE O JOGO SOBRE FRAGILIDADE E CONFESSA: ‘FICO ENVERGONHADO’",
       "fonte": "Contigo",
       "link": "https://contigo.com.br/noticias/a-fazenda/a-fazenda-18-serginho-abre-o-jogo-sobre-fragilidade-e-confessa-fico-envergonhado.phtml",
-      "data": "2026-12-12T15:38:22.389987+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T15:38:22.389987+00:00"
+      "data": "2026-12-12T15:38:53.969468+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.0,
+      "entregue_em": "2026-12-12T12:38:53.971635-03:00",
+      "tipo": "automatico",
+      "id_curto": "b6f1befca1",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
