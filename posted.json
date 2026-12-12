@@ -2258,12 +2258,18 @@
     },
     {
       "chave": "hugogloss:britney-spears-justin-timberlake-pessoas-proximas-cantora-rebatem-versao-astro-termino-fontes-proximas-britney-spears-estariam-insatisfeitas-declaracoes-timberlake-serie-documental",
-      "titulo": "Britney Spears e Justin Timberlake: Pessoas próximas à cantora rebatem versão do astro sobre término Fontes próximas à Britney Spears estariam insatisfeitas com declarações de Timberlake em sua série documental.",
+      "titulo": "BRITNEY SPEARS E JUSTIN TIMBERLAKE: PESSOAS PRÓXIMAS À CANTORA REBATEM VERSÃO DO ASTRO SOBRE TÉRMINO FONTES PRÓXIMAS À BRITNEY SPEARS ESTARIAM INSATISFEITAS COM DECLARAÇÕES DE TIMBERLAKE EM SUA SÉRIE DOCUMENTAL.",
       "fonte": "Hugo Gloss",
       "link": "https://hugogloss.uol.com.br/famosos/britney-spears-jt-termino/",
-      "data": "2026-12-12T12:44:34.648474+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T12:44:34.648474+00:00"
+      "data": "2026-12-12T12:45:19.930317+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.5,
+      "entregue_em": "2026-12-12T09:45:19.932090-03:00",
+      "tipo": "automatico",
+      "id_curto": "9c52b105e5",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
