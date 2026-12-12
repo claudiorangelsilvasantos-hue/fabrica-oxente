@@ -2362,6 +2362,15 @@
       "id_curto": "e1ac523be9",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:jovem-atacada-facadas-queimada-companheiro-mae-morre-hospital-feira-santana",
+      "titulo": "Jovem atacada a facadas e queimada pelo ex-companheiro da mãe morre no hospital em Feira de Santana",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/ba/feira-de-santana-regiao/noticia/2026/12/12/jovem-atacada-a-facadas-e-queimada-pelo-ex-companheiro-da-mae-morre-no-hospital-em-feira-de-santana.ghtml",
+      "data": "2026-12-12T15:19:29.920057+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T15:19:29.920057+00:00"
     }
   ]
 }
