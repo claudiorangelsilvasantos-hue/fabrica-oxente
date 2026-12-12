@@ -2017,12 +2017,18 @@
     },
     {
       "chave": "ofuxico:justin-timberlake-admite-polemica-janet-jackson-planejada",
-      "titulo": "Justin Timberlake admite que polêmica com Janet Jackson foi planejada",
+      "titulo": "JUSTIN TIMBERLAKE ADMITE QUE POLÊMICA COM JANET JACKSON FOI PLANEJADA",
       "fonte": "OFuxico",
       "link": "https://ofuxico.com.br/noticias/internacional/justin-timberlake-admite-que-polemica-com-janet-jackson-foi-planejada/",
-      "data": "2026-12-12T10:44:27.099341+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:44:27.099341+00:00"
+      "data": "2026-12-12T10:44:49.741717+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.0,
+      "entregue_em": "2026-12-12T07:44:49.746183-03:00",
+      "tipo": "automatico",
+      "id_curto": "b11d69af8a",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
