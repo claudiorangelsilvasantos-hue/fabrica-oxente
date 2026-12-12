@@ -323,6 +323,15 @@
       "acao": "status_remoto",
       "qtd": 0,
       "resumo": "consultou o STATUS"
+    },
+    {
+      "ts": "2026-12-11T21:00:01-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "lote",
+      "qtd": 3,
+      "resumo": "lote de 3 posts"
     }
   ]
 }
