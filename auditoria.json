@@ -440,6 +440,15 @@
       "acao": "off",
       "qtd": 0,
       "resumo": "desligou a fábrica"
+    },
+    {
+      "ts": "2026-12-12T08:38:15-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "buscar",
+      "qtd": 1,
+      "resumo": "tema: Teremos uma atriz RENOMADA no time do Camarote do #BBB27"
     }
   ]
 }
