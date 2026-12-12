@@ -413,6 +413,15 @@
       "acao": "refazer",
       "qtd": 1,
       "resumo": "versão mais longa: PATIXA VAI INICIAR PREPARATIVOS PARA COLOCAR PRÓTE"
+    },
+    {
+      "ts": "2026-12-12T07:57:19-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "post_status",
+      "qtd": 0,
+      "resumo": "descartado: BELO COMENTA SAÍDA DE NOVELA E SE PRONUNCIA SOBRE "
     }
   ]
 }
