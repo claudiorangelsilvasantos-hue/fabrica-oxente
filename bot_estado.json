@@ -1,11 +1,21 @@
 {
   "zerar": null,
   "fotos": [],
-  "video_por": {},
+  "video_por": {
+    "5020739718": {
+      "file_id": "BQACAgEAAxkBAAIFPGsdayMny-3XrzSE8dnCx9DwRPJ_AAJhCgACUFvpRKmka_EUNdQPPQQ",
+      "quando": 1797090636
+    }
+  },
   "videos": [
     {
       "file_id": "BQACAgEAAxkBAAIFPGsdayMny-3XrzSE8dnCx9DwRPJ_AAJhCgACUFvpRKmka_EUNdQPPQQ",
       "quando": 1797090084,
+      "de": "5020739718"
+    },
+    {
+      "file_id": "BQACAgEAAxkBAAIFPGsdayMny-3XrzSE8dnCx9DwRPJ_AAJhCgACUFvpRKmka_EUNdQPPQQ",
+      "quando": 1797090636,
       "de": "5020739718"
     }
   ]
