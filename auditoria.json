@@ -368,6 +368,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "postado: KAUAN, DA DUPLA COM MATHEUS, PERDE CARRO POR DÍVID"
+    },
+    {
+      "ts": "2026-12-11T21:06:27-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "post_status",
+      "qtd": 0,
+      "resumo": "postado: KAUAN, DA DUPLA COM MATHEUS, PERDE CARRO POR DÍVID"
     }
   ]
 }
