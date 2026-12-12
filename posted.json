@@ -2077,12 +2077,18 @@
     },
     {
       "chave": "g1:igreja-tao-responsavel-quanto-padre-abusos-ribeirao-preto-diz-advogado-vitimas",
-      "titulo": "Igreja é tão responsável quanto padre por abusos em Ribeirão Preto, diz advogado de vítimas",
+      "titulo": "IGREJA É TÃO RESPONSÁVEL QUANTO PADRE POR ABUSOS EM RIBEIRÃO PRETO, DIZ ADVOGADO DE VÍTIMAS",
       "fonte": "G1",
       "link": "https://g1.globo.com/sp/ribeirao-preto-franca/noticia/2026/12/12/igreja-e-tao-responsavel-quanto-padre-por-abusos-em-ribeirao-preto-diz-advogado-de-vitimas.ghtml",
-      "data": "2026-12-12T10:50:02.151929+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:50:02.151929+00:00"
+      "data": "2026-12-12T10:50:44.514735+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.5,
+      "entregue_em": "2026-12-12T07:50:44.516711-03:00",
+      "tipo": "automatico",
+      "id_curto": "f7b7217de1",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
