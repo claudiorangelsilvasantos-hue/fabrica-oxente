@@ -2168,12 +2168,18 @@
     },
     {
       "chave": "g1:torcedor-botafogo-preso-exibiu-calca-clube-rival-trofeu-confronto-morte",
-      "titulo": "Torcedor do Botafogo preso exibiu calça do clube rival como 'troféu' após confronto com morte em SP",
+      "titulo": "TORCEDOR DO BOTAFOGO PRESO EXIBIU CALÇA DO CLUBE RIVAL COMO 'TROFÉU' APÓS CONFRONTO COM MORTE EM SP",
       "fonte": "G1",
       "link": "https://g1.globo.com/sp/santos-regiao/noticia/2026/12/12/torcedor-do-botafogo-preso-exibiu-calca-do-clube-rival-como-trofeu-apos-confronto-com-morte-em-sp.ghtml",
-      "data": "2026-12-12T10:57:33.124866+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:57:33.124866+00:00"
+      "data": "2026-12-12T10:58:11.493387+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.5,
+      "entregue_em": "2026-12-12T07:58:11.495328-03:00",
+      "tipo": "automatico",
+      "id_curto": "fb469c35ad",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
