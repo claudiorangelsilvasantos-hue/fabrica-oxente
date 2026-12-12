@@ -494,6 +494,15 @@
       "acao": "criar_post",
       "qtd": 1,
       "resumo": "ATENÇÃO: Falta apenas 1 MÊS para a grande estreia do BBB27. 🔥"
+    },
+    {
+      "ts": "2026-12-12T09:41:41-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "open",
+      "qtd": 0,
+      "resumo": "ligou a fábrica"
     }
   ]
 }
