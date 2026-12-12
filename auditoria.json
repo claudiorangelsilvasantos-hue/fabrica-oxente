@@ -386,6 +386,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "descartado: PROGRAMAÇÃO NATALINA, SAMBA, ROCK, VAQUEJADA E MAI"
+    },
+    {
+      "ts": "2026-12-12T07:42:00-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "login",
+      "qtd": 0,
+      "resumo": "entrou no bot"
     }
   ]
 }
