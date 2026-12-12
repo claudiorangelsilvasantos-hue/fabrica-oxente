@@ -503,6 +503,15 @@
       "acao": "open",
       "qtd": 0,
       "resumo": "ligou a fábrica"
+    },
+    {
+      "ts": "2026-12-12T09:45:52-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "post_status",
+      "qtd": 0,
+      "resumo": "descartado: BRITNEY SPEARS E JUSTIN TIMBERLAKE: PESSOAS PRÓXIM"
     }
   ]
 }
