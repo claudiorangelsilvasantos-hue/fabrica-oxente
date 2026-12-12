@@ -2275,12 +2275,18 @@
     },
     {
       "chave": "léodias:ministerio-publico-entra-recurso-contra-concessao-regime-semiaberto-robinho",
-      "titulo": "Ministério Público entra com recurso contra concessão de regime semiaberto a Robinho",
+      "titulo": "MINISTÉRIO PÚBLICO ENTRA COM RECURSO CONTRA CONCESSÃO DE REGIME SEMIABERTO A ROBINHO",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/famosos/ministerio-publico-entra-com-recurso-contra-concessao-de-regime-semiaberto-a-robinho",
-      "data": "2026-12-12T12:46:53.132322+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T12:46:53.132322+00:00"
+      "data": "2026-12-12T12:47:23.679320+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 6.0,
+      "entregue_em": "2026-12-12T09:47:23.681058-03:00",
+      "tipo": "automatico",
+      "id_curto": "c5b0b20512",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
