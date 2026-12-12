@@ -2107,12 +2107,18 @@
     },
     {
       "chave": "g1:mae-encontra-perna-adulto-lugar-corpo-filha-durante-exumacao-cemiterio-litoral",
-      "titulo": "Mãe encontra perna de adulto no lugar do corpo da filha durante exumação em cemitério no litoral de SP",
+      "titulo": "MÃE ENCONTRA PERNA DE ADULTO NO LUGAR DO CORPO DA FILHA DURANTE EXUMAÇÃO EM CEMITÉRIO NO LITORAL DE SP",
       "fonte": "G1",
       "link": "https://g1.globo.com/sp/santos-regiao/noticia/2026/12/12/mae-encontra-perna-de-adulto-no-lugar-do-corpo-da-filha-durante-exumacao-em-cemiterio-no-litoral-de-sp.ghtml",
-      "data": "2026-12-12T10:53:03.155544+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:53:03.155544+00:00"
+      "data": "2026-12-12T10:53:42.663269+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.0,
+      "entregue_em": "2026-12-12T07:53:42.665254-03:00",
+      "tipo": "automatico",
+      "id_curto": "cf742f8b32",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
