@@ -2161,8 +2161,10 @@
       "entregue_em": "2026-12-12T07:56:01.826724-03:00",
       "tipo": "sob-demanda",
       "id_curto": "edb26f77bc",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "descartado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-12T07:57:54-03:00"
     },
     {
       "chave": "g1:torcedor-botafogo-preso-exibiu-calca-clube-rival-trofeu-confronto-morte",
