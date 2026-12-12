@@ -2249,7 +2249,7 @@
       "data": "2026-12-12T12:43:39.437162+00:00",
       "status": "entregue",
       "categoria": "entretenimento",
-      "nota": 7.0,
+      "nota": 7,
       "entregue_em": "2026-12-12T09:43:39.440584-03:00",
       "tipo": "automatico",
       "id_curto": "bb3d90480a",
@@ -2268,8 +2268,10 @@
       "entregue_em": "2026-12-12T09:45:19.932090-03:00",
       "tipo": "automatico",
       "id_curto": "9c52b105e5",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "descartado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-12T09:45:50-03:00"
     }
   ]
 }
