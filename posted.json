@@ -2455,12 +2455,18 @@
     },
     {
       "chave": "g1:lado-lula-janja-anuncia-shows-zeca-pagodinho-maria-rita-xama-posse-veja-lista",
-      "titulo": "Ao lado de Lula, Janja anuncia shows de Zeca Pagodinho, Maria Rita e Xamã na posse; veja lista",
+      "titulo": "AO LADO DE LULA, JANJA ANUNCIA SHOWS DE ZECA PAGODINHO, MARIA RITA E XAMÃ NA POSSE; VEJA LISTA",
       "fonte": "G1",
       "link": "https://g1.globo.com/politica/noticia/2026/12/12/em-live-com-lula-e-janones-janja-anuncia-atracoes-da-posse-presidencial.ghtml",
-      "data": "2026-12-12T15:36:10.530355+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T15:36:10.530355+00:00"
+      "data": "2026-12-12T15:36:51.982000+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 10.0,
+      "entregue_em": "2026-12-12T12:36:51.984111-03:00",
+      "tipo": "automatico",
+      "id_curto": "a469235684",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
