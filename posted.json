@@ -2380,12 +2380,18 @@
     },
     {
       "chave": "areavip:jojo-todynho-denuncia-ataques-racistas-apoiar-bolsonaro",
-      "titulo": "Jojo Todynho denuncia ataques racistas após apoiar Bolsonaro",
+      "titulo": "JOJO TODYNHO DENUNCIA ATAQUES RACISTAS APÓS APOIAR BOLSONARO",
       "fonte": "AreaVIP",
       "link": "https://www.areavip.com.br/famosos/jojo-todynho-denuncia-ataques-racistas-apos-apoiar-bolsonaro/",
-      "data": "2026-12-12T15:21:50.898718+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T15:21:50.898718+00:00"
+      "data": "2026-12-12T15:22:33.670803+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.0,
+      "entregue_em": "2026-12-12T12:22:33.672908-03:00",
+      "tipo": "automatico",
+      "id_curto": "8c97b5e957",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
