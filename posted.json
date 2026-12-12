@@ -2044,6 +2044,15 @@
       "id_curto": "7bdd143efc",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:morte-monsenhor-jonas-abib-completa-anos-homenagens-cancao-nova-interior",
+      "titulo": "Morte do Monsenhor Jonas Abib completa 4 anos com homenagens na Canção Nova, no interior de SP",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/sp/vale-do-paraiba-regiao/noticia/2026/12/12/morte-do-monsenhor-jonas-abib-completa-4-anos-com-homenagens-na-cancao-nova-no-interior-de-sp.ghtml",
+      "data": "2026-12-12T10:47:12.187456+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T10:47:12.187456+00:00"
     }
   ]
 }
