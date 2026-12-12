@@ -431,6 +431,15 @@
       "acao": "post_status",
       "qtd": 0,
       "resumo": "descartado: PATIXA VAI COLOCAR SILICONE"
+    },
+    {
+      "ts": "2026-12-12T08:01:11-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "off",
+      "qtd": 0,
+      "resumo": "desligou a fábrica"
     }
   ]
 }
