@@ -278,6 +278,15 @@ _VIDEO_DO_DONO = []
 # Marcado pelo main a partir do TEMA; vazio = padrão.
 _SOM_ORIGINAL = []
 
+# SEM NARRAÇÃO (2026-12-12): "sem narração" (ou "sem
+# locução"/"sem voz") no assunto do CRIAR POST com
+# mídia do dono — com vídeo, ele vai intacto com o
+# áudio original (o mesmo caminho do som original);
+# com fotos, o template sai MUDO, sem gerar TTS.
+# Marcado pelo main a partir do TEMA; vazio = com
+# narração (o padrão da casa).
+_SEM_NARRACAO = []
+
 # REFAZER (botões ✂️/📜 do post no Telegram, 2026-12-11):
 # o Worker re-dispara a mesma matéria no sob-demanda com
 # o input versao (curta|longa), que chega aqui pela env
@@ -1977,6 +1986,11 @@ def trava_final_post(registro):
                              or 0)
             rotulo = "a duração original do vídeo + 4s do " \
                      "encerramento"
+        elif formato == "sem-narracao":
+            esperado = float(registro.get("duracao_esperada")
+                             or 0)
+            rotulo = "o tempo das fotos + 4s do " \
+                     "encerramento"
         else:
             esperado = float(registro.get("duracao_audio")
                              or 0) + 4.0
@@ -3561,6 +3575,122 @@ def renderizar(fotos, audio, titulo, narracao, saida, capa=None,
         return False
     log(f"vídeo pronto: {saida} ({dur_total + 4:.1f}s)")
     return True
+
+
+def renderizar_sem_narracao(fotos, saida, capa=None):
+    """SEM NARRAÇÃO (pedido do dono, 2026-12-12): o
+    template da casa com as fotos DELE, mas SEM
+    locução — nenhum TTS é gerado nem aplicado. As
+    fotos entram inteiras a 92% sobre o fundo
+    desfocado delas mesmas, cortes de 2,5–4s com o
+    movimento de câmera alternando, a capa-cartão
+    abrindo (quando há), a logo no canto e o
+    encerramento de 4s — com uma trilha SILENCIOSA:
+    o vídeo sai mudo, pronto pra ele pôr a música
+    que quiser no Instagram/TikTok. Devolve
+    (ok, duração das cenas) — a duração volta pro
+    registro conferir na trava final."""
+    n = len(fotos)
+    if n < 1:
+        return False, 0.0
+    cortes = _cortes(3.2 * n, n)
+    nc = len(cortes)
+    dur_cenas = sum(c["fim"] - c["ini"] for c in cortes)
+    logo = logo_transparente()
+    capa_frames = 0
+    if capa:
+        dur_corte1 = cortes[0]["fim"] - cortes[0]["ini"]
+        capa_frames = min(round(CAPA_DUR * FPS),
+                          max(1, round(dur_corte1 * FPS)) - 1)
+        if capa_frames < 1:
+            capa_frames = 0
+    # Entradas do ffmpeg: fotos (0..n-1), logo (n),
+    # encerramento (n+1), silêncio (n+2), capa (n+3).
+    partes = [f"[{n}:v]scale=200:200,split={nc}"
+              + "".join(f"[lg{i}]" for i in range(nc))]
+    usos = {}
+    for ci, corte in enumerate(cortes):
+        usos.setdefault(corte["foto"], []).append(ci)
+    for p, lista in usos.items():
+        partes.append(
+            f"[{p}:v]split={len(lista)}"
+            + "".join(f"[sp{p}_{j}]"
+                      for j in range(len(lista))))
+    for i, corte in enumerate(cortes):
+        frames = max(1, round(
+            (corte["fim"] - corte["ini"]) * FPS))
+        if i == 0 and capa_frames:
+            frames = max(1, frames - capa_frames)
+        p = corte["foto"]
+        j = usos[p].index(i)
+        z, zx, zy = _zoom_mov(corte["mov"], frames)
+        partes.append(
+            f"[sp{p}_{j}]split=2[cbg{i}][cfg{i}];"
+            f"[cbg{i}]scale=1080:1920:"
+            "force_original_aspect_ratio=increase,"
+            "crop=1080:1920,gblur=sigma=50,setsar=1,"
+            f"format=yuv420p[cbb{i}];"
+            f"[cfg{i}]scale=993:1766:"
+            "force_original_aspect_ratio=decrease,"
+            f"setsar=1,format=rgba[cfgf{i}];"
+            f"[cbb{i}][cfgf{i}]"
+            "overlay=(W-w)/2:(H-h)/2,setsar=1,"
+            f"zoompan=z='{z}':x='{zx}':y='{zy}'"
+            f":d={frames}:s=1080x1920:fps={FPS},"
+            f"format=yuv420p[b{i}];"
+            f"[b{i}][lg{i}]overlay=x=W-w-40:y=40"
+            f":shortest=1,format=yuv420p[v{i}]")
+    partes.append(
+        f"[{n + 1}:v]scale=1080:1920:"
+        "force_original_aspect_ratio=increase,"
+        "crop=1080:1920,setsar=1,"
+        f"fps={FPS},format=yuv420p[vf]")
+    if capa_frames:
+        partes.append(
+            f"[{n + 3}:v]scale=1080:1920:"
+            "force_original_aspect_ratio=increase,"
+            "crop=1080:1920,setsar=1,"
+            f"fps={FPS},format=yuv420p,"
+            f"trim=end_frame={capa_frames},"
+            "setpts=PTS-STARTPTS[vcapa]")
+    videos = "".join(f"[v{i}]" for i in range(nc))
+    if capa_frames:
+        videos = "[vcapa]" + videos
+        partes.append(
+            f"{videos}concat=n={nc + 1}:v=1:a=0[vimg]")
+    else:
+        partes.append(
+            f"{videos}concat=n={nc}:v=1:a=0[vimg]")
+    partes.append("[vimg][vf]concat=n=2:v=1:a=0[v]")
+    partes.append(
+        f"[{n + 2}:a]aresample=48000,asetpts=N/SR/TB[a]")
+    filtro = ";".join(partes)
+    cmd = ["ffmpeg", "-y"]
+    for foto in fotos:
+        cmd += ["-i", str(foto)]
+    cmd += ["-loop", "1", "-t", f"{dur_cenas:.3f}",
+            "-i", str(logo)]
+    cmd += ["-loop", "1", "-t", "4", "-i", str(FINAL)]
+    cmd += ["-f", "lavfi", "-t", f"{dur_cenas + 4:.3f}",
+            "-i",
+            "anullsrc=channel_layout=stereo:sample_rate=48000"]
+    if capa_frames:
+        cmd += ["-loop", "1", "-t",
+                f"{capa_frames / FPS:.3f}", "-i", str(capa)]
+    cmd += ["-filter_complex", filtro, "-map", "[v]",
+            "-map", "[a]", "-c:v", "libx264", "-preset",
+            "veryfast", "-crf", "20", "-c:a", "aac",
+            "-b:a", "160k", "-movflags", "+faststart",
+            str(saida)]
+    r = subprocess.run(cmd, capture_output=True, text=True,
+                       timeout=600)
+    if r.returncode != 0:
+        log("ffmpeg (sem narração) falhou:\n"
+            + (r.stderr or "")[-1500:])
+        return False, 0.0
+    log(f"vídeo SEM NARRAÇÃO pronto: {saida} "
+        f"({dur_cenas + 4:.1f}s, mudo)")
+    return True, dur_cenas
 
 
 def renderizar_achadinho(fotos, audio, narracao,
@@ -6141,6 +6271,67 @@ def _produzir_achadinho(link, eventos):
     return 0
 
 
+def _montagem_direta(eventos):
+    """TÍTULO + VÍDEO PRONTO (pedido do dono, 2026-12-12):
+    ele manda o título (env TEMA) e um vídeo JÁ PRONTO
+    (env VIDEO_FILE_ID) — a montagem é DIRETA no
+    template da casa: o vídeo vai INTACTO
+    (renderizar_video_pagina — encaixe inteiro no
+    1080x1920 sobre o fundo desfocado dele mesmo, logo
+    no canto, ÁUDIO ORIGINAL preservado e o fechamento
+    VISUAL de 4s do template), SEM gerar narração, SEM
+    IA no texto e sem encerramento FALADO. O título
+    dele vira a chamada da legenda. Entrega como post
+    (vídeo + legenda, com os botões) e registra no
+    posted.json, como os demais sob demanda."""
+    titulo = limpar_texto_tela(
+        os.environ.get("TEMA", "").strip())
+    fid = os.environ.get("VIDEO_FILE_ID", "").strip()
+    if not titulo or not fid:
+        _avisar_fonte("", "⚠️ TÍTULO + VÍDEO: faltou o "
+                      "título ou o vídeo no disparo — "
+                      "nada foi montado.")
+        return 6
+    bruto = _baixar_video_telegram(fid, "direto.mp4")
+    if not bruto:
+        _avisar_fonte("", "⚠️ TÍTULO + VÍDEO: não "
+                      "consegui baixar o vídeo — o "
+                      "limite da API do Telegram é de "
+                      "20 MB por arquivo.")
+        return 6
+    meta = _meta_video(bruto)
+    if not meta:
+        _avisar_fonte("", "⚠️ TÍTULO + VÍDEO: o arquivo "
+                      "não parece um vídeo válido — "
+                      "nada foi montado.")
+        return 6
+    saida = WORK / "video.mp4"
+    if not renderizar_video_pagina(bruto, meta, saida):
+        _avisar_fonte("", "⚠️ TÍTULO + VÍDEO: a "
+                      "montagem no template falhou "
+                      "dessa vez — tenta de novo em "
+                      "instantes.")
+        return 6
+    legenda = (titulo + "\n\n#OxenteVisse #Viral "
+               "#Reels #Brasil #Fofoca")
+    chave = ("direto:" + titulo + ":" + datetime.now(
+        timezone.utc).isoformat())
+    if not enviar_telegram(saida, legenda, titulo=titulo,
+                           id_curto=_id_curto(chave),
+                           rotulo="🌐 POST OPEN"):
+        log("TÍTULO + VÍDEO: a entrega no Telegram falhou")
+        return 5
+    evento = {"chave": chave, "titulo": titulo,
+              "fonte": "Vídeo do dono (montagem direta)",
+              "link": "",
+              "data": datetime.now(timezone.utc).isoformat()}
+    _carimbar_entrega(evento, "sob-demanda")
+    eventos.append(evento)
+    _gravar_posted(eventos)
+    log(f"TÍTULO + VÍDEO: montagem direta entregue: {titulo}")
+    return 0
+
+
 def _juntar_videos():
     """JUNTAR (bot, 2026-12-10): baixa os dois vídeos do
     dono (envs VIDEO_FILE_ID e VIDEO_FILE_ID_2 — o limite da
@@ -6609,7 +6800,16 @@ def main():
         # áudio original — sem narração TTS. A trava confere
         # no formato "video-intacto". Sem as palavras, o
         # padrão segue: cortes mudos + narração.
-        som_original = bool(_VIDEO_DO_DONO) and bool(_SOM_ORIGINAL)
+        sem_narracao = bool(_SEM_NARRACAO) and (
+            bool(_VIDEO_DO_DONO) or bool(_FOTOS_DO_DONO))
+        if sem_narracao:
+            log("CRIAR POST: SEM NARRAÇÃO (pedido do "
+                "dono) — "
+                + ("vídeo intacto com o áudio original"
+                   if _VIDEO_DO_DONO else
+                   "fotos no template, vídeo mudo, sem TTS"))
+        som_original = bool(_VIDEO_DO_DONO) and (
+            bool(_SOM_ORIGINAL) or sem_narracao)
         meta_dono = None
         if som_original:
             meta_dono = _meta_video(Path(_VIDEO_DO_DONO[0]))
@@ -6623,7 +6823,8 @@ def main():
             else:
                 log("CRIAR POST: vídeo do dono no template "
                     "com o SOM ORIGINAL")
-        if not som_original and not gerar_narracao(
+        if not som_original and not sem_narracao \
+                and not gerar_narracao(
                 narracao, audio, tentar_tts=not seco):
             raise _TTSForaDoAr()
         # Vídeo da própria matéria? As cenas usam cortes mudos
@@ -6631,7 +6832,7 @@ def main():
         # ficam as fotos como sempre — nunca trava a produção.
         # (No --dry-run não há rede: o clipe nem é procurado.)
         clipe_t, clipe_meta_t = None, None
-        if not seco and not som_original:
+        if not seco and not som_original and not sem_narracao:
             # BBB24H, modo "video": o vídeo já foi baixado pra
             # extrair os frames — reaproveita, sem baixar de novo.
             cache_video = cand.get("_video_arquivo") or (
@@ -6662,7 +6863,23 @@ def main():
                 "gerar_capa pulou — motivo no log (título longo "
                 "demais ou erro de composição)")
         video = WORK / "video.mp4"
-        if not som_original and not renderizar(
+        dur_sem_narracao = 0.0
+        if sem_narracao and not som_original:
+            ok_sn, dur_sem_narracao = \
+                renderizar_sem_narracao(fotos, video,
+                                        capa=capa)
+            if not ok_sn:
+                # O mudo falhou: cai pro padrão COM
+                # narração em vez de perder o post.
+                log("render sem narração falhou — "
+                    "caindo pro padrão COM narração")
+                if not gerar_narracao(
+                        narracao, audio,
+                        tentar_tts=not seco):
+                    raise _TTSForaDoAr()
+                sem_narracao = False
+        if not som_original and not sem_narracao \
+                and not renderizar(
                 fotos, audio, titulo, narracao, video,
                           capa=capa, clipe=clipe_t,
                           clipe_meta=clipe_meta_t):
@@ -6693,7 +6910,10 @@ def main():
         registro = {
             "legenda": legenda, "titulo": titulo,
             "narracao": narracao, "video": video,
-            "duracao_audio": duracao_audio(audio),
+            "duracao_audio": (
+                dur_sem_narracao if sem_narracao
+                and not som_original
+                else duracao_audio(audio)),
             "fotos": fotos,
             "fotos_da_materia": not seco and not any(
                 o == "web" for o in fotos_origem.values()),
@@ -6702,10 +6922,13 @@ def main():
             "fotos_distintas": contar_fotos_reais(fotos),
             "capa": capa, "capa_pulada_motivo": motivo_capa,
             "formato": ("video-intacto" if som_original
+                        else "sem-narracao" if sem_narracao
                         else "reel"),
             "duracao_esperada": (
                 float(meta_dono["dur"]) + 4.0
-                if som_original else None),
+                if som_original else
+                (dur_sem_narracao + 4.0 if sem_narracao
+                 else None)),
             "audio_original": (
                 _tem_audio(_VIDEO_DO_DONO[0])
                 if som_original else None),
@@ -6905,6 +7128,8 @@ def main():
     modo_criar = os.environ.get("MODO_CRIAR", "").strip().lower()
     if modo_criar == "juntar":
         return _juntar_videos()
+    if modo_criar == "direto":
+        return _montagem_direta(eventos)
     if modo_criar == "carrossel":
         return _criar_carrossel(eventos)
     if modo_criar == "post":
@@ -6937,6 +7162,16 @@ def main():
             log("CRIAR POST: o assunto pede SOM ORIGINAL — "
                 "o vídeo do dono vai intacto no template, "
                 "com o áudio dele, sem narração")
+        if ("sem narração" in _tema_min
+                or "sem narracao" in _tema_min
+                or "sem locução" in _tema_min
+                or "sem locucao" in _tema_min
+                or "sem voz" in _tema_min):
+            _SEM_NARRACAO.append(1)
+            log("CRIAR POST: o assunto pede SEM "
+                "NARRAÇÃO — com vídeo, ele vai intacto "
+                "com o áudio original; com fotos, o "
+                "template sai mudo, sem TTS")
 
     # OPÇÃO DA VITRINE (2026-12-11): o dono escolheu uma
     # pauta na vitrine do Telegram — o bot despacha o

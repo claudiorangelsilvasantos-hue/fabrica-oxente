@@ -70,7 +70,10 @@ function ajudaPara(cargo) {
       + "\n• ACHADINHO — desligado por enquanto (me fala que eu ligo de novo)"
       + "\n• Com 1 ou 2 fotos junto (ou mandadas até 10 min antes): monta com as suas fotos"
       + "\n• Com 1 vídeo junto (ou até 10 min antes): as cenas são os cortes dele, com narração"
-      + "\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele");
+      + "\n• Com as palavras \"som original\" ou \"clipe\" no assunto + vídeo: o vídeo vai intacto no template, com o áudio original dele"
+      + "\n• Com \"sem narração\" no assunto + sua mídia: SEM locução — com vídeo, ele vai intacto com o áudio original; com fotos, o template sai MUDO (pronto pra você pôr a música que quiser)"
+      + "\n• Com \"com narração\" no assunto + sua mídia: o padrão da casa, com locução e o fechamento falado (sem escrever nada, também sai com narração)"
+      + "\n• TÍTULO <texto> + vídeo PRONTO (na legenda do vídeo ou logo antes/depois dele): montagem DIRETA no template — o vídeo vai intacto, com o áudio original e SEM narração; o título vira a chamada do post");
     partes.push("\n\n🎬 JUNTAR (fábrica OFF ok)"
       + "\n• Manda 2 vídeos um atrás do outro e depois manda: JUNTAR"
       + "\n• Ou responde um vídeo com outro vídeo com a legenda JUNTAR"
@@ -804,6 +807,7 @@ async function auditarAcao(env, chat_id, sessao, acao, args) {
     case "tirar_anunciante": ev = { acao: "tirar_anunciante", qtd: 0, resumo: "tirou o anunciante" }; break;
     case "reiniciar": ev = { acao: "reiniciar", qtd: 0, resumo: "reiniciar" }; break;
     case "definir_senha": ev = { acao: "definir_senha", qtd: 0, resumo: "senha do cargo " + (args[0] || "") }; break;
+    case "titulo_video": ev = { acao: "titulo_video", qtd: 0, resumo: "título + vídeo pronto: " + curto(args[0] || "") }; break;
     case "criar_senha": ev = { acao: "senha_pessoal_criada", qtd: 0, resumo: "senha pessoal de " + (args[0] || "") }; break;
     case "remover_senha_pessoal": ev = { acao: "senha_pessoal_removida", qtd: 0, resumo: "senha pessoal removida" }; break;
     case "desativar_cargo": ev = { acao: "cargo_off", qtd: 0, resumo: "cargo " + (args[0] || "") }; break;
@@ -2148,6 +2152,69 @@ async function dispararJuntar(env, chat_id, fid1, fid2) {
     "conversa.");
 }
 
+async function dispararDireto(env, chat_id, titulo,
+                              videoFileId) {
+  // TÍTULO + VÍDEO PRONTO (2026-12-12): montagem DIRETA
+  // no template — a fábrica (modo=direto) encaixa o
+  // vídeo intacto, com o áudio original, sem narração,
+  // e o título dele vira a chamada do post.
+  if (!env.GITHUB_TOKEN) { await enviar(env, chat_id, MSG_SEM_TOKEN_NUVEM); return; }
+  const status = await dispararSobDemanda(env, {
+    modo: "direto", tema: titulo, video_file_id: videoFileId,
+  });
+  if (status !== 204) {
+    await enviar(env, chat_id, "❌ Não consegui disparar a montagem direta: " + erroGithub(status));
+    return;
+  }
+  await enviar(env, chat_id,
+    `🎬 Montagem direta disparada: '${titulo}' — o vídeo `
+    + "vai intacto pro template, com o áudio original "
+    + "dele e sem narração. O post pronto chega aqui, "
+    + "vídeo e legenda separados.");
+}
+
+async function tituloPendente(env, chat_id) {
+  // O título que ele mandou ANTES do vídeo (vale 10
+  // min): lê e CONSOME — o par título+vídeo anda em
+  // qualquer ordem.
+  const { dados, sha } = await lerEstado(env);
+  const mapa = dados.titulos_pendentes || {};
+  const reg = mapa[String(chat_id)];
+  if (!reg) return "";
+  delete mapa[String(chat_id)];
+  dados.titulos_pendentes = mapa;
+  await gravarEstado(env, dados, sha);
+  const agora = Math.floor(Date.now() / 1000);
+  return agora - Number(reg.quando || 0) < 600
+    ? (reg.titulo || "") : "";
+}
+
+async function comandoTituloVideo(env, chat_id, titulo) {
+  titulo = (titulo || "").trim();
+  if (!titulo) {
+    await enviar(env, chat_id,
+      "🎬 Assim: TÍTULO <o título> — junto do vídeo "
+      + "pronto (na legenda dele) ou logo antes/depois "
+      + "dele.");
+    return;
+  }
+  const fid = await videoGuardado(env, chat_id);
+  if (fid) {
+    await dispararDireto(env, chat_id, titulo, fid);
+    return;
+  }
+  const { dados, sha } = await lerEstado(env);
+  dados.titulos_pendentes = dados.titulos_pendentes || {};
+  dados.titulos_pendentes[String(chat_id)] = {
+    titulo, quando: Math.floor(Date.now() / 1000) };
+  await gravarEstado(env, dados, sha);
+  await enviar(env, chat_id,
+    `🎬 Título guardado: '${titulo}'. Agora manda o `
+    + "vídeo pronto (vale por 10 min) que eu monto "
+    + "ele direto no template — intacto, com o áudio "
+    + "original e sem narração.");
+}
+
 async function comandoJuntar(env, chat_id) {
   const ids = await videosRecentesIds(env, chat_id);
   if (ids.length < 2) {
@@ -2194,10 +2261,23 @@ async function comandoCriar(env, chat_id, tipo, assunto, fotosBytes, fotosCaminh
     await enviar(env, chat_id, "❌ Não consegui disparar: " + erroGithub(stDisp));
     return;
   }
+  // COM/SEM NARRAÇÃO (2026-12-12): a escolha vai no
+  // assunto e quem decide é a fábrica — aqui é só o
+  // eco na confirmação, pra ele ver o modo na hora.
+  const minAssunto = assunto.toLowerCase();
+  const temMidia = caminhos.length > 0 || !!videoFileId;
+  let notaModo = "";
+  if (temMidia && /sem (narração|narracao|locução|locucao|voz)/.test(minAssunto)) {
+    notaModo = " — SEM NARRAÇÃO 🎙️🚫 (vídeo com o áudio "
+      + "original ou fotos no template mudo)";
+  } else if (temMidia && /com (narração|narracao|locução|locucao|voz)/.test(minAssunto)) {
+    notaModo = " — COM NARRAÇÃO 🎙️";
+  }
   await enviar(env, chat_id,
     `✍️ ${rotulo} '${assunto}' disparado na fábrica` +
     (caminhos.length ? " — com suas fotos!" : "") +
     (videoFileId ? " — com o seu vídeo! 🎬" : "") +
+    notaModo +
     " O post pronto chega aqui nesta conversa, vídeo e legenda separados.");
 }
 
@@ -2451,6 +2531,7 @@ const AUD_ROTULOS = {
   tirar_anunciante: "TIRAR ANUNCIANTE",
   reiniciar: "REINICIAR", post_status: "BOTÃO DO POST",
   refazer: "REFAZER", definir_senha: "SENHA DEFINIDA",
+  titulo_video: "TÍTULO + VÍDEO PRONTO",
   senha_pessoal_criada: "SENHA PESSOAL CRIADA",
   senha_pessoal_removida: "SENHA PESSOAL REMOVIDA",
   cargo_off: "CARGO DESATIVADO", cargo_on: "CARGO ATIVADO",
@@ -2774,6 +2855,8 @@ function interpretar(texto) {
   if (min === "tirar anunciante" || min === "/tirar anunciante") return ["tirar_anunciante", []];
   if (min === "logo anunciante" || min === "/logo anunciante") return ["logo_sem_foto", []];
   if (min.startsWith("criar carrossel ")) return ["criar_carrossel", [limpo.slice("criar carrossel ".length).trim()]];
+  const mTitulo = /^t[íi]tulo[:\s]+(.+)/is.exec(limpo);
+  if (mTitulo) return ["titulo_video", [mTitulo[1].trim()]];
   if (min.startsWith("criar post ")) return ["criar_post", [limpo.slice("criar post ".length).trim()]];
   if (min === "criar carrossel" || min === "criar post") return ["criar_vazio", []];
   if (min === "buscar" || min.startsWith("buscar ")) {
@@ -3502,6 +3585,16 @@ async function processar(update, env) {
       return;
     }
     const legenda = (mensagem.caption || "").trim();
+    const mTituloVid = /^t[íi]tulo[:\s]+(.+)/is.exec(legenda);
+    if (mTituloVid) {
+      // TÍTULO na legenda do vídeo pronto: montagem
+      // DIRETA no template, sem narração.
+      await dispararDireto(env, chat_id,
+        mTituloVid[1].trim(), videoMsg.file_id);
+      await auditarAcao(env, chat_id, sessao,
+        "titulo_video", [mTituloVid[1].trim()]);
+      return;
+    }
     const [acaoVid, argsVid] = interpretar(legenda);
     if (acaoVid === "juntar") {
       // JUNTAR: (1) respondendo outro vídeo, os dois são o
@@ -3558,6 +3651,16 @@ async function processar(update, env) {
         "🎬 Vídeo junto só vale no CRIAR POST — manda o vídeo " +
         "com a legenda CRIAR POST <assunto> que eu uso ele " +
         "nas cenas do Reel.");
+      return;
+    }
+    const pendTitulo = await tituloPendente(env, chat_id);
+    if (pendTitulo) {
+      // O título chegou ANTES do vídeo: o par se
+      // completa agora — montagem direta.
+      await dispararDireto(env, chat_id, pendTitulo,
+        videoMsg.file_id);
+      await auditarAcao(env, chat_id, sessao,
+        "titulo_video", [pendTitulo]);
       return;
     }
     await guardarVideo(env, chat_id, videoMsg.file_id);
@@ -3657,6 +3760,7 @@ async function processar(update, env) {
     add_id_invalido: "CEO", tirar_id: "CEO",
     tirar_id_invalido: "CEO",
     definir_senha: "CEO", definir_senha_invalido: "CEO",
+    titulo_video: "ADMINISTRADOR",
     criar_senha: "CEO", criar_senha_invalido: "CEO",
     remover_senha_pessoal: "CEO",
     remover_senha_pessoal_invalido: "CEO",
@@ -3711,6 +3815,9 @@ async function processar(update, env) {
       break;
     case "definir_senha_invalido":
       await enviar(env, chat_id, "🔑 Assim: DEFINIR SENHA <CARGO> <número> — ex.: DEFINIR SENHA AGENTE 1234. Cargos: CEO, CO-CEO, ADMINISTRADOR, AGENTE.");
+      break;
+    case "titulo_video":
+      await comandoTituloVideo(env, chat_id, args[0]);
       break;
     case "criar_senha":
       await comandoCriarSenha(env, chat_id, args[0], args[1]);
