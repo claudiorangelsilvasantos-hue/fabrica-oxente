@@ -2422,6 +2422,15 @@
       "id_curto": "f06e47312a",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "ofuxico:fazenda-veja-ultimos-acontecimentos-reality-show",
+      "titulo": "A Fazenda 18: Veja os últimos acontecimentos do reality show!",
+      "fonte": "OFuxico",
+      "link": "https://ofuxico.com.br/reality-show/a-fazenda/a-fazenda-18-veja-os-ultimos-acontecimentos-do-reality-show/",
+      "data": "2026-12-12T15:30:42.465812+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T15:30:42.465812+00:00"
     }
   ]
 }
