@@ -2395,12 +2395,18 @@
     },
     {
       "chave": "g1:guarda-municipal-morre-sofrer-infarto-enquanto-trabalhava-boa-vista",
-      "titulo": "Guarda municipal morre após sofrer infarto enquanto trabalhava em Boa Vista",
+      "titulo": "GUARDA MUNICIPAL MORRE APÓS SOFRER INFARTO ENQUANTO TRABALHAVA EM BOA VISTA",
       "fonte": "G1",
       "link": "https://g1.globo.com/rr/roraima/noticia/2026/12/12/guarda-civil-municipal-morre-apos-sofrer-infarto-em-boa-vista.ghtml",
-      "data": "2026-12-12T15:25:40.646380+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T15:25:40.646380+00:00"
+      "data": "2026-12-12T15:26:24.689783+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 5.5,
+      "entregue_em": "2026-12-12T12:26:24.691909-03:00",
+      "tipo": "automatico",
+      "id_curto": "76b28d759c",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
