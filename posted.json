@@ -2092,12 +2092,18 @@
     },
     {
       "chave": "léodias:patixa-vai-iniciar-preparativos-colocar-proteses-silicone-revela-empresario",
-      "titulo": "Patixa vai iniciar preparativos para colocar próteses de silicone, revela empresário",
+      "titulo": "PATIXA VAI INICIAR PREPARATIVOS PARA COLOCAR PRÓTESES DE SILICONE, REVELA EMPRESÁRIO",
       "fonte": "Léo Dias",
       "link": "https://portalleodias.com/famosos/patixa-vai-iniciar-preparativos-para-colocar-proteses-de-silicone-revela-empresario",
-      "data": "2026-12-12T10:51:36.339187+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:51:36.339187+00:00"
+      "data": "2026-12-12T10:52:11.010513+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 7.5,
+      "entregue_em": "2026-12-12T07:52:11.012641-03:00",
+      "tipo": "automatico",
+      "id_curto": "2b0d2e0d70",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
