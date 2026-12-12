@@ -449,6 +449,15 @@
       "acao": "buscar",
       "qtd": 1,
       "resumo": "tema: Teremos uma atriz RENOMADA no time do Camarote do #BBB27"
+    },
+    {
+      "ts": "2026-12-12T08:39:00-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "criar_post",
+      "qtd": 1,
+      "resumo": "Teremos uma atriz RENOMADA no time do Camarote do #BBB27.\n\nConsiderad…"
     }
   ]
 }
