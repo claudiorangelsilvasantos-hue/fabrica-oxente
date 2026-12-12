@@ -2407,6 +2407,15 @@
       "id_curto": "76b28d759c",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:sensacao-alma-lavada-diz-mae-jeff-machado-assassino-filho-ser-condenado-anos-prisao",
+      "titulo": "'Sensação de alma lavada', diz mãe de Jeff Machado após assassino do filho ser condenado a 44 anos de prisão",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/sc/santa-catarina/noticia/2026/12/12/sensacao-alma-lavada-mae-jeff-machado-assassino-filho-condenado-44-anos-prisao.ghtml",
+      "data": "2026-12-12T15:27:58.128784+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T15:27:58.128784+00:00"
     }
   ]
 }
