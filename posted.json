@@ -2287,6 +2287,15 @@
       "id_curto": "c5b0b20512",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:pocos-cidade-interior-tem-agua-alta-concentracao-substancias-minerais-entenda",
+      "titulo": "Poços de cidade do interior de SP têm água com alta concentração de substâncias minerais; entenda",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/sp/itapetininga-regiao/noticia/2026/12/12/pocos-de-cidade-do-interior-de-sp-tem-agua-com-alta-concentracao-de-substancias-minerais-entenda.ghtml",
+      "data": "2026-12-12T12:48:15.012774+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T12:48:15.012774+00:00"
     }
   ]
 }
