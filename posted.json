@@ -2029,6 +2029,15 @@
       "id_curto": "b11d69af8a",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "contigo:confinamento-vida-real-relembre-casais-bbb-continuam-juntos",
+      "titulo": "Do confinamento para a vida real: relembre os casais do ‘BBB’ que continuam juntos",
+      "fonte": "Contigo",
+      "link": "https://contigo.com.br/noticias/bbb/do-confinamento-para-a-vida-real-relembre-os-casais-do-bbb-que-continuam-juntos.phtml",
+      "data": "2026-12-12T10:45:50.843008+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T10:45:50.843008+00:00"
     }
   ]
 }
