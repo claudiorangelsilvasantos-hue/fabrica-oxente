@@ -1976,8 +1976,10 @@
       "entregue_em": "2026-12-11T21:01:47.211171-03:00",
       "tipo": "automatico",
       "id_curto": "95f03d8a9b",
-      "pub_status": "pendente",
-      "quem_clicou": null
+      "pub_status": "descartado",
+      "quem_clicou": "Rangel Silva (@iamrangelsilva)",
+      "quem_id": 5020739718,
+      "clicado_em": "2026-12-11T21:06:30-03:00"
     },
     {
       "chave": "g1:kauan-dupla-matheus-perde-carro-divida-acao-milhao",
