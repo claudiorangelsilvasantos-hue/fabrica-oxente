@@ -2062,12 +2062,18 @@
     },
     {
       "chave": "g1:pitty-reconhece-avancos-mas-defende-espaco-mulheres-musica-gente-ainda-precisa-reivindicar",
-      "titulo": "Pitty reconhece avanços, mas defende mais espaço para mulheres na música: 'A gente ainda precisa reivindicar'",
+      "titulo": "PITTY RECONHECE AVANÇOS, MAS DEFENDE MAIS ESPAÇO PARA MULHERES NA MÚSICA: 'A GENTE AINDA PRECISA REIVINDICAR'",
       "fonte": "G1",
       "link": "https://g1.globo.com/sp/ribeirao-preto-franca/em-cena/noticia/2026/12/12/pitty-reconhece-avancos-mas-defende-mais-espaco-para-mulheres-na-musica-a-gente-ainda-precisa-reivindicar.ghtml",
-      "data": "2026-12-12T10:48:37.561145+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T10:48:37.561145+00:00"
+      "data": "2026-12-12T10:49:19.522884+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 8.5,
+      "entregue_em": "2026-12-12T07:49:19.524992-03:00",
+      "tipo": "automatico",
+      "id_curto": "27c7c16e39",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
