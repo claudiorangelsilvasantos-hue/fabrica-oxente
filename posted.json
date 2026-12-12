@@ -2350,12 +2350,18 @@
     },
     {
       "chave": "g1:amigas-anos-idosas-viralizam-cantar-musicas-catolicas-conquistam-publico-jovem-internet",
-      "titulo": "Amigas há 50 anos, idosas viralizam ao cantar músicas católicas e conquistam público jovem na internet",
+      "titulo": "AMIGAS HÁ 50 ANOS, IDOSAS VIRALIZAM AO CANTAR MÚSICAS CATÓLICAS E CONQUISTAM PÚBLICO JOVEM NA INTERNET",
       "fonte": "G1",
       "link": "https://g1.globo.com/rn/rio-grande-do-norte/noticia/2026/12/12/amigas-viralizam-cantando-musicas-catolicas.ghtml",
-      "data": "2026-12-12T15:16:25.607017+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T15:16:25.607017+00:00"
+      "data": "2026-12-12T15:17:13.351458+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 12.0,
+      "entregue_em": "2026-12-12T12:17:13.371464-03:00",
+      "tipo": "automatico",
+      "id_curto": "e1ac523be9",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
