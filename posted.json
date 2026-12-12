@@ -2473,6 +2473,15 @@
       "id_curto": "b6f1befca1",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:paraibano-desaparece-naufragio-irma-relata-angustia-buscas-ainda-tenho-esperanca",
+      "titulo": "Paraibano desaparece após naufrágio no RS e irmã relata angústia e buscas: 'Ainda tenho esperança'",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/pb/paraiba/noticia/2026/12/12/paraibano-desaparece-apos-naufragio-no-rs-e-irma-relata-angustica-e-buscas-ainda-tenho-esperanca.ghtml",
+      "data": "2026-12-12T15:42:27.029386+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T15:42:27.029386+00:00"
     }
   ]
 }
