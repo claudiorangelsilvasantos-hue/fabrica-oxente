@@ -2440,12 +2440,18 @@
     },
     {
       "chave": "g1:extrema-frieza-assassino-jeff-machado-enganou-familia-planejar-crime-dias-ressalta-juiza-condenacao",
-      "titulo": "'Extrema frieza': assassino de Jeff Machado enganou família após planejar crime por mais de 50 dias, ressalta juíza em condenação",
+      "titulo": "'EXTREMA FRIEZA': ASSASSINO DE JEFF MACHADO ENGANOU FAMÍLIA APÓS PLANEJAR CRIME POR MAIS DE 50 DIAS, RESSALTA JUÍZA EM CONDENAÇÃO",
       "fonte": "G1",
       "link": "https://g1.globo.com/rj/rio-de-janeiro/noticia/2026/12/12/extrema-frieza-assassino-de-jeff-machado-enganou-familia-apos-planejar-crime-por-mais-de-50-dias-ressalta-juiza-em-condenacao.ghtml",
-      "data": "2026-12-12T15:34:07.964791+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T15:34:07.964791+00:00"
+      "data": "2026-12-12T15:34:48.986373+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 10.5,
+      "entregue_em": "2026-12-12T12:34:48.988526-03:00",
+      "tipo": "automatico",
+      "id_curto": "4f92f12426",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
