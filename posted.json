@@ -2074,6 +2074,15 @@
       "id_curto": "27c7c16e39",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:igreja-tao-responsavel-quanto-padre-abusos-ribeirao-preto-diz-advogado-vitimas",
+      "titulo": "Igreja é tão responsável quanto padre por abusos em Ribeirão Preto, diz advogado de vítimas",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/sp/ribeirao-preto-franca/noticia/2026/12/12/igreja-e-tao-responsavel-quanto-padre-por-abusos-em-ribeirao-preto-diz-advogado-de-vitimas.ghtml",
+      "data": "2026-12-12T10:50:02.151929+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T10:50:02.151929+00:00"
     }
   ]
 }
