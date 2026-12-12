@@ -1966,12 +1966,18 @@
     },
     {
       "chave": "g1sergipe:programacao-natalina-samba-rock-vaquejada-fazer-sergipe-neste-semana",
-      "titulo": "Programação natalina, samba, rock, vaquejada e mais: o que fazer em Sergipe neste fim de semana",
+      "titulo": "PROGRAMAÇÃO NATALINA, SAMBA, ROCK, VAQUEJADA E MAIS: O QUE FAZER EM SERGIPE NESTE FIM DE SEMANA",
       "fonte": "G1 Sergipe",
       "link": "https://g1.globo.com/se/sergipe/noticia/2026/12/04/eventos-sergipe-fim-de-semana-27-a-29-de-novembro.ghtml",
-      "data": "2026-12-12T00:01:05.918140+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T00:01:05.918140+00:00"
+      "data": "2026-12-12T00:01:47.201350+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 9.5,
+      "entregue_em": "2026-12-11T21:01:47.211171-03:00",
+      "tipo": "automatico",
+      "id_curto": "95f03d8a9b",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
