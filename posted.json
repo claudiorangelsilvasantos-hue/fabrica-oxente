@@ -1996,12 +1996,18 @@
     },
     {
       "chave": "g1sergipe:cantora-sergipana-yasmin-sensacao-artista-feminina-descoberta-spotify",
-      "titulo": "Cantora sergipana Yasmin Sensação é a artista feminina mais descoberta no Spotify em 2026",
+      "titulo": "CANTORA SERGIPANA YASMIN SENSAÇÃO É A ARTISTA FEMININA MAIS DESCOBERTA NO SPOTIFY EM 2026",
       "fonte": "G1 Sergipe",
       "link": "https://g1.globo.com/se/sergipe/noticia/2026/12/03/cantora-sergipana-yasmin-sensacao-e-a-artista-feminina-mais-descoberta-no-spotify-em-2026.ghtml",
-      "data": "2026-12-12T00:03:49.705882+00:00",
-      "status": "processando",
-      "reservado_em": "2026-12-12T00:03:49.705882+00:00"
+      "data": "2026-12-12T00:04:31.600116+00:00",
+      "status": "entregue",
+      "categoria": "entretenimento",
+      "nota": 8.0,
+      "entregue_em": "2026-12-11T21:04:31.601916-03:00",
+      "tipo": "automatico",
+      "id_curto": "2667624a60",
+      "pub_status": "pendente",
+      "quem_clicou": null
     }
   ]
 }
