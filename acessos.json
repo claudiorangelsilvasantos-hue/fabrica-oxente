@@ -6,21 +6,22 @@
     "AGENTE": "35e9306c8f0c55b08656943c2e3ac1855e1d26c838ce26a4d668242a4f6dadc5"
   },
   "cargos_off": [],
+  "senhas_pessoais": [],
   "identidades": {
     "5020739718": {
       "nome": "Rangel",
       "cargo": "CEO",
       "off": false,
-      "ultimo_login": "2026-12-11T18:50:18-03:00"
+      "ultimo_login": "2026-12-12T07:41:59-03:00"
     }
   },
   "sessoes": {
     "5020739718": {
       "cargo": "CEO",
       "nome": "Rangel",
-      "dia": "2026-12-11",
-      "desde": "2026-12-11T18:50:18-03:00"
+      "dia": "2026-12-12",
+      "desde": "2026-12-12T07:41:59-03:00"
     }
   },
-  "ultimo_login_ceo": "2026-12-11T18:50:18-03:00"
+  "ultimo_login_ceo": "2026-12-12T07:41:59-03:00"
 }
