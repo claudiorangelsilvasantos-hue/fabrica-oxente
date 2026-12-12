@@ -521,6 +521,15 @@
       "acao": "refazer",
       "qtd": 1,
       "resumo": "versão mais curta: MINISTÉRIO PÚBLICO ENTRA COM RECURSO CONTRA CONCES"
+    },
+    {
+      "ts": "2026-12-12T09:52:38-03:00",
+      "tid": 5020739718,
+      "nome": "Rangel",
+      "cargo": "CEO",
+      "acao": "off",
+      "qtd": 0,
+      "resumo": "desligou a fábrica"
     }
   ]
 }
