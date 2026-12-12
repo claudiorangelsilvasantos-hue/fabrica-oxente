@@ -1,4 +1,10 @@
 {
   "zerar": null,
-  "fotos": []
+  "fotos": [
+    {
+      "caminho": "uploads/guardada-1797075568.jpg",
+      "quando": 1797075570,
+      "de": "5020739718"
+    }
+  ]
 }
