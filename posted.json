@@ -1978,6 +1978,15 @@
       "id_curto": "95f03d8a9b",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1:kauan-dupla-matheus-perde-carro-divida-acao-milhao",
+      "titulo": "Kauan, da dupla com Matheus, perde carro por dívida em ação de R$ 1,6 milhão",
+      "fonte": "G1",
+      "link": "https://g1.globo.com/go/goias/noticia/2026/12/11/kauan-da-dupla-com-matheus-perde-carro-por-divida-em-acao-de-r-16-milhao.ghtml",
+      "data": "2026-12-12T00:02:24.465426+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T00:02:24.465426+00:00"
     }
   ]
 }
