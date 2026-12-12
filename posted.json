@@ -2338,6 +2338,15 @@
       "id_curto": "22631dad94",
       "pub_status": "pendente",
       "quem_clicou": null
+    },
+    {
+      "chave": "g1sergipe:mulher-anos-morre-aracaju-passar-mal",
+      "titulo": "Mulher de 37 anos morre em Aracaju após passar mal",
+      "fonte": "G1 Sergipe",
+      "link": "https://g1.globo.com/se/sergipe/noticia/2026/12/08/mulher-morre-aracaju.ghtml",
+      "data": "2026-12-12T12:52:19.464866+00:00",
+      "status": "processando",
+      "reservado_em": "2026-12-12T12:52:19.464866+00:00"
     }
   ]
 }
